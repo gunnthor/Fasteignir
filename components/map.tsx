@@ -299,6 +299,41 @@ export default function SalesMap({
               ],
             },
           });
+          // The raster style has no glyphs for a symbol layer, so cluster counts
+          // are HTML markers. They ignore pointer events: a click reaches the
+          // cluster layer below and zooms in.
+          const labels = new Map<string, maplibregl.Marker>();
+          m.on("render", () => {
+            if (!m.getSource("sales") || !m.isSourceLoaded("sales")) return;
+            const seen = new Set<string>();
+            for (const f of m.querySourceFeatures("sales", {
+              filter: ["has", "point_count"],
+            })) {
+              const at = (f.geometry as GeoJSON.Point).coordinates as [
+                  number,
+                  number,
+                ],
+                count = Number(f.properties.point_count),
+                // Cluster ids repeat after new data; include count and place.
+                key = `${f.properties.cluster_id}:${count}:${at.join(",")}`;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              if (!labels.has(key)) {
+                const el = document.createElement("span");
+                el.className = "cluster-count";
+                el.textContent = num(count);
+                labels.set(
+                  key,
+                  new maplibregl.Marker({ element: el }).setLngLat(at).addTo(m),
+                );
+              }
+            }
+            for (const [key, marker] of labels)
+              if (!seen.has(key)) {
+                marker.remove();
+                labels.delete(key);
+              }
+          });
           setReady(true);
           m.on("mousemove", "district-fill", (e) => {
             m.getCanvas().style.cursor = "pointer";

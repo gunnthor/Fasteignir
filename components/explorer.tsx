@@ -167,6 +167,9 @@ export function Explorer({
     setValue(v.value);
   }
   const search = serializeView(view).toString();
+  // Recent sales start collapsed to 8 for every new result.
+  const [recentShown, setRecentShown] = useState(8);
+  useEffect(() => setRecentShown(8), [data]);
   // Mirror the view into the address bar so any state can be shared or bookmarked.
   useEffect(() => syncUrl(search), [search]);
   useEffect(() => {
@@ -215,7 +218,13 @@ export function Explorer({
       ...(key === "postcode" ? { district: "" } : {}),
     }));
   }
-  const selected = areaLabel(filters);
+  // An address search names what was searched, within the selected area.
+  const area = areaLabel(filters),
+    selected = query
+      ? `„${query}“${area === "Höfuðborgarsvæðið" ? "" : ` · ${area}`}`
+      : area,
+    // Every restriction besides area and period ("Allar íbúðir" is no restriction).
+    activeFilters = filterSummary(filters).filter((f) => f !== "Allar íbúðir");
   const compositionArea = filters.district
       ? `district:${filters.district}`
       : filters.postcode
@@ -522,7 +531,7 @@ export function Explorer({
     <>
       <div className="summary-heading">
         <span className="eyebrow">
-          {filters.district ? "BORGARHLUTI" : "MARKAÐSYFIRLIT"}
+          {query ? "LEIT" : filters.district ? "BORGARHLUTI" : "MARKAÐSYFIRLIT"}
         </span>
         <span className="summary-actions">
           <SavedSearches
@@ -554,6 +563,13 @@ export function Explorer({
       <p className="caption">
         {date(data.from)} – {date(data.to)}
       </p>
+      {activeFilters.length > 0 && (
+        <ul className="filter-chips" aria-label="Virkar síur">
+          {activeFilters.map((f) => (
+            <li key={f}>{f}</li>
+          ))}
+        </ul>
+      )}
       <div className="hero-stat">
         <span>Miðgildi söluverðs á m²</span>
         <strong>{ppm(data.summary.ppm)}</strong>
@@ -690,15 +706,24 @@ export function Explorer({
                 </h3>
                 <span>
                   {filters.district || filters.postcode || query
-                    ? `${Math.min(data.recent.length, 40)} nýjustu`
+                    ? `${Math.min(data.recent.length, recentShown)} nýjustu`
                     : "Veldu svæði"}
                 </span>
               </div>
               {filters.district || filters.postcode || query ? (
                 <>
-                  {data.recent.slice(0, 8).map((s) => (
+                  {data.recent.slice(0, recentShown).map((s) => (
                     <SaleCard key={s.id} sale={s} />
                   ))}
+                  {data.recent.length > recentShown && (
+                    <button
+                      className="text-button show-more"
+                      onClick={() => setRecentShown(data.recent.length)}
+                    >
+                      Sýna fleiri sölur ({data.recent.length - recentShown} til
+                      viðbótar)
+                    </button>
+                  )}
                   <div className="stat-grid typical">
                     <div>
                       <span>Dæmigerð stærð</span>

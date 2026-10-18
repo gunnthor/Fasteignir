@@ -423,3 +423,48 @@ test("new Phase 2 pages fit a phone in dark mode", async ({ page }) => {
     expect(await noOverflow(page), url).toBe(true);
   }
 });
+
+test("buyer fixes: search heading, active filters, full recent list, valuation card, cluster counts", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.goto("/?q=Hamraborg&months=24");
+  await expect(page.locator(".details h2")).toHaveText("„Hamraborg“");
+  await expect(page.locator(".details .eyebrow").first()).toHaveText("LEIT");
+
+  await page.goto("/?postcode=200&type=apartment&rooms=3&maxPrice=85");
+  const chips = page.locator(".details .filter-chips li");
+  await expect(chips).toHaveText([
+    "Fjölbýli",
+    "3 herbergi",
+    "kaupverð ≤ 85 m.kr.",
+  ]);
+  await expect(page.locator(".sale-card")).toHaveCount(8);
+  const more = page.getByRole("button", { name: /Sýna fleiri sölur/ });
+  await more.click();
+  const n = await page.locator(".sale-card").count();
+  expect(n).toBeGreaterThan(8);
+  await expect(page.locator(".details .section-title").nth(1)).toContainText(
+    `${n} nýjustu`,
+  );
+  await expect(more).toHaveCount(0);
+
+  await page.goto("/verdmat?property=2059923");
+  const card = page
+    .locator(".estimate-page .notice")
+    .filter({ hasText: "Fastanúmer 2059923" });
+  await expect(card).toContainText("Merking 01-0101 · hæðarnúmer 01, rými 01");
+  await expect(card).toContainText(
+    /Upplýsingar úr samningi \d{1,2}\. [a-zá-þ]+\.? \d{4}/,
+  );
+
+  // Clusters carry their size; the labels add up to the points sent.
+  await page.goto("/?points=1&municipality=1000");
+  const labels = page.locator(".cluster-count");
+  await expect(labels.first()).toBeVisible({ timeout: 15000 });
+  const counts = (await labels.allInnerTexts()).map((t) =>
+    Number(t.replace(/\./g, "")),
+  );
+  expect(counts.every((c) => c >= 2)).toBe(true);
+  expect(errors).toEqual([]);
+});

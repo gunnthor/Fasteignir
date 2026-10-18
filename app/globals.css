@@ -3392,3 +3392,32 @@ input::placeholder {
   justify-content: flex-end;
   margin-left: auto;
 }
+
+/* Buyer fixes (October 2026) */
+.cluster-count {
+  pointer-events: none;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 2px #0006;
+}
+.filter-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+  padding: 0;
+}
+.filter-chips li {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.show-more {
+  margin: 4px 0 10px;
+}

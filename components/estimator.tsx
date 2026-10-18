@@ -3,7 +3,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight, Info } from "lucide-react";
 import type { Estimate } from "@/lib/analytics";
-import { money, num, ppm } from "@/lib/format";
+import { date, money, num, ppm } from "@/lib/format";
+import { unitLabel } from "@/lib/units";
 import { PropertyLookup } from "./property-lookup";
 import type { PropertyRecord } from "@/lib/properties";
 import {
@@ -120,12 +121,12 @@ export function Estimator() {
                 {property.address} · {property.postcode}
               </strong>
               <p>
-                Fastanúmer {property.propertyId} · Eining{" "}
-                {property.unitCode || "óþekkt"}
+                Fastanúmer {property.propertyId} ·{" "}
+                {unitLabel(property.unitCode)}
               </p>
               <p>
-                Upplýsingar úr samningi {property.recordedAt}. Yfirfarðu stærð,
-                herbergi og byggingarár. Fyrri sölur þessarar eignar eru
+                Upplýsingar úr samningi {date(property.recordedAt)}. Yfirfarðu
+                stærð, herbergi og byggingarár. Fyrri sölur þessarar eignar eru
                 undanskildar matinu.
               </p>
               <p>
