@@ -141,5 +141,16 @@
   "restored": 0,
   "removed": 0,
   "unchanged": 233521
+ },
+ {
+  "date": "2026-11-29",
+  "bootstrap": false,
+  "rows": 234739,
+  "new": 1195,
+  "modified": 124,
+  "revised": 0,
+  "restored": 0,
+  "removed": 0,
+  "unchanged": 233420
  }
 ]
