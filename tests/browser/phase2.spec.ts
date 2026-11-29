@@ -309,9 +309,17 @@ test("area profiles: index, Reykjavík housing context, other areas and unknown 
     /^M/,
   );
   const housing = page.locator(".profile-housing");
-  await expect(housing).toContainText("Íbúar (2026)");
-  await expect(housing).toContainText("Skráðar sölur á 1.000 íbúðir");
-  await expect(housing).toContainText("ekki hlutfall íbúða sem seldust");
+  await expect(housing).toContainText("Íbúar");
+  // The optional Reykjavík open-data download can fail upstream (the portal
+  // was unreachable from late October 2026). Accept only that documented
+  // degraded state; any other reason is a real failure.
+  if ((await housing.textContent())?.includes("ekki tiltækar")) {
+    await expect(housing).toContainText("Gögn Reykjavíkurborgar ekki tiltæk");
+  } else {
+    await expect(housing).toContainText("Íbúar (2026)");
+    await expect(housing).toContainText("Skráðar sölur á 1.000 íbúðir");
+    await expect(housing).toContainText("ekki hlutfall íbúða sem seldust");
+  }
   await expect(page.locator(".profile-charts article")).toHaveCount(2);
   await expect(page.locator(".distribution")).toBeVisible();
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(

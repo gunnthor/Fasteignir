@@ -16,12 +16,14 @@
     "evaluate": "node --import tsx scripts/evaluate-model.ts",
     "backtest": "node --import tsx scripts/backtest-comparables.ts",
     "format": "prettier --write app components lib scripts tests *.ts *.json *.md .github/workflows/*.yml",
-    "format:check": "prettier --check app components lib scripts tests *.ts *.json *.md .github/workflows/*.yml"
+    "format:check": "prettier --check app components lib scripts tests *.ts *.json *.md .github/workflows/*.yml",
+    "listings": "node --import tsx scripts/fetch-listings.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.0",
     "@fontsource-variable/manrope": "5.3.0",
     "@turf/boolean-point-in-polygon": "7.4.0",
+    "cheerio": "1.2.0",
     "csv-parse": "7.0.2",
     "lucide-react": "1.47.0",
     "maplibre-gl": "6.10.0",

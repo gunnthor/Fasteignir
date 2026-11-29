@@ -25,9 +25,6 @@ export function Footer() {
                 <Link href="/">Kort af söluverði</Link>
               </li>
               <li>
-                <Link href="/til-solu">Fasteignir til sölu</Link>
-              </li>
-              <li>
                 <Link href="/verdmat">Verðmat</Link>
               </li>
               <li>

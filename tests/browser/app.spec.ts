@@ -257,7 +257,8 @@ test("shared views restore filters, publish cards and embeds with caveats", asyn
   const html = await embed.text();
   expect(html).toContain("Nafnverð, ekki leiðrétt fyrir verðbólgu");
   expect(html).toContain("Gögn sótt");
-  expect(html).toMatch(/\d+\. \w+\.? \d{4} – \d+\. \w+\.? \d{4}/);
+  // \p{L}: Icelandic month abbreviations include accented letters ("nóv.").
+  expect(html).toMatch(/\d+\. \p{L}+\.? \d{4} – \d+\. \p{L}+\.? \d{4}/u);
   const tag = embed.headers()["etag"];
   expect(
     (

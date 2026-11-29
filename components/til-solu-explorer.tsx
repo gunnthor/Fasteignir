@@ -117,11 +117,7 @@ function Select({
   );
 }
 
-export function TilSoluExplorer({
-  initialKey,
-}: {
-  initialKey: string | null;
-}) {
+export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
   const [data, setData] = useState<ListingsResponse | null>(null),
     [loadError, setLoadError] = useState(""),
     [filters, setFiltersState] = useState<ListingFilters>(EMPTY_FILTERS),

@@ -31,14 +31,14 @@ test("grouped navigation: dropdowns by mouse and keyboard, current section, foot
   // Keyboard: open with Enter, follow a link.
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
-  await expect(page.locator("#nav-eignaleit")).toBeVisible();
+  await expect(page.locator("#nav-eignir")).toBeVisible();
   await page
-    .locator("#nav-eignaleit")
+    .locator("#nav-eignir")
     .getByRole("link", { name: /^Hvað fæ ég fyrir peninginn/ })
     .click();
   await expect(page).toHaveURL(/\/kaupgeta(\?|$)/);
-  await expect(page.locator("#nav-eignaleit")).toBeHidden();
-  await expect(page.locator(".nav-group.current")).toContainText("Eignaleit");
+  await expect(page.locator("#nav-eignir")).toBeHidden();
+  await expect(page.locator(".nav-group.current")).toContainText("Eignir");
   // A click outside closes an open menu.
   await page.getByRole("button", { name: "Markaðurinn" }).click();
   await page.locator("h1").click();
@@ -71,6 +71,8 @@ test("mobile: menu lists every page, home explains itself and offers entry point
   const nav = page.locator("#site-nav");
   await expect(nav).toBeVisible();
   for (const name of [
+    /^Eignaleit/,
+    /^Vöktunarkort/,
     /^Markaðsyfirlit/,
     /^Bera saman svæði/,
     /^Svæðasíður/,

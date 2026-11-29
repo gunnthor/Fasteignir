@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         error:
-          "Eignaleit er ekki tiltæk. Þú getur skráð upplýsingar handvirkt.",
+          "Leit að eign er ekki tiltæk. Þú getur skráð upplýsingar handvirkt.",
       },
       { status: 503 },
     );

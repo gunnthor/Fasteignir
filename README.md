@@ -50,6 +50,7 @@ Optionally set `CHROMIUM_PATH` to an existing Chrome executable. Tests serve a n
 - `/svaedi` and `/svaedi/<slug>`: profiles for municipalities, Reykjavík districts and postcodes, with outline, 12-month statistics, five-year trends, distribution and links. Reykjavík districts add 2026 population, dwellings and eligible sales per 1,000 dwellings from verified city open data. Linked from the map, comparison and sitemap.
 - Unit identity and map transparency: FEPILOG shown as "01-0302 · hæðarnúmer 03, rými 02", with other units at the same address listed on `/eign/<fastnúmer>`. Ambiguous codes are flagged. Map points are labelled as address points, with Staðfangaskrá point type, review status and error margin. Stacked points list every sale at the address.
 - `/til-solu` (**not live: no licensed listing source yet**): a map-first explorer of properties advertised for sale, with clustering, asking-price pills, a synchronized viewport list, filters, freshness and source labels, and a detail view that keeps the asking price apart from HMS comparables and the model estimate. Users draw circles or polygons as monitoring areas (multiple, each with filters) and save them as an **Eignavakt**: email verification, then alerts or a daily digest when a newly advertised matching property appears. `/eignavakt` explains it; `/eignavakt/stjorna` manages it. Built and tested with synthetic fixtures; see [docs/EIGNAVAKT.md](docs/EIGNAVAKT.md) for the source investigation, security model, costs and activation steps.
+- `/eignaleit`: properties currently for sale (from fasteignir.visir.is, refreshed manually with `npm run listings`) on a clustered map. Filters for type, asking price, size and rooms plus street/postcode/town search; the result list follows the visible map area. Each point is coloured by asking price/m² against the median registered price/m² for the same postcode and type over the last 12 months. Links open the listing on Vísir.
 - `/um-gognin`: Icelandic sources, filtering, privacy and limitations.
 - Responsive layout, dark mode, error/loading/empty states and keyboard-accessible geography lists.
 
@@ -76,7 +77,7 @@ The public repository is [gunnthor/Fasteignir](https://github.com/gunnthor/Faste
 3. Connect this repository to the desired Vercel project, configure the workflow credentials and choose a basemap appropriate for expected traffic.
 4. Add `fasteign.gunnthor.is` to that Vercel project and follow the DNS records it provides. Enable automated production deployment after reviewing the deployed preview.
 
-`NEXT_PUBLIC_MAP_STYLE_URL` optionally supplies another MapLibre style URL. The default uses on-screen OpenStreetMap raster tiles with visible attribution. Its community tile servers have no traffic/SLA guarantee; review their usage policy. The application does not scrape, prefetch towns, or download offline maps. Fonts are self-hosted.
+`NEXT_PUBLIC_MAP_STYLE_URL` optionally supplies another MapLibre style URL. The default uses on-screen OpenStreetMap raster tiles with visible attribution. Its community tile servers have no traffic/SLA guarantee; review their usage policy. Apart from the manual `npm run listings` collection for `/eignaleit`, the application does not scrape, prefetch towns, or download offline maps. Fonts are self-hosted.
 
 ## Observation state
 

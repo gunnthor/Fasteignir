@@ -113,7 +113,7 @@ export default function About() {
         nýjustu staðsettu sölurnar með þyrpingum; sú takmörkun hefur ekki áhrif
         á útreikning verðtalna.
       </p>
-      <h2>Eignaleit fyrir verðmat</h2>
+      <h2>Leit að eign fyrir verðmat</h2>
       <p>
         Leita má eftir heimilisfangi eða fastanúmeri og velja tiltekna íbúð.
         Einingarnúmer (FEPILOG) er birt óbreytt úr Kaupskrá HMS. Upplýsingar
@@ -267,15 +267,29 @@ export default function About() {
         sýnt. Sölur án áreiðanlegra hnita eru áfram í öllum tölum og listum.
       </p>
 
-      <h2>Eignir til sölu og eignavakt</h2>
+      <h2>Vöktunarkort og eignavakt</h2>
       <p>
-        Síðan „Til sölu“ er ætluð auglýstum eignum með ásettu verði. Hún birtir
-        aðeins auglýsingar frá veitum sem hafa veitt leyfi til birtingar,
+        Síðan „Vöktunarkort“ er ætluð auglýstum eignum með ásettu verði. Hún
+        birtir aðeins auglýsingar frá veitum sem hafa veitt leyfi til birtingar,
         geymslu og tilkynninga; engin slík veita er tengd enn. Ásett verð er
         aldrei blandað við þinglýst kaupverð eða tölur sem af þeim eru
         reiknaðar. Eign sem hverfur úr auglýsingum er merkt „Ekki lengur
         auglýst“, aldrei „seld“ nema auglýsandinn segi það. Vöktun nær aðeins
         til eigna með nákvæma staðsetningu.
+      </p>
+
+      <h2>Eignir til sölu (Eignaleit)</h2>
+      <p>
+        Eignaleit sýnir eignir sem eru auglýstar til sölu á{" "}
+        <a href="https://fasteignir.visir.is">fasteignir.visir.is</a>. Listinn
+        er sóttur handvirkt og getur verið nokkurra daga gamall; eignir kunna að
+        hafa selst eða verið teknar úr sölu. Verðin eru ásett verð, ekki
+        kaupverð, og eru aldrei notuð í verðtölur, dreifingar eða verðmat
+        vefsins. Staðsetning er fundin með nákvæmri samsvörun götu, húsnúmers og
+        póstnúmers í Staðfangaskrá HMS, annars úr auglýsingunni sjálfri.
+        Samanburður við miðgildi notar þinglýsta kaupsamninga sömu tegundar í
+        sama póstnúmeri síðustu 12 mánuði og er aðeins sýndur þegar þeir eru að
+        minnsta kosti 5.
       </p>
 
       <h2>Persónuvernd og endurnotkun</h2>

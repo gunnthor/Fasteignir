@@ -5,7 +5,27 @@ export type NavItem =
   | { label: string; id: string; links: NavLink[] };
 export const NAV: NavItem[] = [
   { href: "/", label: "Kort" },
-  { href: "/til-solu", label: "Til sölu" },
+  {
+    label: "Til sölu",
+    id: "til-solu",
+    links: [
+      {
+        href: "/eignaleit",
+        label: "Eignaleit",
+        note: "Auglýstar eignir, ásett verð borið saman við miðgildi",
+      },
+      {
+        href: "/til-solu",
+        label: "Vöktunarkort",
+        note: "Teiknaðu svæði og vaktaðu nýjar auglýsingar",
+      },
+      {
+        href: "/eignavakt",
+        label: "Eignavakt",
+        note: "Tölvupóstur þegar ný eign birtist á þínu svæði",
+      },
+    ],
+  },
   {
     label: "Markaðurinn",
     id: "markadur",
@@ -38,8 +58,8 @@ export const NAV: NavItem[] = [
     ],
   },
   {
-    label: "Eignaleit",
-    id: "eignaleit",
+    label: "Eignir",
+    id: "eignir",
     links: [
       {
         href: "/kaupgeta",
@@ -50,11 +70,6 @@ export const NAV: NavItem[] = [
         href: "/eign",
         label: "Sölusaga eignar",
         note: "Fyrri kaupsamningar tiltekinnar íbúðar",
-      },
-      {
-        href: "/eignavakt",
-        label: "Eignavakt",
-        note: "Tölvupóstur þegar ný eign birtist á þínu svæði",
       },
     ],
   },
