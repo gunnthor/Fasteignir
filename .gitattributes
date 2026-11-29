@@ -1,2 +1,5 @@
 # Preserve the byte-exact Windows-1252/CRLF source-format fixture.
 tests/fixtures/kaupskra.csv -text -diff
+# Deployment files run on Linux: keep LF on Windows checkouts too, because
+# deploy/push.sh sends them with git archive, which applies core.autocrlf.
+deploy/* text eol=lf

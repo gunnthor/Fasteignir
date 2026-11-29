@@ -1,0 +1,26 @@
+# Website (Next.js). Listens on 127.0.0.1:3001 only (CS2 Analytics uses 3000);
+# Caddy is the public face. Installed by deploy/install.sh.
+
+[Unit]
+Description=Fasteign website
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=fasteign
+Group=fasteign
+WorkingDirectory=/opt/fasteign
+Environment=NODE_ENV=production
+# Refuses development backends (fixtures, file store, unlicensed sources).
+Environment=FASTEIGN_ENV=production
+# Which build is live (.next-a or .next-b); written by deploy/build-switch.sh.
+EnvironmentFile=/opt/fasteign/.dist.env
+ExecStart=/usr/bin/npm start -- --hostname 127.0.0.1 --port 3001
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target

@@ -24,3 +24,6 @@ data/processed/housing.json
 # Local Eignavakt development store, outbox and fixture overrides.
 .eignavakt-dev/
 .eignavakt-test/
+
+# Server build directories (deploy/build-switch.sh).
+.next-*/

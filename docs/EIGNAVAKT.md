@@ -201,7 +201,8 @@ Verification and alert emails land in `.eignavakt-dev/outbox.json`
 `fixture-feed.json` in that directory changes the fixture feed between runs:
 `{"add": [...], "remove": ["fx-0003"], "prices": {"fx-0004": 59900000},
 "fail": true, "empty": true}`. Both development switches are refused when
-`VERCEL_ENV=production`, and every fixture record is flagged and labelled.
+`VERCEL_ENV=production` or `FASTEIGN_ENV=production` (the Hetzner server), and
+every fixture record is flagged and labelled.
 
 - Unit tests: `tests/geo.test.ts`, `tests/listing-pipeline.test.ts`,
   `tests/eignavakt.test.ts` (full pipeline with memory store and mailer).
@@ -237,7 +238,11 @@ owner's decision.
    DNS records) and set `RESEND_API_KEY` and
    `EIGNAVAKT_FROM="Fasteign <vakt@fasteign.gunnthor.is>"`.
 4. Set `EIGNAVAKT_SECRET` (`openssl rand -base64 48`), `CRON_SECRET` and
-   `EIGNAVAKT_SITE_URL=https://fasteign.gunnthor.is` in Vercel.
+   `EIGNAVAKT_SITE_URL=https://fasteign.gunnthor.is`. Since 29 November 2026 the
+   site runs on the Hetzner server: settings (including those of steps 2 and 3)
+   go in `/opt/fasteign/.env.local` (owner `fasteign`, mode 600), then
+   `deploy/push.sh` (docs/DEPLOY.md). The Upstash database can be created
+   directly at upstash.com instead of through the Vercel Marketplace.
 5. Add repository secrets `EIGNAVAKT_CRON_URL`
    (`https://fasteign.gunnthor.is/api/eignavakt/cron`) and `CRON_SECRET`.
 6. Run the workflow once by hand: the first sync is a baseline. Check

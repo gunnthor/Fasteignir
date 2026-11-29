@@ -1,0 +1,16 @@
+# Daily official-data refresh: ingestion, then rebuild and switch (deploy/refresh.sh).
+# Runs as root so it can restart the site; ingestion and the build run as fasteign.
+# Installed by deploy/install.sh. Log: journalctl -u fasteign-refresh
+
+[Unit]
+Description=Fasteign: fetch official data, rebuild and switch
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/fasteign/deploy/refresh.sh
+# CS2 Analytics shares the server; this can wait.
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=45min

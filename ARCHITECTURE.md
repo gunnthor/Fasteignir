@@ -19,9 +19,9 @@ Capital Region analytics include seven municipalities. The default choropleth us
 
 ## Deployment and refresh
 
-Vercel builds with Node >=22. The scheduled GitHub workflow installs dependencies, tests, ingests and builds before deploying through Vercel CLI when credentials exist. Raw and server-generated files must exist before `next build` and are explicitly included in API output tracing. No Vercel runtime fetch of huge CSVs or writes to ephemeral storage. A failed ingestion/build leaves the existing deployment untouched. Without deployment secrets the workflow validates without publishing generated data artifacts.
+The site runs with `next start` (Node >=22) on a Hetzner server behind Caddy; see docs/DEPLOY.md. A daily systemd timer ingests and then builds into the inactive one of two build folders before switching, so a failed ingestion or build leaves the live site untouched. Raw and server-generated files must exist before `next build`; the site reads them from `data/` at runtime and keeps the snapshot in memory, which is why each refresh rebuilds and restarts. The GitHub workflow tests and checks fresh data but does not deploy.
 
-The repository is initially local: no remote, domain ownership or Vercel project is assumed. DNS/domain binding and production launch remain environment setup. See README and data-source launch requirements.
+Domain: `fasteign.gunnthor.is` (Vercel DNS for gunnthor.is) points at the server. See README and data-source launch requirements.
 
 ## Growth path
 
@@ -64,4 +64,4 @@ Details, source investigation and activation steps: [docs/EIGNAVAKT.md](docs/EIG
 - `lib/listing-cycle.ts` is the single sync → match → deliver path, run by `/api/eignavakt/cron` (scheduled by `.github/workflows/listings.yml`) and `npm run listings:sync`. Idempotency: per-subscriber `SET NX` seen keys by canonical property identity before the snapshot is saved, and batch ids persisted before sending and used as Resend idempotency keys.
 - Geometry (`lib/geo.ts`) is isomorphic so the browser and the matcher agree: haversine circles with exact centre and radius, Turf point-in-polygon, boundary inclusive, strict validation and size limits. Drawing is plain MapLibre event handling; Terra Draw (1.38, adapter compatible with maplibre-gl ≥4) was evaluated and not used because it stores circles as polygons and adds a dependency.
 - The map loads all listed properties once (bounded at 5,000) as one clustered GeoJSON source and filters in the browser; HTML markers exist only for rendered price pills and cluster counts.
-- No new npm dependencies. Development backends (file store, outbox, fixtures) are refused on `VERCEL_ENV=production`.
+- No new npm dependencies. Development backends (file store, outbox, fixtures) are refused on `VERCEL_ENV=production` or `FASTEIGN_ENV=production` (the server).

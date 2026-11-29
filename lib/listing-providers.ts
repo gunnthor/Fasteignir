@@ -19,8 +19,11 @@ import type {
 const TIMEOUT = 20_000;
 const MAX_BYTES = 25 * 1024 * 1024;
 
+// The public site: Vercel sets VERCEL_ENV; the Hetzner server's services and
+// builds set FASTEIGN_ENV (deploy/). Development backends are refused there.
 export const isProductionDeployment = () =>
-  process.env.VERCEL_ENV === "production";
+  process.env.VERCEL_ENV === "production" ||
+  process.env.FASTEIGN_ENV === "production";
 
 // Local development state (store, outbox, fixture overrides). Browser tests use
 // their own directory so they never wipe a developer's data.

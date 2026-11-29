@@ -1,0 +1,23 @@
+# For-sale listings for /eignaleit: npm run listings scrapes fasteignir.visir.is
+# (about an hour on the first run, faster later). The site reloads the file by
+# itself. Installed by deploy/install.sh; its timer is NOT enabled until the
+# listing reuse terms are reviewed (docs/DEPLOY.md). Log: journalctl -u fasteign-listings
+
+[Unit]
+Description=Fasteign: refresh for-sale listings (Eignaleit)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=fasteign
+Group=fasteign
+WorkingDirectory=/opt/fasteign
+Environment=FASTEIGN_ENV=production
+ExecStart=/usr/bin/npm run listings
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=3h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

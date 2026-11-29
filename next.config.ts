@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
+  // The Hetzner server builds into .next-a / .next-b in turn and switches only
+  // after a successful build (deploy/build-switch.sh). Locally this is .next.
+  distDir: process.env.FASTEIGN_DIST_DIR || ".next",
   outputFileTracingIncludes: {
     "/api/*": [
       "./data/processed/sales.json.gz",

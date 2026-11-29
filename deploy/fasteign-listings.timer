@@ -1,0 +1,13 @@
+# Installed by deploy/install.sh but not enabled. To start daily listing refreshes:
+#   systemctl enable --now fasteign-listings.timer
+
+[Unit]
+Description=Fasteign daily listings refresh
+
+[Timer]
+OnCalendar=*-*-* 03:10:00 UTC
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,12 @@
+# Installed and enabled by deploy/install.sh. Same time as the former GitHub schedule.
+
+[Unit]
+Description=Fasteign daily official-data refresh
+
+[Timer]
+OnCalendar=*-*-* 06:20:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

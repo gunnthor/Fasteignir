@@ -16,6 +16,7 @@ import {
   VISIR_PAGE_SIZE,
   VISIR_SEARCH,
   fasteignirProvider,
+  isProductionDeployment,
   jsonFeedProvider,
   mapVisirListing,
   visirProvider,
@@ -457,6 +458,23 @@ test("fasteignir.visir.is search: mapping keeps unknowns empty and skips rentals
   assert.equal(h.ok && h.listing.openHouse?.start, "2026-10-18T16:00:00.000Z");
   assert.equal(h.ok && h.listing.openHouse?.end, "2026-10-18T16:30:00.000Z");
   assert.equal(rental, null);
+});
+
+test("FASTEIGN_ENV=production (the Hetzner server) refuses development backends like VERCEL_ENV", () => {
+  const env = { ...process.env };
+  try {
+    delete process.env.VERCEL_ENV;
+    delete process.env.LISTINGS_VISIR_PRODUCTION;
+    process.env.LISTINGS_VISIR = "1";
+    process.env.FASTEIGN_ENV = "production";
+    assert.equal(isProductionDeployment(), true);
+    assert.equal(visirProvider.configured(), false);
+    process.env.FASTEIGN_ENV = "development";
+    assert.equal(isProductionDeployment(), false);
+    assert.equal(visirProvider.configured(), true);
+  } finally {
+    process.env = env;
+  }
 });
 
 test("fasteignir.visir.is search: paging, identification, switches and failures", async () => {

@@ -66,16 +66,16 @@ Raw/audit files stay local and out of frontend bundles. Server routes load a ~7 
 
 ## Deploy and automatic refresh
 
-The project builds on Vercel. Build only after ingestion; a prebuild guard rejects missing/incomplete snapshots; `next.config.ts` traces `sales.json.gz`, `properties.json.gz`, `history.jsonl.gz`, `observed.json.gz` and the report into API functions (and the needed files into `/eign/*` and `/nyskrad`), and the sales snapshot and report into `/`, `/markadur`, `/samanburdur` and `/embed` (share metadata, area lists and cards). MapLibre v6 workers are copied from the installed package by `predev`/`prebuild`, including their shared module. Dependencies are pinned by package manifest and lockfile.
+The site runs on a Hetzner server (shared with CS2 Analytics) behind Caddy at <https://fasteign.gunnthor.is>; see [docs/DEPLOY.md](docs/DEPLOY.md). `deploy/push.sh root@SERVER` sends the code, builds it on the server into the build folder that is not live and then switches to it. A daily systemd timer (06:20 UTC) runs ingestion and rebuilds the same way, so a failed ingestion or build leaves the live site untouched. Build only after ingestion; a prebuild guard rejects missing/incomplete snapshots. MapLibre v6 workers are copied from the installed package by `predev`/`prebuild`, including their shared module. Dependencies are pinned by package manifest and lockfile. `next.config.ts` still lists the data files each route reads (output tracing, used only by serverless hosts).
 
-`.github/workflows/refresh.yml` runs daily at 06:20 UTC and manually. It tests, fetches current official data, builds, runs browser tests, and verifies source data without publishing bulk datasets or generated reports. It deploys only when repository variable `ENABLE_PRODUCTION_DEPLOYMENT=true` and Vercel credentials are configured. Required secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`. The `production` GitHub environment can carry deployment protection rules. Existing production remains intact if ingestion, build or tests fail.
+`.github/workflows/refresh.yml` runs on pushes, daily at 06:20 UTC and manually. It tests, fetches current official data, builds and runs browser tests without publishing bulk datasets or generated reports, and keeps a copy of the observation state on the `ingest-state` branch. It no longer deploys; Vercel hosted the site until 29 November 2026.
 
-The public repository is [gunnthor/Fasteignir](https://github.com/gunnthor/Fasteignir). No website deployment or DNS change has been performed. To launch:
+The public repository is [gunnthor/Fasteignir](https://github.com/gunnthor/Fasteignir). Still open before a wider launch:
 
 1. Confirm the HMS monetary unit and address-dataset reuse terms documented in DATA_SOURCES.
 2. Send the prepared [LUKR extraction notice](docs/LUKR_NOTIFICATION.md). It has not been sent.
-3. Connect this repository to the desired Vercel project, configure the workflow credentials and choose a basemap appropriate for expected traffic.
-4. Add `fasteign.gunnthor.is` to that Vercel project and follow the DNS records it provides. Enable automated production deployment after reviewing the deployed preview.
+3. Choose a basemap appropriate for expected traffic.
+4. Review the fasteignir.visir.is reuse terms before enabling the listings timer on the server (`/eignaleit`).
 
 `NEXT_PUBLIC_MAP_STYLE_URL` optionally supplies another MapLibre style URL. The default uses on-screen OpenStreetMap raster tiles with visible attribution. Its community tile servers have no traffic/SLA guarantee; review their usage policy. Apart from the manual `npm run listings` collection for `/eignaleit`, the application does not scrape, prefetch towns, or download offline maps. Fonts are self-hosted.
 

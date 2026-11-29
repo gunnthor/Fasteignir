@@ -1,0 +1,16 @@
+# Fasteign. Installed as /etc/caddy/sites/fasteign.caddy by deploy/install.sh.
+# Caddy obtains and renews the certificate itself once DNS points here.
+
+fasteign.gunnthor.is {
+	encode zstd gzip
+
+	# No X-Frame-Options: /embed is made to be shown in other sites' iframes.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy 127.0.0.1:3001
+}

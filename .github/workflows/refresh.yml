@@ -1,4 +1,8 @@
 name: Refresh official property data
+# Tests, and checks fresh official data daily. The site itself runs on the
+# Hetzner server, which fetches its own data and deploys from deploy/push.sh
+# (docs/DEPLOY.md); this workflow no longer deploys. persist-state keeps an
+# off-server copy of the observation state for seeding a rebuilt server.
 on:
   schedule:
     - cron: "20 6 * * *"
@@ -75,27 +79,3 @@ jobs:
           path: data/state
       # Fast-forward only; fails without overwriting if the branch moved.
       - run: bash scripts/observation-state.sh push data/state
-  deploy:
-    needs: [verify, persist-state]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.ENABLE_PRODUCTION_DEPLOYMENT == 'true'
-    runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 15
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      FASTEIGN_REQUIRE_STATE: "1"
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # Reads the state just persisted; this job never writes it back.
-      - run: bash scripts/observation-state.sh fetch data/state
-      - run: npm run ingest -- ${{ inputs.allow_mass_removal && '--allow-mass-removal' || '' }}
-      - run: npx --yes vercel@54.18.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
-      - run: npx --yes vercel@54.18.0 build --prod --token="$VERCEL_TOKEN"
-      - run: npx --yes vercel@54.18.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"

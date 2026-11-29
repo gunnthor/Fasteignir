@@ -1,0 +1,8 @@
+# Caddy's main configuration on the shared server, installed as
+# /etc/caddy/main.caddy by deploy/install.sh (caddy-sites.conf points Caddy here).
+# CS2 Analytics' deploy replaces /etc/caddy/Caddyfile with its own site, so that
+# file is imported as is, and every further site has its own file in
+# /etc/caddy/sites/.
+
+import /etc/caddy/Caddyfile
+import /etc/caddy/sites/*.caddy
