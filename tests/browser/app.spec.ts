@@ -104,7 +104,15 @@ test("mobile navigation, filters, dark mode and no horizontal overflow", async (
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.getByRole("link", { name: "Markaðurinn", exact: true }).click();
+  // Narrow screens group every page behind one menu button.
+  const menu = page.getByRole("button", { name: "Valmynd" });
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.click();
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page
+    .locator("#site-nav")
+    .getByRole("link", { name: /^Markaðsyfirlit/ })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Markaðurinn, í samhengi." }),
   ).toBeVisible();

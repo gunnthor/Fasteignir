@@ -42,15 +42,6 @@ export const date = (s: string) => {
 export const districtName = (s: string) => s.replace(/^\d+\.\s*/, "");
 export const strings = {
   brand: "Fasteign",
-  map: "Kort",
-  market: "Markaðurinn",
-  estimate: "Verðmat",
-  compare: "Samanburður",
-  areas: "Svæði",
-  budget: "Kaupgeta",
-  history: "Sölusaga",
-  registered: "Nýskráð",
-  about: "Um gögnin",
   search: "Leita að heimilisfangi, póstnúmeri eða svæði",
   source: "Byggir á upplýsingum frá HMS — Kaupskrá fasteigna",
   sparse: "Fáar sölur — túlkaðu niðurstöður varlega.",

@@ -69,6 +69,8 @@ export type Stats = {
 export type AreaStats = Stats & {
   id: string;
   name: string;
+  // Postcodes: the municipality most of their sales belong to.
+  place?: string;
   kind: "district" | "postcode" | "municipality";
 };
 export type Exploration = {

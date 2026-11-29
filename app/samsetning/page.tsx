@@ -230,7 +230,7 @@ export default async function CompositionPage({ searchParams }: Props) {
           </select>
         </label>
         <fieldset className="composition-years">
-          <legend>Ár (ef tvö almanaksár)</legend>
+          <legend>Ár</legend>
           <select
             name="ya"
             aria-label="Fyrra ár"

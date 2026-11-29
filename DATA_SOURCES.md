@@ -1,6 +1,8 @@
 # Data sources and investigation
 
-Investigation: 19 September 2026. Only registered HMS transactions drive prices. No commercial listing sites are scraped. Machine-readable, reproducible profiling is in `data/processed/report.json` after ingestion; original downloads and SHA-256 hashes are retained locally.
+Investigation: 19 September 2026. Only registered HMS transactions drive prices. No commercial listing sites are scraped.
+
+Advertised listings (`/til-solu`, Eignavakt) were investigated on 18 October 2026: fasteignir.is offers only a privately credentialed partner API with no published redistribution licence, and mbl.is publishes no feed. No listing source is connected; see [docs/EIGNAVAKT.md](docs/EIGNAVAKT.md#1-listing-sources-investigation-2026-10-18). Machine-readable, reproducible profiling is in `data/processed/report.json` after ingestion; original downloads and SHA-256 hashes are retained locally.
 
 ## HMS Kaupskrá fasteigna — used
 

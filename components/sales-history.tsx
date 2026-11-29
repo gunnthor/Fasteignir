@@ -256,6 +256,10 @@ export function SalesHistory({
     latest = history.latest;
   return (
     <main id="main" className="insight-page history-page">
+      <nav className="breadcrumb" aria-label="Brauðmolar">
+        <Link href="/eign">Sölusaga eignar</Link> <span aria-hidden>›</span>{" "}
+        <span>{history.address}</span>
+      </nav>
       <span className="eyebrow">SÖLUSAGA EIGNAR · KAUPSKRÁ HMS</span>
       <h1>{history.address}</h1>
       <p className="intro">
@@ -276,6 +280,12 @@ export function SalesHistory({
           href={`/verdmat?property=${history.propertyId}`}
         >
           Verðmeta eignina <ArrowUpRight size={16} />
+        </Link>
+        <Link className="text-button" href={`/?postcode=${history.postcode}`}>
+          <ArrowUpRight size={15} /> Nýlegar sölur í {history.postcode} á korti
+        </Link>
+        <Link className="text-button" href={`/svaedi/${history.postcode}`}>
+          <ArrowUpRight size={15} /> Svæðasíða {history.postcode}
         </Link>
         <Link className="text-button" href="/eign">
           Leita að annarri eign

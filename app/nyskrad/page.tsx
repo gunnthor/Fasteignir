@@ -37,6 +37,8 @@ export const metadata = {
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+// Detailed cards first; the rest of the window is available as a table.
+const CARDS = 6;
 const TYPE: Record<string, string> = {
   apartment: "Fjölbýli",
   house: "Sérbýli",
@@ -62,18 +64,26 @@ function parse(p: ParamSource) {
 
 export default async function NewlyRegistered({ searchParams }: Props) {
   const { type, municipality, windowDays } = parse(await searchParams);
+  // Registration-time statistics need only the snapshot, so they still show
+  // when the separate observation log is missing or unreadable.
   const [{ rows, report }, observed] = await Promise.all([
     getSnapshot(),
-    getObserved(),
+    getObserved().catch(() => null),
   ]);
   const asOf = report.latestRegistration,
-    today = observed.lastRun.date;
-  const fresh = newlyObserved(rows, observed, {
-    type,
-    municipality,
-    days: windowDays,
-    today,
-  });
+    today = observed?.lastRun.date ?? asOf;
+  const fresh =
+    observed &&
+    newlyObserved(rows, observed, {
+      type,
+      municipality,
+      days: windowDays,
+      today,
+    });
+  // The log is refreshed daily; a gap of several days means the pipeline stalled.
+  const staleDays = observed
+    ? Math.floor((Date.now() - Date.parse(observed.lastRun.date)) / 864e5)
+    : 0;
   const lag = registrationView(rows, { type, municipality }, asOf);
   const s = lag.summary;
   const histogram = lag.histogram?.map((b) => ({
@@ -85,7 +95,7 @@ export default async function NewlyRegistered({ searchParams }: Props) {
           ? `${b.from}`
           : `${b.from}–${b.to}`,
   }));
-  const bootstrapOnly = !observed.runs.some((r) => !r.bootstrap);
+  const bootstrapOnly = !observed?.runs.some((r) => !r.bootstrap);
   const feedParams = new URLSearchParams();
   if (type !== "all") feedParams.set("type", type);
   if (municipality) feedParams.set("municipality", municipality);
@@ -186,169 +196,191 @@ export default async function NewlyRegistered({ searchParams }: Props) {
         </ul>
       </section>
 
-      <section className="insight-body" aria-labelledby="new-title">
-        <div className="section-title">
-          <h2 id="new-title">Nýjar sölur í gögnunum</h2>
-          <span>
-            {date(fresh.since)} – {date(today)}
-          </span>
-        </div>
-        {bootstrapOnly || fresh.total === 0 ? (
-          <p className="notice">
-            {bootstrapOnly
-              ? `Fasteign hóf að skrá hvenær færslur birtast ${date(fresh.trackingSince)}. Allar færslur sem þá voru til teljast grunnur, ekki nýjar; nýjar sölur birtast hér eftir næstu daglegu uppfærslu.`
-              : "Engar nýjar sölur með þessum síum á tímabilinu."}
+      {!observed || !fresh ? (
+        <section className="insight-body" aria-labelledby="new-title">
+          <div className="section-title">
+            <h2 id="new-title">Nýjar sölur í gögnunum</h2>
+          </div>
+          <p className="notice" role="status">
+            Skráin yfir hvenær færslur birtust fyrst er ekki tiltæk í
+            augnablikinu, svo nýjar sölur eru ekki sýndar. Það þýðir ekki að
+            engar sölur hafi bæst við. Tölur um þinglýsingartíma hér að neðan
+            byggja á kaupskránni sjálfri og eru óbreyttar.
           </p>
-        ) : (
-          <>
-            <p className="caption">
-              {num(fresh.total)} nýjar sölur sem nýtast í verðtölfræði
-              {fresh.otherCount > 0 &&
-                ` · auk ${num(fresh.otherCount)} annarra færslna (t.d. samningar sem HMS telur ónothæfa, ófullbúnar eignir eða fleiri eignir á sama samningi)`}
-              . Fylgst með síðan {date(fresh.trackingSince)}.
+        </section>
+      ) : (
+        <section className="insight-body" aria-labelledby="new-title">
+          <div className="section-title">
+            <h2 id="new-title">Nýjar sölur í gögnunum</h2>
+            <span>
+              {date(fresh.since)} – {date(today)}
+            </span>
+          </div>
+          {bootstrapOnly || fresh.total === 0 ? (
+            <p className="notice">
+              {bootstrapOnly
+                ? `Fasteign hóf að skrá hvenær færslur birtast ${date(fresh.trackingSince)}. Allar færslur sem þá voru til teljast grunnur, ekki nýjar; nýjar sölur birtast hér eftir næstu daglegu uppfærslu.`
+                : "Engar nýjar sölur með þessum síum á tímabilinu."}
             </p>
-            {fresh.perDay.length > 1 && (
-              <div className="panel insight-chart">
-                <h3>Nýjar færslur eftir degi sem þær sáust fyrst</h3>
-                <ObservedPerDay data={fresh.perDay} />
-                <p className="micro">
-                  Fjöldi á dag ræðst af því hvenær HMS uppfærir skrána, ekki af
-                  því hvenær eignir seldust.
-                </p>
-              </div>
-            )}
-            <ol className="new-sales">
-              {fresh.added.slice(0, 12).map((x) => (
-                <li key={x.id} className="panel">
-                  <div className="new-sale-head">
-                    <span>
-                      <strong>{x.address}</strong>
-                      <small>
-                        {x.postcode} {x.municipalityName} · {TYPE[x.type]} ·{" "}
-                        {sqm(x.area)} · {num(x.rooms)} herb.
-                      </small>
-                    </span>
-                    <span className="new-sale-price">
-                      <strong>{money(x.price)}</strong>
-                      <small>{ppm(x.ppm)}</small>
-                    </span>
-                  </div>
-                  <dl className="three-dates">
-                    <div>
-                      <dt>Undirritaður</dt>
-                      <dd>{date(x.date)}</dd>
-                    </div>
-                    <div>
-                      <dt>Þinglýstur</dt>
-                      <dd>{x.registered ? date(x.registered) : "—"}</dd>
-                    </div>
-                    <div>
-                      <dt>Fyrst séð</dt>
-                      <dd>{date(x.firstSeen)}</dd>
-                    </div>
-                    <div>
-                      <dt>Bið eftir þinglýsingu</dt>
-                      <dd>{days(x.lag)}</dd>
-                    </div>
-                  </dl>
-                  {/^\d{7}$/.test(x.propertyId) && (
-                    <p className="history-links">
-                      <small>Færsla {x.id}</small>
-                      <Link href={`/eign/${x.propertyId}`}>
-                        Sölusaga eignar →
-                      </Link>
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ol>
-            {fresh.added.length > 12 && (
-              <details className="table-toggle">
-                <summary>
-                  Sýna{" "}
-                  {fresh.added.length === fresh.total
-                    ? "allar"
-                    : `${num(fresh.added.length)} nýjustu af`}{" "}
-                  {num(fresh.total)} sem töflu
-                </summary>
-                <div className="table-wrap">
-                  <table className="new-sales-table">
-                    <thead>
-                      <tr>
-                        <th>Heimilisfang</th>
-                        <th>Undirritaður</th>
-                        <th>Þinglýstur</th>
-                        <th>Fyrst séð</th>
-                        <th>Kaupverð</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {fresh.added.slice(12).map((x) => (
-                        <tr key={x.id}>
-                          <td>
-                            {/^\d{7}$/.test(x.propertyId) ? (
-                              <Link href={`/eign/${x.propertyId}`}>
-                                {x.address}
-                              </Link>
-                            ) : (
-                              x.address
-                            )}{" "}
-                            <small>{x.postcode}</small>
-                          </td>
-                          <td>{date(x.date)}</td>
-                          <td>{x.registered ? date(x.registered) : "—"}</td>
-                          <td>{date(x.firstSeen)}</td>
-                          <td>{money(x.price)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+          ) : (
+            <>
+              <p className="caption">
+                {num(fresh.total)} nýjar sölur sem nýtast í verðtölfræði
+                {fresh.otherCount > 0 &&
+                  ` · auk ${num(fresh.otherCount)} annarra færslna (t.d. samningar sem HMS telur ónothæfa, ófullbúnar eignir eða fleiri eignir á sama samningi)`}
+                . Fylgst með síðan {date(fresh.trackingSince)}.
+              </p>
+              {fresh.perDay.length > 1 && (
+                <div className="panel insight-chart">
+                  <h3>Nýjar færslur eftir degi sem þær sáust fyrst</h3>
+                  <ObservedPerDay data={fresh.perDay} />
+                  <p className="micro">
+                    Fjöldi á dag ræðst af því hvenær HMS uppfærir skrána, ekki
+                    af því hvenær eignir seldust.
+                  </p>
                 </div>
-              </details>
-            )}
-          </>
-        )}
-        {observed.removed > 0 && (
-          <p className="micro">
-            {num(observed.removed)} færslur hurfu úr kaupskránni síðustu 60 daga
-            (öll svæði). Þær eru ekki lengur í tölum Fasteignar.
-          </p>
-        )}
-        {fresh.changedTotal > 0 && (
-          <details className="table-toggle changed-records">
-            <summary>
-              {num(fresh.changedTotal)} eldri færslur voru leiðréttar af HMS á
-              tímabilinu
-            </summary>
+              )}
+              <ol className="new-sales">
+                {fresh.added.slice(0, CARDS).map((x) => (
+                  <li key={x.id} className="panel">
+                    <div className="new-sale-head">
+                      <span>
+                        <strong>{x.address}</strong>
+                        <small>
+                          {x.postcode} {x.municipalityName} · {TYPE[x.type]} ·{" "}
+                          {sqm(x.area)} · {num(x.rooms)} herb.
+                        </small>
+                      </span>
+                      <span className="new-sale-price">
+                        <strong>{money(x.price)}</strong>
+                        <small>{ppm(x.ppm)}</small>
+                      </span>
+                    </div>
+                    <dl className="three-dates">
+                      <div>
+                        <dt>Undirritaður</dt>
+                        <dd>{date(x.date)}</dd>
+                      </div>
+                      <div>
+                        <dt>Þinglýstur</dt>
+                        <dd>{x.registered ? date(x.registered) : "—"}</dd>
+                      </div>
+                      <div>
+                        <dt>Fyrst séð</dt>
+                        <dd>{date(x.firstSeen)}</dd>
+                      </div>
+                      <div>
+                        <dt>Bið eftir þinglýsingu</dt>
+                        <dd>{days(x.lag)}</dd>
+                      </div>
+                    </dl>
+                    {/^\d{7}$/.test(x.propertyId) && (
+                      <p className="history-links">
+                        <small>Færsla {x.id}</small>
+                        <Link href={`/eign/${x.propertyId}`}>
+                          Sölusaga eignar →
+                        </Link>
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {fresh.added.length > CARDS && (
+                <details className="table-toggle">
+                  <summary>
+                    Sýna{" "}
+                    {fresh.added.length === fresh.total
+                      ? "allar"
+                      : `${num(fresh.added.length)} nýjustu af`}{" "}
+                    {num(fresh.total)} sem töflu
+                  </summary>
+                  <div className="table-wrap">
+                    <table className="new-sales-table">
+                      <thead>
+                        <tr>
+                          <th>Heimilisfang</th>
+                          <th>Undirritaður</th>
+                          <th>Þinglýstur</th>
+                          <th>Fyrst séð</th>
+                          <th>Kaupverð</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {fresh.added.slice(CARDS).map((x) => (
+                          <tr key={x.id}>
+                            <td>
+                              {/^\d{7}$/.test(x.propertyId) ? (
+                                <Link href={`/eign/${x.propertyId}`}>
+                                  {x.address}
+                                </Link>
+                              ) : (
+                                x.address
+                              )}{" "}
+                              <small>{x.postcode}</small>
+                            </td>
+                            <td>{date(x.date)}</td>
+                            <td>{x.registered ? date(x.registered) : "—"}</td>
+                            <td>{date(x.firstSeen)}</td>
+                            <td>{money(x.price)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+            </>
+          )}
+          {observed.removed > 0 && (
             <p className="micro">
-              Færslur sem Fasteign þekkti fyrir en HMS breytti síðar (t.d. verð,
-              stærð, herbergi eða mat á nothæfi). Þær eru ekki nýjar sölur.
+              {num(observed.removed)} færslur hurfu úr kaupskránni síðustu 60
+              daga (öll svæði). Þær eru ekki lengur í tölum Fasteignar.
             </p>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Heimilisfang</th>
-                    <th>Undirritaður</th>
-                    <th>Breytt</th>
-                    <th>Kaupverð</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fresh.changed.map((c) => (
-                    <tr key={c.id}>
-                      <td>{c.address}</td>
-                      <td>{date(c.date)}</td>
-                      <td>{date(c.changedAt)}</td>
-                      <td>{money(c.price)}</td>
+          )}
+          {fresh.changedTotal > 0 && (
+            <details className="table-toggle changed-records">
+              <summary>
+                {num(fresh.changedTotal)} eldri færslur voru leiðréttar af HMS á
+                tímabilinu
+              </summary>
+              <p className="micro">
+                Færslur sem Fasteign þekkti fyrir en HMS breytti síðar (t.d.
+                verð, stærð, herbergi eða mat á nothæfi). Þær eru ekki nýjar
+                sölur.
+              </p>
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Heimilisfang</th>
+                      <th>Undirritaður</th>
+                      <th>Breytt</th>
+                      <th>Kaupverð</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        )}
-      </section>
+                  </thead>
+                  <tbody>
+                    {fresh.changed.map((c) => (
+                      <tr key={c.id}>
+                        <td>{c.address}</td>
+                        <td>{date(c.date)}</td>
+                        <td>{date(c.changedAt)}</td>
+                        <td>{money(c.price)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          )}
+          {staleDays > 3 && (
+            <p className="notice" role="status">
+              Síðasta dagleg uppfærsla var {date(observed.lastRun.date)}, fyrir{" "}
+              {num(staleDays)} dögum. Sölur sem hafa bæst við kaupskrá HMS síðan
+              vantar hér.
+            </p>
+          )}
+        </section>
+      )}
 
       <section className="insight-body" aria-labelledby="lag-title">
         <div className="section-title">

@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeftRight, Info } from "lucide-react";
+import { MedianExplain } from "./explain";
 import {
   date,
   money,
@@ -288,7 +289,8 @@ export function Compare({
                     {numberIS(Math.abs(data.difference), 1)}%{" "}
                     {data.difference >= 0 ? "hærra" : "lægra"}
                   </strong>{" "}
-                  á svæði A ({data.a.name}) en á svæði B ({data.b.name}).
+                  á svæði A ({data.a.name}) en á svæði B ({data.b.name}).{" "}
+                  <MedianExplain />
                 </p>
                 <p className="micro">
                   Munur á miðgildum segir ekki að sambærileg eign kosti svo

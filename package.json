@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "ingest": "node --import tsx scripts/fetch-kaupskra.ts",
+    "listings:sync": "node --env-file-if-exists=.env.local --import tsx scripts/listings-sync.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "test:e2e": "playwright test",

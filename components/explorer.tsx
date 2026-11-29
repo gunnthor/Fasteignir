@@ -13,6 +13,10 @@ import {
   Info,
   Check,
   Layers,
+  Calculator,
+  Wallet,
+  History,
+  RotateCcw,
 } from "lucide-react";
 import { MUNICIPALITIES } from "@/lib/municipalities";
 import type { Exploration, Sale, AreaStats } from "@/lib/types";
@@ -60,6 +64,7 @@ import {
   type TrendKind,
 } from "@/lib/exports";
 import { PriceDistribution } from "./price-distribution";
+import { MedianExplain } from "./explain";
 import { syncUrl } from "./filter-bar";
 const SalesMap = dynamic(() => import("./map"), {
   ssr: false,
@@ -69,6 +74,8 @@ const TrendChart = dynamic(() => import("./chart").then((m) => m.TrendChart), {
   ssr: false,
   loading: () => <div className="chart skeleton" />,
 });
+// Areas listed before "Sýna öll", busiest first.
+const AREAS = 10;
 export function SaleCard({ sale }: { sale: Sale }) {
   return (
     <details className="sale-card">
@@ -133,6 +140,8 @@ export function Explorer({
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [advanced, setAdvanced] = useState(false),
+    [allMonths, setAllMonths] = useState(false),
+    [allAreas, setAllAreas] = useState(false),
     [points, setPoints] = useState(initialView.points),
     [mobileFilters, setMobileFilters] = useState(false),
     [mapLevel, setMapLevel] = useState(initialView.level),
@@ -287,61 +296,93 @@ export function Explorer({
             : f.municipality,
     }));
   }
+  // What Fasteign is and where to start. Shown in the filter panel on wide
+  // screens and at the top of the results sheet on narrow ones.
+  const homeIntro = (
+    <div className="home-intro">
+      <span className="eyebrow">ÞINGLÝSTIR KAUPSAMNINGAR · HMS</span>
+      <h1>Hvað seljast heimilin á?</h1>
+      <p className="intro">
+        Raunverulegt kaupverð úr þinglýstum kaupsamningum, ekki ásett verð í
+        auglýsingum.
+      </p>
+      <p className="micro map-hint">
+        Veldu svæði á kortinu eða leitaðu að heimilisfangi til að sjá nýlegar
+        sölur.
+      </p>
+      <ul className="start-links" aria-label="Fleiri leiðir">
+        {(
+          [
+            [
+              "/verdmat",
+              Calculator,
+              "Verðmeta eignina mína",
+              "Verðbil út frá sambærilegum sölum",
+            ],
+            [
+              "/kaupgeta",
+              Wallet,
+              "Hvað fæ ég fyrir peninginn?",
+              "Hvar eignir hafa selst innan verðbils",
+            ],
+            ["/eign", History, "Sölusaga eignar", "Fyrri kaupsamningar íbúðar"],
+          ] as const
+        ).map(([href, Icon, label, note]) => (
+          <li key={href}>
+            <Link href={href}>
+              <Icon size={18} aria-hidden />
+              <span>
+                <strong>{label}</strong>
+                <small>{note}</small>
+              </span>
+              <ChevronRight size={16} aria-hidden />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+  const levelSelect = (
+    <label className="field-label">
+      Svæðaskipting
+      <select
+        value={mapLevel}
+        onChange={(e) => {
+          const level = e.target.value as typeof mapLevel;
+          setMapLevel(level);
+          setTab(level);
+          setFilters((f) => ({
+            ...f,
+            district: "",
+            postcode: "",
+            municipality: level === "district" ? "0000" : "",
+          }));
+        }}
+      >
+        <option value="postcode">Póstsvæði</option>
+        <option value="district">Borgarhlutar Reykjavíkur</option>
+      </select>
+    </label>
+  );
+  // Filters that differ from the defaults, counted on the mobile "Síur" button.
+  const filterCount =
+    activeFilters.length +
+    (filters.municipality ? 1 : 0) +
+    (filters.months !== initial.months ? 1 : 0);
   const controls = (
     <>
-      <label>
-        Svæðaskipting
-        <select
-          value={mapLevel}
-          onChange={(e) => {
-            const level = e.target.value as typeof mapLevel;
-            setMapLevel(level);
-            setTab(level);
-            setFilters((f) => ({
-              ...f,
-              district: "",
-              postcode: "",
-              municipality: level === "district" ? "0000" : "",
-            }));
-          }}
-        >
-          <option value="postcode">Póstsvæði</option>
-          <option value="district">Borgarhlutar Reykjavíkur</option>
-        </select>
-      </label>
+      {!dashboard && <div className="intro-in-controls">{homeIntro}</div>}
       <div className="control-title">
-        <span className="eyebrow">KAUPSAMNINGAR · HMS</span>
-        <SlidersHorizontal size={17} />
+        <h2 id="filters-title">Síur</h2>
+        <button
+          className="icon-button drawer-close"
+          onClick={() => setMobileFilters(false)}
+          aria-label="Loka síum"
+        >
+          <X size={18} />
+        </button>
+        <SlidersHorizontal size={17} aria-hidden className="filters-icon" />
       </div>
-      <h1>
-        Hvað seljast
-        <br />
-        heimilin á?
-      </h1>
-      <p className="intro">
-        Raunverulegt kaupverð.
-        <br />
-        Skýrari mynd af markaðnum.
-      </p>
-      <div className="divider" />
-      {!dashboard && (
-        <>
-          <label className="field-label" htmlFor="metric">
-            Sýna á korti
-          </label>
-          <select
-            id="metric"
-            value={metric}
-            onChange={(e) => setMetric(e.target.value as Metric)}
-          >
-            {Object.entries(metricLabels).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
       <span className="field-label">Tímabil</span>
       <div className="period-grid">
         {periods.map(([value, label]) => (
@@ -412,6 +453,25 @@ export function Explorer({
           </option>
         ))}
       </select>
+      {!dashboard && (
+        <>
+          <label className="field-label" htmlFor="metric">
+            Litur á korti sýnir
+          </label>
+          <select
+            id="metric"
+            value={metric}
+            onChange={(e) => setMetric(e.target.value as Metric)}
+          >
+            {Object.entries(metricLabels).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      {levelSelect}
       <button
         className="advanced-button"
         onClick={() => setAdvanced(!advanced)}
@@ -571,17 +631,45 @@ export function Explorer({
         </ul>
       )}
       <div className="hero-stat">
-        <span>Miðgildi söluverðs á m²</span>
+        <span>
+          Miðgildi söluverðs á m² <MedianExplain />
+        </span>
         <strong>{ppm(data.summary.ppm)}</strong>
         <small>
           <span className="live-dot" />
           {num(data.summary.count)} gildar sölur á tímabilinu
         </small>
       </div>
-      {data.summary.sparse && (
-        <p className="notice">
-          {data.summary.count < 5 ? strings.suppressed : strings.sparse}
-        </p>
+      {data.summary.count === 0 ? (
+        <div className="notice empty-results" role="status">
+          <strong>Engar sölur fundust</strong>
+          <p>
+            {query
+              ? `Engin skráð sala passar við „${query}“ með þessum síum. Athugaðu stafsetningu eða prófaðu götuheiti, póstnúmer eða svæði.`
+              : "Engar skráðar sölur passa við þessar síur á tímabilinu."}
+          </p>
+          <span className="empty-actions">
+            {query && (
+              <button className="text-button" onClick={() => setQ("")}>
+                <X size={14} /> Hreinsa leit
+              </button>
+            )}
+            {filters.months !== "0" && (
+              <button
+                className="text-button"
+                onClick={() => update("months", "0")}
+              >
+                <RotateCcw size={14} /> Skoða öll tímabil
+              </button>
+            )}
+          </span>
+        </div>
+      ) : (
+        data.summary.sparse && (
+          <p className="notice">
+            {data.summary.count < 5 ? strings.suppressed : strings.sparse}
+          </p>
+        )
       )}
       <div className="stat-grid">
         <div>
@@ -626,9 +714,17 @@ export function Explorer({
       </div>
       <button
         className="mobile-filter-button"
+        aria-expanded={mobileFilters}
+        aria-controls="filters"
         onClick={() => setMobileFilters(!mobileFilters)}
       >
-        <SlidersHorizontal size={17} /> Síur
+        <SlidersHorizontal size={17} aria-hidden /> Síur
+        {filterCount > 0 && (
+          <span className="filter-count">
+            <span className="sr-only">, virkar: </span>
+            {filterCount}
+          </span>
+        )}
       </button>
       {!dashboard && (
         <div className="map-wrapper">
@@ -647,6 +743,10 @@ export function Explorer({
           <div className="map-scope">
             <span className="live-dot" /> Höfuðborgarsvæðið <span> / </span>{" "}
             {mapLevel === "postcode" ? "Póstsvæði" : "Borgarhlutar Reykjavíkur"}
+            <span className="scope-hint">
+              {" "}
+              · Smelltu á svæði til að sjá sölur
+            </span>
           </div>
           <div className="map-legend">
             <strong>{metricLabels[metric]}</strong>
@@ -663,7 +763,19 @@ export function Explorer({
           </div>
         </div>
       )}
-      <aside className={`controls panel ${mobileFilters ? "mobile-open" : ""}`}>
+      <aside
+        id="filters"
+        aria-labelledby="filters-title"
+        className={`controls panel ${mobileFilters ? "mobile-open" : ""}`}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && mobileFilters) {
+            setMobileFilters(false);
+            document
+              .querySelector<HTMLElement>(".mobile-filter-button")
+              ?.focus();
+          }
+        }}
+      >
         {controls}
       </aside>
       {loading && (
@@ -684,6 +796,9 @@ export function Explorer({
           className={`details panel ${loading ? "updating" : ""}`}
           aria-busy={loading}
         >
+          {!filters.district && !filters.postcode && !query && (
+            <div className="intro-in-details">{homeIntro}</div>
+          )}
           {data ? (
             <>
               {summary}
@@ -821,14 +936,19 @@ export function Explorer({
                     ))}
                   </div>
                   {areaList.length ? (
-                    areaList.map((a) => (
+                    areaList.slice(0, allAreas ? undefined : AREAS).map((a) => (
                       <button
                         className="area-row"
                         key={a.id}
                         onClick={() => choose(a)}
                       >
                         <span>
-                          <strong>{districtName(a.name)}</strong>
+                          <strong>
+                            {districtName(a.name)}
+                            {a.place && (
+                              <span className="place"> {a.place}</span>
+                            )}
+                          </strong>
                           <small>
                             {num(a.count)} sölur
                             {a.sparse ? " · fáar sölur" : ""}
@@ -844,6 +964,17 @@ export function Explorer({
                     <p className="notice">
                       Engin svæði með þessum síum. Prófaðu víðara tímabil.
                     </p>
+                  )}
+                  {areaList.length > AREAS && (
+                    <button
+                      className="text-button show-more"
+                      aria-expanded={allAreas}
+                      onClick={() => setAllAreas(!allAreas)}
+                    >
+                      {allAreas
+                        ? "Sýna færri svæði"
+                        : `Sýna öll ${num(areaList.length)} svæðin`}
+                    </button>
                   )}
                 </>
               )}
@@ -862,11 +993,37 @@ export function Explorer({
               </Link>
             </>
           ) : !loading ? (
-            <div className="empty">
-              <Info />
-              <h2>Gögn ekki tiltæk</h2>
-              <p>Reyndu aftur síðar.</p>
-            </div>
+            filters.months === "custom" ? (
+              <div className="empty">
+                <Info />
+                <h2>Veldu tímabil</h2>
+                <p>
+                  Veldu bæði upphafs- og lokadagsetningu í síunum, eða veldu
+                  tilbúið tímabil.
+                </p>
+                <button
+                  className="text-button"
+                  onClick={() => update("months", initial.months)}
+                >
+                  <RotateCcw size={14} /> Nota síðustu 12 mánuði
+                </button>
+              </div>
+            ) : (
+              <div className="empty">
+                <Info />
+                <h2>Ekki tókst að sækja gögn</h2>
+                <p>
+                  Engar tölur eru sýndar fyrr en gögnin hafa borist. Þetta er
+                  oftast tímabundið.
+                </p>
+                <button
+                  className="text-button"
+                  onClick={() => setFilters({ ...filters })}
+                >
+                  <RotateCcw size={14} /> Reyna aftur
+                </button>
+              </div>
+            )
           ) : (
             <div className="skeleton skeleton-panel" />
           )}
@@ -958,7 +1115,10 @@ export function Explorer({
                         <tbody>
                           {(areas as AreaStats[]).map((a) => (
                             <tr key={a.id}>
-                              <td>{a.name}</td>
+                              <td>
+                                {a.name}
+                                {a.place && ` ${a.place}`}
+                              </td>
                               <td>{ppm(a.ppm)}</td>
                               <td>
                                 {num(a.count)}
@@ -1003,6 +1163,7 @@ export function Explorer({
                       {data.trend
                         .slice()
                         .reverse()
+                        .slice(0, allMonths ? undefined : 12)
                         .map((t) => (
                           <tr key={t.month}>
                             <td>
@@ -1019,6 +1180,17 @@ export function Explorer({
                     </tbody>
                   </table>
                 </div>
+                {data.trend.length > 12 && (
+                  <button
+                    className="text-button"
+                    aria-expanded={allMonths}
+                    onClick={() => setAllMonths(!allMonths)}
+                  >
+                    {allMonths
+                      ? "Sýna aðeins síðustu 12 mánuði"
+                      : `Sýna alla ${num(data.trend.length)} mánuðina`}
+                  </button>
+                )}
               </article>
             </>
           )}

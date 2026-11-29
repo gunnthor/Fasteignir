@@ -124,6 +124,13 @@ export function stats(sales: Sale[], previous: Sale[] = []): Stats {
     previousCount: previous.length,
   };
 }
+// The municipality most sales in a postcode belong to, for labels like "221 Hafnarfjörður".
+function commonest(sales: Sale[]) {
+  const n = new Map<string, number>();
+  for (const s of sales)
+    n.set(s.municipalityName, (n.get(s.municipalityName) ?? 0) + 1);
+  return [...n].sort((a, b) => b[1] - a[1])[0]?.[0];
+}
 export function groupStats(
   rows: Sale[],
   previous: Sale[],
@@ -157,6 +164,7 @@ export function groupStats(
     .map(([id, sales]) => ({
       id,
       name: kind === "municipality" ? sales[0].municipalityName : id,
+      ...(kind === "postcode" ? { place: commonest(sales) } : {}),
       kind,
       ...stats(sales, prev.get(id)),
     }))

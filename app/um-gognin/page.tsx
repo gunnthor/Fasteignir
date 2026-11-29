@@ -267,12 +267,26 @@ export default function About() {
         sýnt. Sölur án áreiðanlegra hnita eru áfram í öllum tölum og listum.
       </p>
 
+      <h2>Eignir til sölu og eignavakt</h2>
+      <p>
+        Síðan „Til sölu“ er ætluð auglýstum eignum með ásettu verði. Hún birtir
+        aðeins auglýsingar frá veitum sem hafa veitt leyfi til birtingar,
+        geymslu og tilkynninga; engin slík veita er tengd enn. Ásett verð er
+        aldrei blandað við þinglýst kaupverð eða tölur sem af þeim eru
+        reiknaðar. Eign sem hverfur úr auglýsingum er merkt „Ekki lengur
+        auglýst“, aldrei „seld“ nema auglýsandinn segi það. Vöktun nær aðeins
+        til eigna með nákvæma staðsetningu.
+      </p>
+
       <h2>Persónuvernd og endurnotkun</h2>
       <p>
         Vefurinn birtir upplýsingar um eignir og opinbera kaupsamninga. Við
         reynum ekki að bera kennsl á kaupendur, seljendur eða íbúa. Engin
-        innskráning er nauðsynleg. Útlitsval og vistaðar leitir vistast í
-        vafranum. Kortaflísar eru sóttar til kortaþjónustu.
+        innskráning er nauðsynleg. Útlitsval, vistaðar leitir og óvistuð
+        vaktarsvæði vistast í vafranum. Kortaflísar eru sóttar til
+        kortaþjónustu. Skráir þú eignavakt geymum við netfangið, vaktarsvæðin,
+        síurnar og hvaða eignir hafa verið tilkynntar, eingöngu til að senda
+        tilkynningarnar. Afskráning eyðir öllu þessu.
       </p>
       <p>
         Endurnotkun HMS-gagna er háð{" "}

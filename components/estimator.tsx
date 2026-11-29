@@ -43,6 +43,7 @@ export function Estimator() {
         const d = await r.json();
         if (!r.ok) throw Error(d.error);
         selectProperty(d.property);
+        setAutoRun(true);
       })
       .catch((e) => {
         if (!abort.signal.aborted) setError(e.message);
@@ -52,7 +53,20 @@ export function Estimator() {
   const [result, setResult] = useState<Result | null>(null),
     [subject, setSubject] = useState<Subject | null>(null),
     [loading, setLoading] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    // A property opened by fastanúmer from another page is unambiguous, so
+    // its estimate runs at once instead of waiting for a second click.
+    [autoRun, setAutoRun] = useState(false);
+  useEffect(() => {
+    if (!autoRun || !property) return;
+    setAutoRun(false);
+    const f = form.current;
+    if (f?.checkValidity()) f.requestSubmit();
+    else
+      setError(
+        "Upplýsingar um eignina eru ófullkomnar í kaupskrá. Fylltu inn það sem vantar og veldu „Skoða verðbil“.",
+      );
+  }, [autoRun, property]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const generation = ++request.current;
@@ -139,6 +153,7 @@ export function Estimator() {
               </p>
               <button
                 type="button"
+                className="text-button"
                 onClick={() => {
                   setProperty(null);
                   setResult(null);
@@ -272,6 +287,30 @@ export function Estimator() {
                       />
                     )}
                     <Comparables result={result} subject={subject} />
+                    <nav className="context-links" aria-label="Skoða nánar">
+                      <h3>Skoða markaðinn í kring</h3>
+                      <Link
+                        href={`/?${new URLSearchParams({ postcode: subject.postcode, type: subject.type })}`}
+                      >
+                        <ArrowUpRight size={15} /> Nýlegar sölur í{" "}
+                        {subject.postcode} á korti
+                      </Link>
+                      <Link href={`/svaedi/${subject.postcode}`}>
+                        <ArrowUpRight size={15} /> Svæðasíða {subject.postcode}:
+                        verðþróun og umsvif
+                      </Link>
+                      <Link
+                        href={`/markadur?${new URLSearchParams({ postcode: subject.postcode, type: subject.type, dist: "ppm", value: String(Math.round(result.ppm)) })}#dreifing`}
+                      >
+                        <ArrowUpRight size={15} /> Hvar liggur fermetraverðið í
+                        dreifingu svæðisins?
+                      </Link>
+                      {subject.propertyId && (
+                        <Link href={`/eign/${subject.propertyId}`}>
+                          <ArrowUpRight size={15} /> Sölusaga eignarinnar
+                        </Link>
+                      )}
+                    </nav>
                   </>
                 )}
               </section>

@@ -108,11 +108,14 @@ export function Budget({
   const o = data?.overall;
   return (
     <main id="main" className="insight-page">
-      <span className="eyebrow">KAUPGETA · SELDAR EIGNIR</span>
+      <span className="eyebrow">
+        HVAÐ FÆ ÉG FYRIR PENINGINN? · SELDAR EIGNIR
+      </span>
       <h1>{question(filters, applied)}</h1>
       <p className="intro">
         Sláðu inn heildarverð og sjáðu hvar sambærilegar eignir hafa í raun
-        selst á því verði eða lægra.
+        selst á því verði eða lægra. Þetta er ekki greiðslumat og segir ekkert
+        um lánshæfi.
       </p>
       <div className="budget-control panel">
         <label htmlFor="budget-range">Hámarksverð</label>

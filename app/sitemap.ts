@@ -5,6 +5,8 @@ import { profileList } from "@/lib/profiles";
 const BASE = "https://fasteign.gunnthor.is";
 const PAGES = [
   "/",
+  "/til-solu",
+  "/eignavakt",
   "/markadur",
   "/svaedi",
   "/samanburdur",

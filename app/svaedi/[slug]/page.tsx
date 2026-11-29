@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, Info, TriangleAlert } from "lucide-react";
 import { getSnapshot } from "@/lib/server";
+import { MedianExplain } from "@/components/explain";
 import { shareMetadata } from "@/lib/card";
 import {
   cachedProfile,
@@ -183,7 +184,9 @@ export default async function AreaProfile({ params }: Props) {
         )}
         <div className="panel profile-stats">
           <div className="hero-stat">
-            <span>Miðgildi söluverðs á m²</span>
+            <span>
+              Miðgildi söluverðs á m² <MedianExplain />
+            </span>
             <strong>{ppm(s.ppm)}</strong>
             <small>
               {num(s.count)} gildar sölur · {date(p.from)} – {date(p.to)}
