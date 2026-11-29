@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import path from "node:path";
 import type { Sale } from "./types";
@@ -101,4 +101,41 @@ export function getObserved() {
       observed = undefined;
       throw error;
     }));
+}
+
+// Current listings (scripts/fetch-listings.ts). Re-read when the file changes so a
+// manual `npm run listings` shows up without restarting the server. Missing → empty.
+export type ListingsData = {
+  listings: import("./listings").Listing[];
+  report: {
+    scrapedAt: string;
+    count: number;
+    reportedTotal: number | null;
+    partial: boolean;
+  } | null;
+};
+let listingsCache: { mtime: number; data: Promise<ListingsData> } | undefined;
+export async function getListings(): Promise<ListingsData> {
+  const file = path.join(process.cwd(), "data/processed/listings.json.gz"),
+    reportFile = path.join(
+      process.cwd(),
+      "data/processed/listings-report.json",
+    );
+  const mtime = await stat(file).then(
+    (s) => s.mtimeMs,
+    () => 0,
+  );
+  if (!mtime) return { listings: [], report: null };
+  if (listingsCache?.mtime !== mtime) {
+    const data = Promise.all([
+      readFile(file),
+      readFile(reportFile, "utf8").catch(() => "null"),
+    ]).then(([bytes, report]) => ({
+      listings: JSON.parse(gunzipSync(bytes).toString()),
+      report: JSON.parse(report),
+    }));
+    data.catch(() => (listingsCache = undefined));
+    listingsCache = { mtime, data };
+  }
+  return listingsCache.data;
 }

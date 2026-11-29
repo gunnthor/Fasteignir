@@ -60,6 +60,7 @@ export function Header() {
       <nav aria-label="Aðalvalmynd">
         {[
           ["/", strings.map],
+          ["/eignaleit", strings.listings],
           ["/markadur", strings.market],
           ["/samanburdur", strings.compare],
           ["/kaupgeta", strings.budget],

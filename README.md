@@ -44,6 +44,7 @@ Optionally set `CHROMIUM_PATH` to an existing Chrome executable. Tests serve a n
 - `/eign` and `/eign/<fastnúmer>`: a property's sales history — every recorded contract with signature and registration dates, price, price/m², characteristics, nominal changes between comparable contracts, and a confirmed, uncertain or single-sale status. No owner data.
 - `/verdmat` evidence: comparable weights broken into size, rooms, build year and recency; weight from older or less similar sales; a leave-one-out range; extrapolation warnings; rolling-origin backtest results; and a what-if panel (size, rooms, build year, 12/24/36-month lookback) with before/after and reset.
 - `/nyskrad`: sales first observed in the daily HMS file, with signature, registration and first-observed dates kept apart, plus the registration-delay distribution, trend, group comparisons and incomplete-month flags (also noted on the market charts).
+- `/eignaleit`: properties currently for sale (from fasteignir.visir.is, refreshed manually with `npm run listings`) on a clustered map. Filters for type, asking price, size and rooms plus street/postcode/town search; the result list follows the visible map area. Each point is coloured by asking price/m² against the median registered price/m² for the same postcode and type over the last 12 months. Links open the listing on Vísir.
 - `/um-gognin`: Icelandic sources, filtering, privacy and limitations.
 - Responsive layout, dark mode, error/loading/empty states and keyboard-accessible geography lists.
 
@@ -70,7 +71,7 @@ The public repository is [gunnthor/Fasteignir](https://github.com/gunnthor/Faste
 3. Connect this repository to the desired Vercel project, configure the workflow credentials and choose a basemap appropriate for expected traffic.
 4. Add `fasteign.gunnthor.is` to that Vercel project and follow the DNS records it provides. Enable automated production deployment after reviewing the deployed preview.
 
-`NEXT_PUBLIC_MAP_STYLE_URL` optionally supplies another MapLibre style URL. The default uses on-screen OpenStreetMap raster tiles with visible attribution. Its community tile servers have no traffic/SLA guarantee; review their usage policy. The application does not scrape, prefetch towns, or download offline maps. Fonts are self-hosted.
+`NEXT_PUBLIC_MAP_STYLE_URL` optionally supplies another MapLibre style URL. The default uses on-screen OpenStreetMap raster tiles with visible attribution. Its community tile servers have no traffic/SLA guarantee; review their usage policy. Apart from the manual `npm run listings` collection for `/eignaleit`, the application does not scrape, prefetch towns, or download offline maps. Fonts are self-hosted.
 
 ## Observation state
 

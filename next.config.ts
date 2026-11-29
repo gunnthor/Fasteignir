@@ -7,6 +7,8 @@ const config: NextConfig = {
       "./data/processed/history.jsonl.gz",
       "./data/processed/observed.json.gz",
       "./data/processed/report.json",
+      "./data/processed/listings.json.gz",
+      "./data/processed/listings-report.json",
     ],
     "/eign/*": [
       "./data/processed/history.jsonl.gz",

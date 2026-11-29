@@ -113,7 +113,7 @@ export default function About() {
         nýjustu staðsettu sölurnar með þyrpingum; sú takmörkun hefur ekki áhrif
         á útreikning verðtalna.
       </p>
-      <h2>Eignaleit fyrir verðmat</h2>
+      <h2>Leit að eign fyrir verðmat</h2>
       <p>
         Leita má eftir heimilisfangi eða fastanúmeri og velja tiltekna íbúð.
         Einingarnúmer (FEPILOG) er birt óbreytt úr Kaupskrá HMS. Upplýsingar
@@ -202,6 +202,19 @@ export default function About() {
         tíma, og nýjustu mánuðir eru merktir líklega ófullgerðir. Við áætlum
         ekki hversu margar óskráðar sölur eru til. Biðtími er ekki sölutími á
         markaði.
+      </p>
+      <h2>Eignir til sölu (Eignaleit)</h2>
+      <p>
+        Eignaleit sýnir eignir sem eru auglýstar til sölu á{" "}
+        <a href="https://fasteignir.visir.is">fasteignir.visir.is</a>. Listinn
+        er sóttur handvirkt og getur verið nokkurra daga gamall; eignir kunna að
+        hafa selst eða verið teknar úr sölu. Verðin eru ásett verð, ekki
+        kaupverð, og eru aldrei notuð í verðtölur, dreifingar eða verðmat
+        vefsins. Staðsetning er fundin með nákvæmri samsvörun götu, húsnúmers og
+        póstnúmers í Staðfangaskrá HMS, annars úr auglýsingunni sjálfri.
+        Samanburður við miðgildi notar þinglýsta kaupsamninga sömu tegundar í
+        sama póstnúmeri síðustu 12 mánuði og er aðeins sýndur þegar þeir eru að
+        minnsta kosti 5.
       </p>
       <h2>Persónuvernd og endurnotkun</h2>
       <p>

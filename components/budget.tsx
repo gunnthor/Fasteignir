@@ -179,7 +179,8 @@ export function Budget({
       </nav>
       <p className="notice availability" role="note">
         <Info size={16} /> Þetta eru kaupsamningar sem þegar hafa verið gerðir —
-        ekki eignir sem eru til sölu í dag.
+        ekki eignir sem eru til sölu í dag.{" "}
+        <Link href="/eignaleit">Sjá eignir til sölu í Eignaleit →</Link>
       </p>
       {error && (
         <p className="notice" role="alert">

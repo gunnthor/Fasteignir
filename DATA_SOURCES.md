@@ -1,6 +1,17 @@
 # Data sources and investigation
 
-Investigation: 19 September 2026. Only registered HMS transactions drive prices. No commercial listing sites are scraped. Machine-readable, reproducible profiling is in `data/processed/report.json` after ingestion; original downloads and SHA-256 hashes are retained locally.
+Investigation: 19 September 2026. Only registered HMS transactions drive prices, valuations and statistics. The separate `/eignaleit` page shows current for-sale listings collected from fasteignir.visir.is (see below); asking prices never feed any analysis. Machine-readable, reproducible profiling is in `data/processed/report.json` after ingestion; original downloads and SHA-256 hashes are retained locally.
+
+## fasteignir.visir.is — used for `/eignaleit` only
+
+- Collected manually with `npm run listings` (`scripts/fetch-listings.ts`); not part of `npm run ingest` or CI. Intended for local use.
+- Source: `https://fasteignir.visir.is/ajaxsearch/getresults?stype=sale&page=N` (HTML, 24 listings per page; `tracker-page` is ignored, `page` works). robots.txt (checked 29 November 2026) disallows only admin/system paths. One request at a time with a 700 ms pause.
+- About 13,400 listings over ~558 pages (all categories, including commercial and land) on 29 November 2026.
+- Card fields: address, postcode, town, category, m², rooms, bathrooms, bedrooms, asking price ("Tilboð" → null), image URL. Listing IDs repeat across pages for promoted listings and are de-duplicated.
+- Coordinates: exact street + house number (+ letter) + postcode match in Staðfangaskrá (all rows for a key must agree within ~60 m); otherwise `lat`/`lng` from the listing's detail page, cached per listing ID in `data/state/listing-coords.json` so each detail page is fetched at most once.
+- Outputs: `data/processed/listings.json.gz`, `data/processed/listings-report.json` (counts, coordinate sources, categories, new/removed since last run). `firstSeen` carries over between runs. A run refuses to overwrite if fewer than half the previous listings remain (`--allow-mass-removal`).
+- mbl.is/fasteignir is not used: its robots.txt disallows `/fasteignir/leit/` and `/fasteignir/api/`.
+- Reuse terms for listing content have not been reviewed; review before any public launch.
 
 ## HMS Kaupskrá fasteigna — used
 
