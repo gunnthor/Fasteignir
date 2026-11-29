@@ -130,7 +130,7 @@ function handles(g: AreaGeometry): GeoJSON.Feature[] {
   return out;
 }
 
-export default function ListingsMap(props: Props) {
+export default function TilSoluMap(props: Props) {
   const container = useRef<HTMLDivElement>(null),
     map = useRef<maplibregl.Map | null>(null),
     [ready, setReady] = useState(false),

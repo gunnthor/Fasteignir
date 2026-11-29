@@ -49,9 +49,9 @@ import {
   dateTime,
 } from "./listing-card";
 import { SaveDialog, WatchPanel, type SyncState } from "./watch-panel";
-import type { MapApi } from "./listings-map";
+import type { MapApi } from "./til-solu-map";
 
-const ListingsMap = dynamic(() => import("./listings-map"), {
+const TilSoluMap = dynamic(() => import("./til-solu-map"), {
   ssr: false,
   loading: () => <div className="map-loading">Hleð korti…</div>,
 });
@@ -117,7 +117,7 @@ function Select({
   );
 }
 
-export function ListingsExplorer({
+export function TilSoluExplorer({
   initialKey,
 }: {
   initialKey: string | null;
@@ -162,7 +162,7 @@ export function ListingsExplorer({
   // --- Loading --------------------------------------------------------------
   const load = useCallback(() => {
     setLoadError("");
-    fetch("/api/listings")
+    fetch("/api/til-solu")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: ListingsResponse) => {
         setData(d);
@@ -978,7 +978,7 @@ export function ListingsExplorer({
 
       {mapVisible && (
         <div className="ls-map">
-          <ListingsMap
+          <TilSoluMap
             listings={filtered}
             selected={selected}
             hovered={hovered}

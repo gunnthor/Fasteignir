@@ -22,7 +22,7 @@ const CRON = { Authorization: "Bearer development-cron-secret" };
 test.describe.configure({ mode: "serial" });
 
 async function devMode(request: APIRequestContext) {
-  const r = await request.get("/api/listings");
+  const r = await request.get("/api/til-solu");
   const body = r.ok() ? await r.json() : null;
   if (
     !body?.monitoring ||
@@ -387,7 +387,7 @@ test("failed and empty syncs keep listings; the cron endpoint requires its secre
     await request.post("/api/eignavakt/cron", { headers: CRON })
   ).json();
   expect(empty.providers[0].accepted).toBe(false);
-  const listings = await (await request.get("/api/listings")).json();
+  const listings = await (await request.get("/api/til-solu")).json();
   expect(listings.listings.length).toBe(180);
   expect(listings.sources[0].failing).toBe(true);
   rmSync(`${DEV}/fixture-feed.json`, { force: true });

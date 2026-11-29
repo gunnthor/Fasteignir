@@ -244,7 +244,7 @@ export function ManageClient() {
         setError(e.message);
         if (e.status === 404 && !fromHash) saveLink(null);
       });
-    fetch("/api/listings")
+    fetch("/api/til-solu")
       .then((r) => r.json())
       .then((d: ListingsResponse) =>
         setListings(new Map(d.listings.map((l) => [l.key, l]))),

@@ -63,11 +63,11 @@ Full design, security model, costs and activation steps: `docs/EIGNAVAKT.md`.
 
 New: lib/geo.ts, lib/listing-{types,validate,reconcile,fixtures,providers,store,api,filter,cycle}.ts,
 lib/watch.ts, lib/watch-drafts.ts, lib/eignavakt{,-config,-store,-email,-server}.ts, lib/mailer.ts,
-components/listings-{explorer,map}.tsx, components/listing-card.tsx, components/watch-panel.tsx,
+components/til-solu-{explorer,map}.tsx, components/listing-card.tsx, components/watch-panel.tsx,
 components/eignavakt-client.tsx, app/til-solu/page.tsx, app/eignavakt/{page,stadfesta/page,stjorna/page,afskra/page}.tsx,
-app/api/listings/route.ts, app/api/eignavakt/{subscribe,verify,manage,link,unsubscribe,cron}/route.ts,
+app/api/til-solu/route.ts, app/api/eignavakt/{subscribe,verify,manage,link,unsubscribe,cron}/route.ts,
 scripts/listings-sync.ts, .github/workflows/listings.yml, docs/EIGNAVAKT.md,
-tests/{geo,listings,eignavakt,adapters}.test.ts, tests/fixtures/listings.ts, tests/browser/eignavakt.spec.ts.
+tests/{geo,listing-pipeline,eignavakt,adapters}.test.ts, tests/fixtures/listings.ts, tests/browser/eignavakt.spec.ts.
 Edited: lib/nav.ts, components/footer.tsx, app/sitemap.ts, app/um-gognin/page.tsx,
 app/globals.css (appended block), .github/workflows/refresh.yml (e2e server env),
 .gitignore, .env.example, package.json (`listings:sync`), README.md, ARCHITECTURE.md,

@@ -67,7 +67,7 @@ provider adapters ──► validate ──► reconcile (state machine) ──�
  verified subscribers ──► geo + filter match ──► matches ──► deliver (mailer)
  (store, lib/eignavakt)      (lib/watch, geo)     (seen keys)   (idempotency keys)
 
-/api/listings ── cached snapshot ──► map + list (filters in the browser)
+/api/til-solu ── cached snapshot ──► map + list (filters in the browser)
 ```
 
 - **One code path**: `runCycle` (`lib/listing-cycle.ts`) fetches every configured
@@ -203,7 +203,7 @@ Verification and alert emails land in `.eignavakt-dev/outbox.json`
 "fail": true, "empty": true}`. Both development switches are refused when
 `VERCEL_ENV=production`, and every fixture record is flagged and labelled.
 
-- Unit tests: `tests/geo.test.ts`, `tests/listings.test.ts`,
+- Unit tests: `tests/geo.test.ts`, `tests/listing-pipeline.test.ts`,
   `tests/eignavakt.test.ts` (full pipeline with memory store and mailer).
 - Browser tests: `tests/browser/eignavakt.spec.ts`. They reset their own state
   directory and skip unless the server runs with fixtures only, in that directory
@@ -241,7 +241,7 @@ owner's decision.
 5. Add repository secrets `EIGNAVAKT_CRON_URL`
    (`https://fasteign.gunnthor.is/api/eignavakt/cron`) and `CRON_SECRET`.
 6. Run the workflow once by hand: the first sync is a baseline. Check
-   `/api/listings` and the map, then subscribe with a test address and confirm
+   `/api/til-solu` and the map, then subscribe with a test address and confirm
    the verification, welcome and (after a later sync) alert emails.
 7. Add the processing of email addresses to the site's privacy statement.
 

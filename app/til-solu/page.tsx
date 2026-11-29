@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ListingsExplorer } from "@/components/listings-explorer";
+import { TilSoluExplorer } from "@/components/til-solu-explorer";
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 export default async function ForSalePage({ searchParams }: Props) {
   const key = (await searchParams).eign;
   return (
-    <ListingsExplorer
+    <TilSoluExplorer
       initialKey={typeof key === "string" && key.length < 140 ? key : null}
     />
   );
