@@ -258,11 +258,39 @@ type Candidate = {
   sale: Sale;
   weight: number;
   parts: NonNullable<ReturnType<typeof weightParts>>;
+  // Time-adjustment multiplier (1 without an index).
+  factor?: number;
 };
+// Optional time adjustment: a monthly price index ("YYYY-MM" → value). A
+// comparable's price/m² is moved from its contract month to the latest index
+// month that was published by the valuation date. Hagstofa publishes a month
+// about four weeks after it ends, so months closer than two before the
+// valuation date are treated as unknown (no look-ahead in backtests).
+export type TimeIndex = Map<string, number>;
+export function timeFactor(
+  index: TimeIndex | undefined,
+  saleDate: string,
+  asOf: string,
+) {
+  if (!index) return 1;
+  const known = shiftMonths(asOf.slice(0, 7) + "-01", -2).slice(0, 7);
+  let target: number | undefined;
+  for (
+    let m = known, i = 0;
+    i < 6 && target === undefined;
+    i++, m = shiftMonths(m + "-01", -1).slice(0, 7)
+  )
+    target = index.get(m);
+  const base = index.get(saleDate.slice(0, 7));
+  if (!target || !base || saleDate.slice(0, 7) > known) return 1;
+  return target / base;
+}
+const adjustedPpm = (c: Candidate) => c.sale.ppm * (c.factor ?? 1);
+
 // Weighted median price/m² and 10th/90th percentile band for a candidate set.
 function summarize(candidates: Candidate[], area: number) {
   const values = candidates.map((c) => ({
-    value: c.sale.ppm,
+    value: adjustedPpm(c),
     weight: c.weight,
   }));
   const ppm = weightedQuantile(values, 0.5)!;
@@ -290,7 +318,10 @@ export function estimate(
   rows: Sale[],
   subject: Subject,
   asOf: string,
-  { lookback = DEFAULT_LOOKBACK }: { lookback?: number } = {},
+  {
+    lookback = DEFAULT_LOOKBACK,
+    timeIndex,
+  }: { lookback?: number; timeIndex?: TimeIndex } = {},
 ) {
   // One latest eligible sale per property, preventing frequent resales from dominating.
   const byProperty = new Map<string, Candidate>();
@@ -302,7 +333,12 @@ export function estimate(
     const key = sale.propertyId || sale.id,
       old = byProperty.get(key);
     if (!old || sale.date > old.sale.date)
-      byProperty.set(key, { sale, weight, parts });
+      byProperty.set(key, {
+        sale,
+        weight,
+        parts,
+        factor: timeFactor(timeIndex, sale.date, asOf),
+      });
   }
   const candidates = [...byProperty.values()]
       .sort((a, b) => b.weight - a.weight)
@@ -351,9 +387,11 @@ export function estimate(
       effective >= 20 && recent >= 15 && (high - low) / central < 0.4
         ? "moderate"
         : "low",
+    timeAdjusted: Boolean(timeIndex),
     comparables: candidates.map((c) => ({
       sale: c.sale,
       weight: c.weight / total,
+      factor: c.factor ?? 1,
       parts: {
         size: c.parts.size,
         room: c.parts.room,
@@ -405,7 +443,12 @@ export type ScenarioChange = Partial<
 // Bounded what-if grid around one subject: each scenario reruns the unchanged
 // comparable method with one input changed. It shows how much the result
 // depends on inputs and window; it does not add accuracy.
-export function sensitivity(rows: Sale[], subject: Subject, asOf: string) {
+export function sensitivity(
+  rows: Sale[],
+  subject: Subject,
+  asOf: string,
+  timeIndex?: TimeIndex,
+) {
   const year = Number(asOf.slice(0, 4)),
     round = (n: number) => Math.round(n * 10) / 10;
   const scenarios: { key: string; change: ScenarioChange }[] = [
@@ -428,7 +471,10 @@ export function sensitivity(rows: Sale[], subject: Subject, asOf: string) {
   ];
   return scenarios.map(({ key, change }) => {
     const { lookback, ...rest } = change,
-      r = estimate(rows, { ...subject, ...rest }, asOf, { lookback });
+      r = estimate(rows, { ...subject, ...rest }, asOf, {
+        lookback,
+        timeIndex,
+      });
     return {
       key,
       change,

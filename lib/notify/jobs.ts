@@ -1,0 +1,403 @@
+// Vöktun: turns listing events and newly registered sales into per-user
+// notifications (idempotent by dedupe key), queues emails (instant, daily or
+// weekly digests) in app.notification_outbox, and delivers the queue.
+// Development never sends real email: the queue is written to a local file.
+import path from "node:path";
+import type pg from "pg";
+import { escapeHtml, fileMailer, resendMailer, type Mailer } from "../mailer";
+import type { Job, JobContext } from "../etl/runner";
+import { listingText, saleText } from "./text";
+
+const SOURCE = "internal_notifications";
+const LISTING_EVENTS: Record<string, string> = {
+  listed: "listed",
+  price_reduced: "price_changed",
+  price_increased: "price_changed",
+  removed: "removed",
+  relisted: "relisted",
+  sold_reported: "sold_reported",
+  sold_confirmed: "sold_confirmed",
+};
+
+type Pending = {
+  user_id: number;
+  watch_id: number;
+  frequency: string;
+  kind: string;
+  title: string;
+  body: string;
+  url: string | null;
+  entity_type: string;
+  entity_key: string;
+  event_at: string;
+  dedupe_key: string;
+};
+
+async function maxPerWatch(db: pg.Pool | pg.ClientBase) {
+  const r = await db.query<{ v: number }>(
+    "SELECT value::text::int AS v FROM ops.system_settings WHERE key = 'notifications.max_per_watch_per_run'",
+  );
+  return r.rows[0]?.v ?? 25;
+}
+
+// Watches matching a listing or a unit: by unit, staðfang, street, postcode or listing.
+const WATCH_MATCH = `
+  w.active AND w.created_at <= x.event_at AND (
+       (w.target_type = 'property' AND w.target_key = x.fastnum)
+    OR (w.target_type = 'address' AND w.target_key = x.heinum)
+    OR (w.target_type = 'street' AND w.target_key = x.street_key)
+    OR (w.target_type = 'area' AND w.target_key = x.postcode)
+    OR (w.target_type = 'listing' AND w.target_key = x.listing_key))`;
+
+export async function generateNotifications(
+  client: pg.ClientBase,
+  since: { eventId: number; batchId: number },
+) {
+  const listing = await client.query<
+    Pending & {
+      event: string;
+      detail: { from?: number; to?: number } | null;
+      price: number | null;
+      sold_price: number | null;
+      address: string;
+      event_id: number;
+    }
+  >(
+    `WITH x AS (
+       SELECT h.event_id, h.event, h.detail, h.at AS event_at, l.listing_id::text AS listing_key, l.fastnum, l.heinum, l.postcode,
+         lower(a.street) || '|' || a.postcode AS street_key, l.current_price AS price, l.sold_price, l.address_text AS address
+       FROM core.listing_status_history h JOIN core.listings l USING (listing_id)
+       LEFT JOIN core.addresses a ON a.heinum = l.heinum
+       WHERE h.event_id > $1 AND NOT l.fixture AND h.event = ANY($2::text[])
+     )
+     SELECT w.user_id, w.watch_id, w.frequency, x.event, x.detail, x.price, x.sold_price, x.address, x.event_at, x.event_id,
+       CASE WHEN x.fastnum IS NOT NULL THEN '/eign/' || x.fastnum END AS url,
+       'listing' AS entity_type, x.listing_key AS entity_key, 'le:' || x.event_id AS dedupe_key
+     FROM x JOIN app.watchlist_items w ON ${WATCH_MATCH}
+       AND (w.events @> ARRAY[CASE x.event WHEN 'price_reduced' THEN 'price_changed' WHEN 'price_increased' THEN 'price_changed' ELSE x.event END])
+     ORDER BY x.event_id`,
+    [since.eventId, Object.keys(LISTING_EVENTS)],
+  );
+  const sales = await client.query<
+    Pending & {
+      price_isk: number | null;
+      contract_date: string;
+      property_count: number;
+      address: string;
+    }
+  >(
+    `WITH x AS (
+       SELECT t.faerslunumer, t.price_isk, t.contract_date::text, t.property_count, t.first_batch_id,
+         now() AS event_at, u.fastnum, u.heinum, a.postcode, lower(a.street) || '|' || a.postcode AS street_key, NULL::text AS listing_key,
+         coalesce(u.address_text, a.street || ' ' || a.house_number) AS address
+       FROM core.transactions t JOIN core.transaction_properties tp USING (faerslunumer)
+       JOIN core.property_units u ON u.fastnum = tp.fastnum
+       LEFT JOIN core.addresses a ON a.heinum = u.heinum
+       WHERE t.first_batch_id > $1 AND t.removed_batch_id IS NULL
+     )
+     SELECT DISTINCT ON (w.user_id, x.faerslunumer) w.user_id, w.watch_id, w.frequency, x.price_isk, x.contract_date, x.property_count, x.address,
+       x.event_at, '/eign/' || x.fastnum AS url, 'transaction' AS entity_type, x.faerslunumer AS entity_key, 'sale:' || x.faerslunumer AS dedupe_key
+     FROM x JOIN app.watchlist_items w ON w.active AND w.events @> ARRAY['registered_sale'] AND (
+          (w.target_type = 'property' AND w.target_key = x.fastnum) OR (w.target_type = 'address' AND w.target_key = x.heinum)
+       OR (w.target_type = 'street' AND w.target_key = x.street_key) OR (w.target_type = 'area' AND w.target_key = x.postcode))
+     ORDER BY w.user_id, x.faerslunumer, w.target_type = 'property' DESC`,
+    [since.batchId],
+  );
+  const limit = await maxPerWatch(client);
+  const perWatch = new Map<number, number>();
+  const rows: Pending[] = [];
+  const overflow = new Map<number, { user_id: number; n: number }>();
+  const push = (p: Pending) => {
+    const n = (perWatch.get(p.watch_id) ?? 0) + 1;
+    perWatch.set(p.watch_id, n);
+    if (n > limit) {
+      const o = overflow.get(p.watch_id) ?? { user_id: p.user_id, n: 0 };
+      o.n++;
+      overflow.set(p.watch_id, o);
+    } else rows.push(p);
+  };
+  for (const r of listing.rows) {
+    const t = listingText({
+      event: r.event,
+      address: r.address,
+      from: r.detail?.from ?? null,
+      to: r.detail?.to ?? null,
+      price: r.price,
+      soldPrice: r.sold_price,
+    });
+    if (t) push({ ...r, ...t });
+  }
+  for (const r of sales.rows)
+    push({
+      ...r,
+      ...saleText(r.address, r.price_isk, r.contract_date, r.property_count),
+    });
+  let inserted = 0;
+  const instant: number[] = [];
+  for (const p of rows) {
+    const r = await client.query<{ notification_id: number }>(
+      `INSERT INTO app.notifications (user_id, watch_id, kind, title, body, url, entity_type, entity_key, event_at, dedupe_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (user_id, dedupe_key) DO NOTHING RETURNING notification_id`,
+      [
+        p.user_id,
+        p.watch_id,
+        p.kind,
+        p.title,
+        p.body,
+        p.url,
+        p.entity_type,
+        p.entity_key,
+        p.event_at,
+        p.dedupe_key,
+      ],
+    );
+    if (r.rowCount) {
+      inserted++;
+      if (p.frequency === "instant") instant.push(r.rows[0].notification_id);
+    }
+  }
+  for (const [watchId, o] of overflow)
+    await client.query(
+      `INSERT INTO app.notifications (user_id, watch_id, kind, title, body, entity_type, entity_key, event_at, dedupe_key)
+       VALUES ($1, $2, 'summary', 'Fleiri breytingar', $3, 'watch', $2::text, now(), 'overflow:' || $2 || ':' || $4)
+       ON CONFLICT (user_id, dedupe_key) DO NOTHING`,
+      [
+        o.user_id,
+        watchId,
+        `${o.n} breytingar til viðbótar á vaktaða svæðinu síðan síðast.`,
+        since.eventId,
+      ],
+    );
+  // Instant: one email per notification.
+  if (instant.length)
+    await client.query(
+      `INSERT INTO app.notification_outbox (user_id, to_address, subject, body_text, kind, dedupe_key)
+       SELECT n.user_id, u.email, n.title, n.body || coalesce(E'\n\n' || $2 || n.url, ''), 'instant', 'n:' || n.notification_id
+       FROM app.notifications n JOIN app.users u USING (user_id)
+       WHERE n.notification_id = ANY($1::bigint[]) AND u.status = 'active'
+       ON CONFLICT (dedupe_key) DO NOTHING`,
+      [instant, siteUrl()],
+    );
+  const maxEvent = listing.rows.reduce(
+    (m, r) => Math.max(m, r.event_id),
+    since.eventId,
+  );
+  const lastEvent = await client.query<{ m: number | null }>(
+    "SELECT max(event_id)::bigint AS m FROM core.listing_status_history",
+  );
+  const lastBatch = await client.query<{ m: number | null }>(
+    "SELECT max(first_batch_id)::bigint AS m FROM core.transactions",
+  );
+  return {
+    inserted,
+    instant: instant.length,
+    overflow: [...overflow.values()].reduce((s, o) => s + o.n, 0),
+    eventId: Math.max(maxEvent, Number(lastEvent.rows[0].m ?? since.eventId)),
+    batchId: Math.max(
+      since.batchId,
+      Number(lastBatch.rows[0].m ?? since.batchId),
+    ),
+  };
+}
+
+const siteUrl = () =>
+  (process.env.FASTEIGN_SITE_URL ?? "https://fasteign.gunnthor.is").replace(
+    /\/$/u,
+    "",
+  );
+
+// Daily or weekly digest of unread notifications from digest-frequency watches.
+export async function queueDigests(
+  client: pg.ClientBase,
+  frequency: "daily" | "weekly",
+  day: string,
+) {
+  const r = await client.query(
+    `WITH due AS (
+       SELECT n.user_id, u.email, count(*) AS n,
+         string_agg('• ' || n.title || '. ' || n.body || coalesce(' ' || $3 || n.url, ''), E'\n' ORDER BY n.event_at) AS lines
+       FROM app.notifications n JOIN app.watchlist_items w USING (watch_id) JOIN app.users u ON u.user_id = n.user_id
+       LEFT JOIN app.notification_cursors c ON c.user_id = n.user_id
+       WHERE w.frequency = $1 AND n.read_at IS NULL AND u.status = 'active'
+         AND n.created_at > coalesce(c.last_digest_at, '-infinity')
+       GROUP BY n.user_id, u.email
+     ), queued AS (
+       INSERT INTO app.notification_outbox (user_id, to_address, subject, body_text, kind, dedupe_key)
+       SELECT user_id, email,
+         CASE WHEN n = 1 THEN 'Fasteign: 1 breyting á vöktuðum eignum' ELSE 'Fasteign: ' || n || ' breytingar á vöktuðum eignum' END,
+         lines || E'\n\nStillingar vöktunar: ' || $3 || '/minar-eignir', $1 || '_digest', 'digest:' || $1 || ':' || user_id || ':' || $2
+       FROM due ON CONFLICT (dedupe_key) DO NOTHING RETURNING user_id
+     )
+     INSERT INTO app.notification_cursors (user_id, last_digest_at) SELECT user_id, now() FROM queued
+     ON CONFLICT (user_id) DO UPDATE SET last_digest_at = excluded.last_digest_at
+     RETURNING user_id`,
+    [frequency, day, siteUrl()],
+  );
+  return r.rowCount ?? 0;
+}
+
+export function notificationMailer(): { mailer: Mailer; live: boolean } {
+  const live =
+    process.env.NOTIFY_EMAIL_LIVE === "1" &&
+    Boolean(process.env.RESEND_API_KEY && process.env.NOTIFY_FROM);
+  if (live)
+    return {
+      mailer: resendMailer(
+        process.env.RESEND_API_KEY!,
+        process.env.NOTIFY_FROM!,
+      ),
+      live,
+    };
+  return {
+    mailer: fileMailer(
+      process.env.NOTIFY_OUTBOX_FILE ??
+        path.join(process.cwd(), ".notifications-dev", "outbox.json"),
+    ),
+    live: false,
+  };
+}
+
+export async function deliverOutbox(
+  db: pg.Pool,
+  mailer: Mailer,
+  opts: { emailEnabled: boolean; live: boolean; limit?: number },
+) {
+  let sent = 0,
+    failed = 0,
+    suppressed = 0;
+  for (let i = 0; i < (opts.limit ?? 200); i++) {
+    const picked = await db.query<{
+      outbox_id: number;
+      to_address: string;
+      subject: string;
+      body_text: string;
+      dedupe_key: string;
+      attempts: number;
+    }>(
+      `UPDATE app.notification_outbox SET status = 'sending', attempts = attempts + 1
+       WHERE outbox_id = (SELECT outbox_id FROM app.notification_outbox WHERE status = 'pending' AND next_attempt_at <= now()
+                          ORDER BY outbox_id LIMIT 1 FOR UPDATE SKIP LOCKED)
+       RETURNING outbox_id, to_address, subject, body_text, dedupe_key, attempts`,
+    );
+    const m = picked.rows[0];
+    if (!m) break;
+    // Live sending needs both the environment switch and the admin setting.
+    if (opts.live && !opts.emailEnabled) {
+      await db.query(
+        "UPDATE app.notification_outbox SET status = 'suppressed', last_error = 'Tölvupóstur óvirkur í stillingum' WHERE outbox_id = $1",
+        [m.outbox_id],
+      );
+      suppressed++;
+      continue;
+    }
+    const result = await mailer.send({
+      to: m.to_address,
+      subject: m.subject,
+      text: m.body_text,
+      html: `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(m.body_text)}</pre>`,
+      idempotencyKey: m.dedupe_key,
+    });
+    if (result.ok) {
+      await db.query(
+        "UPDATE app.notification_outbox SET status = 'sent', sent_at = now(), last_error = NULL WHERE outbox_id = $1",
+        [m.outbox_id],
+      );
+      sent++;
+    } else {
+      const giveUp = !result.retryable || m.attempts >= 5;
+      await db.query(
+        `UPDATE app.notification_outbox SET status = $2, last_error = $3,
+           next_attempt_at = now() + make_interval(mins => (5 * power(2, attempts - 1))::int) WHERE outbox_id = $1`,
+        [
+          m.outbox_id,
+          giveUp ? "failed" : "pending",
+          result.error.slice(0, 500),
+        ],
+      );
+      failed++;
+    }
+  }
+  return { sent, failed, suppressed };
+}
+
+async function generateJob(ctx: JobContext) {
+  const eventId = Number((await ctx.getWatermark("listing_event_id")) ?? 0);
+  const batchId = Number((await ctx.getWatermark("transaction_batch_id")) ?? 0);
+  const client = await ctx.db.connect();
+  try {
+    await client.query("BEGIN");
+    // First run: start from now instead of notifying the whole history.
+    const first = eventId === 0 && batchId === 0;
+    const r = first
+      ? {
+          inserted: 0,
+          instant: 0,
+          overflow: 0,
+          ...(await client
+            .query<{ e: number; b: number }>(
+              "SELECT coalesce((SELECT max(event_id) FROM core.listing_status_history), 0)::bigint AS e, coalesce((SELECT max(first_batch_id) FROM core.transactions), 0)::bigint AS b",
+            )
+            .then((x) => ({
+              eventId: Number(x.rows[0].e),
+              batchId: Number(x.rows[0].b),
+            }))),
+        }
+      : await generateNotifications(client, { eventId, batchId });
+    await ctx.setWatermark(client, "listing_event_id", String(r.eventId));
+    await ctx.setWatermark(client, "transaction_batch_id", String(r.batchId));
+    const day = new Date().toISOString().slice(0, 10);
+    const daily = await queueDigests(client, "daily", day);
+    // Weekly digests on Mondays (Icelandic time = UTC).
+    const weekly =
+      new Date().getUTCDay() === 1
+        ? await queueDigests(client, "weekly", day)
+        : 0;
+    if (ctx.dryRun) await client.query("ROLLBACK");
+    else await client.query("COMMIT");
+    ctx.counts.inserted = r.inserted;
+    ctx.summary.notifications = {
+      ...r,
+      first,
+      dailyDigests: daily,
+      weeklyDigests: weekly,
+    };
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+}
+
+export const notifyGenerateJob: Job = {
+  name: "notifications_generate",
+  description:
+    "Vöktun: býr til tilkynningar úr auglýsingabreytingum og skráðum sölum og setur tölvupósta í biðröð.",
+  source: SOURCE,
+  frequency: "every_3h",
+  runOrder: 80,
+  run: generateJob,
+};
+
+export const notifySendJob: Job = {
+  name: "notifications_send",
+  description:
+    "Sendir tölvupósta úr biðröð (í þróun: skrifar í skrá, sendir aldrei).",
+  frequency: "every_3h",
+  runOrder: 90,
+  async run(ctx) {
+    if (ctx.dryRun)
+      return { status: "skipped", message: "Prufukeyrsla sendir ekki" };
+    const setting = await ctx.db.query<{ v: boolean }>(
+      "SELECT (value::text = 'true') AS v FROM ops.system_settings WHERE key = 'notifications.email_enabled'",
+    );
+    const { mailer, live } = notificationMailer();
+    const r = await deliverOutbox(ctx.db, mailer, {
+      emailEnabled: setting.rows[0]?.v ?? false,
+      live,
+    });
+    ctx.counts.inserted = r.sent;
+    ctx.counts.rejected = r.failed;
+    ctx.summary.delivery = { ...r, live, mailer: mailer.kind };
+  },
+};

@@ -15,6 +15,11 @@ export const NAV: NavItem[] = [
         note: "Auglýstar eignir, ásett verð borið saman við miðgildi",
       },
       {
+        href: "/auglysingar",
+        label: "Auglýsingasafn",
+        note: "Ítarleg leit með verðsögu og dögum á markaði",
+      },
+      {
         href: "/til-solu",
         label: "Vöktunarkort",
         note: "Teiknaðu svæði og vaktaðu nýjar auglýsingar",
@@ -70,6 +75,11 @@ export const NAV: NavItem[] = [
         href: "/eign",
         label: "Sölusaga eignar",
         note: "Fyrri kaupsamningar tiltekinnar íbúðar",
+      },
+      {
+        href: "/vidhald",
+        label: "Viðhaldsáætlun",
+        note: "Kostnaður næstu 20 ár og skipting milli íbúða",
       },
     ],
   },

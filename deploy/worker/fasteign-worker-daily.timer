@@ -1,0 +1,12 @@
+# HMS Kaupskrá (published ~02:00 UTC), sale confirmation, quality checks.
+[Unit]
+Description=Fasteign worker schedule: daily
+
+[Timer]
+OnCalendar=*-*-* 04:40:00 Atlantic/Reykjavik
+RandomizedDelaySec=10min
+Persistent=true
+Unit=fasteign-worker@daily.service
+
+[Install]
+WantedBy=timers.target

@@ -2,4 +2,7 @@
 tests/fixtures/kaupskra.csv -text -diff
 # Deployment files run on Linux: keep LF on Windows checkouts too, because
 # deploy/push.sh sends them with git archive, which applies core.autocrlf.
-deploy/* text eol=lf
+deploy/** text eol=lf
+# Database init scripts and migrations run inside the Linux container.
+db/** text eol=lf
+compose.yaml text eol=lf

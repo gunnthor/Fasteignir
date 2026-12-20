@@ -5263,3 +5263,73 @@ input::placeholder {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
+/* Saga hússins (components/building-history.tsx) */
+.history-subheading {
+  margin-top: 22px;
+  font-size: 1.05rem;
+}
+.timeline-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: end;
+  margin: 12px 0;
+}
+.timeline-filters label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--font-small);
+  color: var(--muted);
+}
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-left: 2px solid var(--line, #d7dbe0);
+}
+.timeline-item {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 12px;
+  padding: 10px 0 10px 16px;
+  position: relative;
+}
+.timeline-item::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 16px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+.timeline-sale::before {
+  background: var(--accent, #2563eb);
+}
+.timeline-item time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: var(--font-small);
+  padding-top: 2px;
+}
+.timeline-item p {
+  margin: 2px 0 0;
+}
+.timeline-category {
+  font-size: var(--font-small);
+  color: var(--muted);
+}
+.timeline-price small {
+  color: var(--muted);
+}
+.archive-links {
+  padding-left: 18px;
+}
+@media (max-width: 560px) {
+  .timeline-item {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}

@@ -32,7 +32,7 @@ const httpsUrl = (v: unknown) => {
   if (typeof v !== "string" || v.length > 500) return null;
   try {
     const u = new URL(v);
-    return u.protocol === "https:" ? u.toString() : null;
+    return u.protocol === "https:" && !u.username && !u.password ? u.toString() : null;
   } catch {
     return null;
   }
@@ -49,14 +49,14 @@ export function validateListing(raw: unknown): ValidationResult {
     return { ok: false, reason: "not an object" };
   const r = raw as Record<string, unknown>;
   const providerId = text(r.providerId, 100);
-  if (!providerId || !/^[\w.:-]+$/.test(providerId))
+  if (!providerId || providerId !== r.providerId || !/^[\w.:-]+$/.test(providerId))
     return { ok: false, reason: "providerId" };
   const url = httpsUrl(r.url);
   if (!url) return { ok: false, reason: "url" };
   const a = (r.address ?? {}) as Record<string, unknown>,
     street = text(a.street, 120);
   if (!street) return { ok: false, reason: "address" };
-  const postcode = text(a.postcode, 3);
+  const postcode = text(a.postcode, 4);
   let location: ProviderListing["location"] = null;
   const loc = r.location as Record<string, unknown> | null | undefined;
   if (loc) {
@@ -77,7 +77,7 @@ export function validateListing(raw: unknown): ValidationResult {
   const status = STATUSES.includes(r.status as (typeof STATUSES)[number])
     ? (r.status as ProviderListing["status"])
     : "unknown";
-  const fastnum = text(r.fastnum, 7);
+  const fastnum = text(r.fastnum, 8);
   const open = r.openHouse as Record<string, unknown> | null | undefined;
   const openStart = open ? iso(open.start) : null;
   return {
@@ -107,6 +107,8 @@ export function validateListing(raw: unknown): ValidationResult {
       openHouse: openStart ? { start: openStart, end: iso(open?.end) } : null,
       image: httpsUrl(r.image),
       sourceUpdated: iso(r.sourceUpdated),
+      publishedAt: iso(r.publishedAt),
+      agency: text(r.agency, 100),
     },
   };
 }

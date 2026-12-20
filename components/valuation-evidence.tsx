@@ -116,6 +116,14 @@ export function Evidence({
           </span>
         </p>
       ))}
+      {result.timeAdjusted && (
+        <p className="micro">
+          Fermetraverð sambærilegra sala er fært fram til síðasta birta mánaðar
+          með vísitölu íbúðaverðs á höfuðborgarsvæðinu (Hagstofa Íslands;
+          fjölbýli fyrir íbúðir, sérbýli fyrir hús). Í prófuninni minnkaði það
+          skekkju matsins án þess að bilið þrengdist.
+        </p>
+      )}
       <div className="backtest">
         <h4>Hvernig hefur aðferðin reynst?</h4>
         <p>

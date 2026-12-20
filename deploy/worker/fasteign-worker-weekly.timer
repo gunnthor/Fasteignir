@@ -1,0 +1,12 @@
+# Staðfangaskrá, re-matching.
+[Unit]
+Description=Fasteign worker schedule: weekly
+
+[Timer]
+OnCalendar=Sun *-*-* 05:20:00 Atlantic/Reykjavik
+RandomizedDelaySec=15min
+Persistent=true
+Unit=fasteign-worker@weekly.service
+
+[Install]
+WantedBy=timers.target

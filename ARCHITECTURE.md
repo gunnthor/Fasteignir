@@ -65,3 +65,23 @@ Details, source investigation and activation steps: [docs/EIGNAVAKT.md](docs/EIG
 - Geometry (`lib/geo.ts`) is isomorphic so the browser and the matcher agree: haversine circles with exact centre and radius, Turf point-in-polygon, boundary inclusive, strict validation and size limits. Drawing is plain MapLibre event handling; Terra Draw (1.38, adapter compatible with maplibre-gl ≥4) was evaluated and not used because it stores circles as polygons and adds a dependency.
 - The map loads all listed properties once (bounded at 5,000) as one clustered GeoJSON source and filters in the browser; HTML markers exist only for rendered price pills and cluster counts.
 - No new npm dependencies. Development backends (file store, outbox, fixtures) are refused on `VERCEL_ENV=production` or `FASTEIGN_ENV=production` (the server).
+
+## Phase 4: database platform (December 2026)
+
+The file-based site above keeps working unchanged. Next to it, an optional
+PostgreSQL/PostGIS database (compose.yaml, `db/migrations`) holds history that
+files cannot: versioned HMS rows, listings with price/status history, matching,
+index series, accounts and notifications. Details: docs/DATABASE_SCHEMA.md,
+docs/ETL_PIPELINES.md, docs/DECISIONS.md.
+
+- **Worker** (`scripts/worker.ts`, `lib/etl/*`): systemd timers run job groups
+  (every 3 h, daily, weekly, monthly); every run is logged in `ops.job_runs`,
+  locked, retried, transactional and idempotent.
+- **Site**: `lib/db/pool.ts` connects only when `DATABASE_URL` is set, as the
+  restricted `fasteign_web` role. Without it, database features show a notice
+  and everything file-based is unaffected (`lib/property-db.ts`,
+  `lib/index-series.ts` return null/undefined).
+- **Accounts** (`lib/auth/*`, /innskraning): invite-only, database sessions;
+  /minar-eignir (own properties, watches, notifications); /kerfisstjorn (admin).
+- **Valuation**: the comparable-sales estimator optionally time-adjusts
+  comparables with Hagstofa's index from the database (D9).

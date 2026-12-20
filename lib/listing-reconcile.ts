@@ -12,6 +12,7 @@
 // - The first accepted sync of a provider is a baseline: its listings are not
 //   "new" for alerting purposes.
 import { validateListing } from "./listing-validate";
+import { recordClaims } from "./listing-renovations";
 import type {
   FetchResult,
   Listing,
@@ -32,9 +33,25 @@ export const PRICE_HISTORY = 12;
 
 const HOUR = 3_600_000;
 
+export function removalGrace(hours?: string, runs?: string) {
+  const bounded = (v: string | undefined, min: number, max: number, fallback: number) =>
+    v !== undefined && Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max ? Number(v) : fallback;
+  return {
+    hours: bounded(hours, 1, 24 * 365, WITHDRAWN_AFTER_HOURS),
+    runs: bounded(runs, 2, 1000, WITHDRAWN_AFTER_RUNS),
+  };
+}
+
+function statusLog(old: Listing, status: Listing["status"], at: string) {
+  // No retroactive reconstruction of pre-upgrade absences or relistings.
+  const history = old.statusHistory ?? [{ at: old.lastSeen, status: old.status }];
+  return status === old.status ? history : [...history, { at, status, previousSeen: old.lastSeen }];
+}
+
 // Lowercase, accents kept (Icelandic letters are significant), punctuation dropped.
 const norm = (s: string | null) =>
   (s ?? "")
+    .normalize("NFC")
     .toLocaleLowerCase("is")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
@@ -46,8 +63,9 @@ const norm = (s: string | null) =>
 export function canonicalKey(provider: string, l: ProviderListing) {
   if (l.fastnum) return `fn:${l.fastnum}`;
   const { street, number, unit, postcode } = l.address;
-  if (number && unit && postcode)
-    return `ad:${postcode}|${norm(street)} ${norm(number)}|${norm(unit)}`;
+  const designation = norm(unit).replace(/^(?:íbúð|íb)\s+/u, "");
+  if (norm(number) && postcode && /^(?:\d{2} ?)?\d{4}$/u.test(designation))
+    return `ad:${postcode}|${norm(street)} ${norm(number)}|${designation}`;
   return `p:${provider}:${l.providerId}`;
 }
 
@@ -83,6 +101,8 @@ const SAME_FIELDS = [
   "built",
   "fastnum",
   "image",
+  "publishedAt",
+  "agency",
 ] as const;
 
 function changed(a: Listing, b: ProviderListing) {
@@ -107,8 +127,10 @@ export function applySync(
   previous: ListingSnapshot,
   info: ProviderInfo,
   result: FetchResult,
-  now: string,
+  attemptedAt: string,
+  grace = removalGrace(),
 ): SyncOutcome {
+  const now = result.ok && result.observedAt ? result.observedAt : attemptedAt;
   const status: ProviderSyncStatus = {
     ...(previous.providers.find((p) => p.provider === info.id) ??
       emptyStatus(info)),
@@ -116,7 +138,7 @@ export function applySync(
     attribution: info.attribution,
     fixture: info.fixture,
     expectedIntervalHours: info.expectedIntervalHours,
-    lastAttempt: now,
+    lastAttempt: attemptedAt,
   };
   const others = previous.listings.filter((l) => l.provider !== info.id),
     mine = previous.listings.filter((l) => l.provider === info.id),
@@ -127,7 +149,7 @@ export function applySync(
   const reject = (error: string): SyncOutcome => ({
     snapshot: {
       ...previous,
-      generatedAt: now,
+      generatedAt: attemptedAt,
       providers: upsert(previous.providers, {
         ...status,
         lastError: error,
@@ -141,6 +163,12 @@ export function applySync(
   });
 
   if (!result.ok) return reject(`Sækja mistókst: ${result.error}`);
+  if (result.complete === false) return reject("Gögn eru ófullkomin. Fyrri staða er óbreytt.");
+  if (!Number.isFinite(Date.parse(now)) || now > attemptedAt || (status.lastSuccess && now < status.lastSuccess))
+    return reject("Dagsetning gagnanna er utan leyfilegs bils.");
+  if (result.observedAt && status.lastSuccess === now) {
+    return { snapshot: previous, accepted: true, baseline: false, events: [], error: null };
+  }
 
   // Re-validate whatever the adapter returned; drop duplicate ids.
   const seen = new Set<string>(),
@@ -179,9 +207,19 @@ export function applySync(
     event = (kind: ListingEvent["kind"], key: string) =>
       events.push({ kind, key, at: now });
 
+  if (rejected && mine.some((l) => !seen.has(l.providerId) && !["withdrawn", "sold"].includes(l.status)))
+    return reject("Auglýsingar vantar samhliða ógildum færslum. Fyrri staða er óbreytt.");
+
+  const retain = info.retainHistory !== false;
+  const keep = <T>(history: T[]) => retain ? history : history.slice(-PRICE_HISTORY);
+
   for (const p of incoming) {
     const key = `${info.id}:${p.providerId}`,
       old = byId.get(p.providerId);
+    if (old?.fastnum && p.fastnum && old.fastnum !== p.fastnum)
+      return reject("Fastanúmer auglýsingar breyttist. Skoða þarf tengingu.");
+    const renovations = retain ? recordClaims(old?.renovations, result.claims?.get(p.providerId), now) : [];
+    const contractId = result.contracts?.get(p.providerId);
     byId.delete(p.providerId);
     const verified = p.status === "active" || p.status === "reserved";
     if (!old) {
@@ -195,24 +233,26 @@ export function applySync(
         lastVerified: verified ? now : null,
         missingRuns: 0,
         priceHistory: p.price === null ? [] : [{ at: now, price: p.price }],
+        statusHistory: [{at: now, status: p.status}],
+        renovations,
+        contractId,
         fixture: info.fixture,
       });
       if (!baseline) event("new", key);
       continue;
     }
-    const wasGone = old.status === "unavailable" || old.status === "withdrawn";
+    const wasGone = old.status === "unavailable" || old.status === "withdrawn" ||
+      (old.status === "sold" && p.status !== "sold");
     const priceHistory =
-      p.price !== null && p.price !== old.price
-        ? [...old.priceHistory, { at: now, price: p.price }].slice(
-            -PRICE_HISTORY,
-          )
+      p.price !== null && p.price !== old.priceHistory.at(-1)?.price
+        ? keep([...old.priceHistory, { at: now, price: p.price }])
         : old.priceHistory;
     if (wasGone) event("reappeared", key);
     else if (old.status !== p.status || old.providerStatus !== p.providerStatus)
       event("status", key);
     if (p.price !== old.price && old.price !== null && p.price !== null)
       event("price", key);
-    else if (changed(old, p)) event("updated", key);
+    else if (changed(old, p) || renovations.length !== (old.renovations?.length ?? 0)) event("updated", key);
     next.push({
       ...p,
       key,
@@ -223,6 +263,9 @@ export function applySync(
       lastVerified: verified ? now : old.lastVerified,
       missingRuns: 0,
       priceHistory,
+      statusHistory: keep(statusLog(old, p.status, now)),
+      renovations,
+      contractId,
       fixture: info.fixture,
     });
   }
@@ -231,31 +274,31 @@ export function applySync(
   const pruneBefore = Date.parse(now) - PRUNE_AFTER_DAYS * 24 * HOUR;
   for (const old of byId.values()) {
     if (old.status === "sold" || old.status === "withdrawn") {
-      if (Date.parse(old.lastSeen) >= pruneBefore)
-        next.push({ ...old, missingRuns: old.missingRuns + 1 });
+      if (retain || Date.parse(old.lastSeen) >= pruneBefore)
+        next.push(old);
       continue;
     }
     const missingRuns = old.missingRuns + 1,
       goneLong =
-        missingRuns >= WITHDRAWN_AFTER_RUNS &&
+        missingRuns >= grace.runs &&
         Date.parse(now) - Date.parse(old.lastSeen) >=
-          WITHDRAWN_AFTER_HOURS * HOUR;
+          grace.hours * HOUR;
     const status = goneLong ? "withdrawn" : "unavailable";
     if (status !== old.status) event(status, old.key);
-    next.push({ ...old, status, missingRuns });
+    next.push({ ...old, status, missingRuns, statusHistory: keep(statusLog(old, status, now)) });
   }
 
   next.sort((a, b) => a.key.localeCompare(b.key));
   return {
     snapshot: {
       version: 1,
-      generatedAt: now,
+      generatedAt: attemptedAt,
       providers: upsert(previous.providers, {
         ...status,
         lastSuccess: now,
         lastError: null,
         failures: 0,
-        active: incoming.length,
+        active: incoming.filter((l) => l.status !== "sold").length,
         rejected,
       }),
       listings: [...others, ...next],

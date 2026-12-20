@@ -1,0 +1,127 @@
+.page {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 24px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--font-small);
+}
+.nav a[aria-current="page"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  margin: 16px 0 28px;
+}
+.tile {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.tile strong {
+  display: block;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+}
+.tile span {
+  font-size: var(--font-small);
+  color: var(--muted-ink, inherit);
+}
+.scroll {
+  overflow-x: auto;
+  margin-bottom: 28px;
+}
+.scroll > .table {
+  margin-bottom: 0;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-small);
+  margin-bottom: 28px;
+}
+.table th,
+.table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.table td.num,
+.table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.status {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.8em;
+  font-weight: 600;
+  background: var(--soft);
+}
+.ok {
+  background: #d9f2df;
+  color: #14532d;
+}
+.bad {
+  background: #fde2e1;
+  color: #7f1d1d;
+}
+.warn {
+  background: #fff1c2;
+  color: #713f12;
+}
+.inline {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+}
+.small {
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  font-size: 0.85em;
+}
+.error {
+  color: #b3261e;
+  max-width: 420px;
+  overflow-wrap: anywhere;
+}
+.card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.candidates {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mono {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9em;
+}
+.link {
+  overflow-wrap: anywhere;
+  background: var(--soft);
+  padding: 8px;
+  border-radius: 6px;
+}
+.number {
+  width: 5.5em;
+}
+.wrap {
+  flex-wrap: wrap;
+}

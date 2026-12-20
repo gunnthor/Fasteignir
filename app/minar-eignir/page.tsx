@@ -1,0 +1,264 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import styles from "@/components/admin.module.css";
+import { dateTime } from "@/lib/admin/format";
+import {
+  myProperties,
+  notifications,
+  RELATION_LABEL,
+  watches,
+} from "@/lib/app/user-data";
+import { connection } from "next/server";
+import { requireUser } from "@/lib/auth/session";
+import { databaseConfigured, getPool } from "@/lib/db/pool";
+import { listPlans } from "@/lib/app/maintenance";
+import { date, num, sqm } from "@/lib/format";
+import { logout } from "../innskraning/actions";
+import {
+  markReadAction,
+  removePropertyAction,
+  removeWatchAction,
+} from "./actions";
+import { AddPropertyForm, AddWatchForm } from "./forms";
+
+export const metadata: Metadata = {
+  title: "Mínar eignir",
+  robots: { index: false },
+};
+
+const LISTING: Record<string, string> = {
+  active: "Í auglýsingu",
+  reserved: "Frátekin",
+  unavailable: "Sást ekki í síðustu sókn",
+  removed: "Ekki lengur auglýst",
+  sold_reported: "Seld skv. auglýsanda",
+  sold_confirmed: "Sala staðfest í kaupskrá",
+};
+const WATCH_TYPE: Record<string, string> = {
+  property: "Eign",
+  address: "Staðfang",
+  street: "Gata",
+  area: "Póstnúmer",
+  listing: "Auglýsing",
+  search: "Leit",
+};
+const FREQ: Record<string, string> = {
+  instant: "strax",
+  daily: "daglega",
+  weekly: "vikulega",
+};
+
+export default async function MyPropertiesPage() {
+  await connection(); // per request, also in a build without DATABASE_URL
+  if (!databaseConfigured())
+    return (
+      <main id="main" className={styles.page}>
+        <h1>Mínar eignir</h1>
+        <p className="notice">
+          Aðgangar eru ekki virkir á þessari uppsetningu.
+        </p>
+      </main>
+    );
+  const user = await requireUser("/minar-eignir");
+  const db = getPool();
+  const [props, ws, notes, plans] = await Promise.all([
+    myProperties(db, user.userId),
+    watches(db, user.userId),
+    notifications(db, user.userId),
+    listPlans(db, user.userId),
+  ]);
+  const unread = notes.filter((n) => !n.read_at).length;
+  return (
+    <main id="main" className={styles.page}>
+      <span className="eyebrow">
+        MÍNAR EIGNIR · {user.displayName ?? user.email}
+      </span>
+      <h1>Mínar eignir</h1>
+      <div className={styles.inline}>
+        {user.role === "admin" && (
+          <Link href="/kerfisstjorn">Kerfisstjórn</Link>
+        )}
+        <Link href="/adgangur">Breyta lykilorði</Link>
+        <form action={logout} className={styles.inline}>
+          <button className={styles.small}>Skrá út</button>
+        </form>
+      </div>
+      <p>
+        Aðeins þú sérð þennan lista. Fasteignamat og sölur koma úr opinberum
+        skrám; ásett verð úr auglýsingum.
+      </p>
+
+      {props.length === 0 ? (
+        <p className="notice">
+          Engar eignir enn. Bættu við eign með fastanúmeri eða smelltu á
+          „Fylgjast með“ á síðu eignar.
+        </p>
+      ) : (
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Eign</th>
+                <th>Tengsl</th>
+                <th className="num">Stærð</th>
+                <th className="num">Byggt</th>
+                <th>Síðasta sala</th>
+                <th className="num">Fasteignamat</th>
+                <th>Auglýsing</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {props.map((p) => (
+                <tr key={p.user_property_id}>
+                  <td>
+                    {p.fastnum ? (
+                      <Link href={`/eign/${p.fastnum}`}>
+                        {p.label ?? p.address ?? p.fastnum}
+                      </Link>
+                    ) : (
+                      (p.label ?? p.address)
+                    )}
+                    <br />
+                    <small>
+                      {p.address}
+                      {p.postcode ? `, ${p.postcode}` : ""} · {p.fastnum}
+                    </small>
+                  </td>
+                  <td>{RELATION_LABEL[p.relation]}</td>
+                  <td className="num">{sqm(p.area_m2)}</td>
+                  <td className="num">{p.built_year ?? "—"}</td>
+                  <td>
+                    {p.last_sale_date
+                      ? `${date(p.last_sale_date)} · ${num(p.last_sale_price)} kr.`
+                      : "—"}
+                  </td>
+                  <td className="num">
+                    {p.assessment ? `${num(p.assessment)} kr.` : "—"}
+                  </td>
+                  <td>
+                    {p.listing_status ? (
+                      <>
+                        {LISTING[p.listing_status] ?? p.listing_status}
+                        {p.listing_price ? (
+                          <>
+                            <br />
+                            {num(p.listing_price)} kr.
+                          </>
+                        ) : null}
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                  <td>
+                    <form action={removePropertyAction}>
+                      <input
+                        type="hidden"
+                        name="id"
+                        value={p.user_property_id}
+                      />
+                      <button className={styles.small}>Fjarlægja</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <AddPropertyForm />
+
+      <h2>Viðhaldsáætlanir</h2>
+      {plans.length === 0 ? (
+        <p>
+          Engar vistaðar áætlanir.{" "}
+          <Link className="primary-link" href="/vidhald">
+            Gera viðhaldsáætlun
+          </Link>
+        </p>
+      ) : (
+        <ul>
+          {plans.map((p) => (
+            <li key={p.plan_id}>
+              <Link
+                className="primary-link"
+                href={`/vidhald?plan=${p.plan_id}`}
+              >
+                {p.name}
+              </Link>
+              {p.address ? ` · ${p.address}` : ""} · breytt {date(p.updated_at)}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2>Vöktun</h2>
+      {ws.length === 0 ? (
+        <p>Engin vöktun.</p>
+      ) : (
+        <div className={styles.scroll}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Viðfang</th>
+                <th>Tegund</th>
+                <th>Tilkynningar</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {ws.map((w) => (
+                <tr key={w.watch_id}>
+                  <td>
+                    {w.target_type === "property" ? (
+                      <Link href={`/eign/${w.target_key}`}>
+                        {w.label ?? w.target_key}
+                      </Link>
+                    ) : (
+                      (w.label ?? w.target_key.replace("|", ", "))
+                    )}
+                  </td>
+                  <td>{WATCH_TYPE[w.target_type]}</td>
+                  <td>{FREQ[w.frequency] ?? w.frequency}</td>
+                  <td>
+                    <form action={removeWatchAction}>
+                      <input type="hidden" name="id" value={w.watch_id} />
+                      <button className={styles.small}>Hætta vöktun</button>
+                    </form>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <AddWatchForm />
+
+      <h2>Tilkynningar{unread ? ` (${unread} ólesnar)` : ""}</h2>
+      {notes.length === 0 ? (
+        <p>Engar tilkynningar enn.</p>
+      ) : (
+        <>
+          {unread > 0 && (
+            <form action={markReadAction}>
+              <button className={styles.small}>Merkja allt lesið</button>
+            </form>
+          )}
+          <ul>
+            {notes.map((n) => (
+              <li
+                key={n.notification_id}
+                style={{ fontWeight: n.read_at ? 400 : 600 }}
+              >
+                {dateTime(n.event_at)}:{" "}
+                {n.url ? <Link href={n.url}>{n.title}</Link> : n.title}.{" "}
+                {n.body}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </main>
+  );
+}

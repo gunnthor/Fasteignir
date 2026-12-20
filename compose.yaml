@@ -1,0 +1,73 @@
+# Fasteign data platform: PostgreSQL 17 + PostGIS for the ETL history store.
+#
+# Local development:   docker compose up -d db      (then npm run db:migrate)
+# Server (Hetzner):    see docs/HETZNER_DEPLOYMENT.md
+#
+# The database is published on 127.0.0.1 only. It is never exposed to the
+# public internet; the web app and the worker connect over localhost.
+# Credentials come from .env.db (not in Git; template: .env.db.example).
+name: fasteign
+
+services:
+  db:
+    image: postgis/postgis:17-3.5-alpine
+    container_name: fasteign-db
+    restart: unless-stopped
+    env_file:
+      - path: .env.db
+        required: false
+    environment:
+      POSTGRES_DB: ${FASTEIGN_DB_NAME:-fasteign}
+      POSTGRES_USER: ${FASTEIGN_DB_OWNER:-fasteign}
+      POSTGRES_PASSWORD: ${FASTEIGN_DB_PASSWORD:-fasteign-local-only}
+      # Read by db/init/10-roles.sh on first start only.
+      FASTEIGN_WEB_PASSWORD: ${FASTEIGN_WEB_PASSWORD:-fasteign-web-local-only}
+      TZ: UTC
+      PGTZ: UTC
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=128MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - max_connections=40
+      - -c
+      - timezone=UTC
+      - -c
+      - log_min_duration_statement=2000
+      - -c
+      - idle_in_transaction_session_timeout=600000
+    ports:
+      - "127.0.0.1:${FASTEIGN_DB_PORT:-55432}:5432"
+    volumes:
+      - fasteign-pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./backups:/backups
+    networks:
+      - fasteign
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    # The server has 2 vCPU / 4 GB shared with another application.
+    mem_limit: 768m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  fasteign-pgdata:
+    name: fasteign-pgdata
+
+networks:
+  fasteign:
+    name: fasteign

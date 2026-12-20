@@ -247,9 +247,12 @@ function StepCard({
 export function SalesHistory({
   history,
   unit,
+  children,
 }: {
   history: DescribedHistory;
   unit?: Unit | null;
+  // Sections from the database (advertisements, renovations, follow).
+  children?: React.ReactNode;
 }) {
   const status = STATUS[history.status],
     Icon = status.icon,
@@ -280,6 +283,12 @@ export function SalesHistory({
           href={`/verdmat?property=${history.propertyId}`}
         >
           Verðmeta eignina <ArrowUpRight size={16} />
+        </Link>
+        <Link
+          className="text-button"
+          href={`/vidhald?fastnum=${history.propertyId}`}
+        >
+          <ArrowUpRight size={15} /> Viðhaldsáætlun
         </Link>
         <Link className="text-button" href={`/?postcode=${history.postcode}`}>
           <ArrowUpRight size={15} /> Nýlegar sölur í {history.postcode} á korti
@@ -314,6 +323,7 @@ export function SalesHistory({
           />
         ))}
       </ol>
+      {children}
       <details className="explainer">
         <summary>
           <Info size={14} /> Hvernig er sölusagan fundin?

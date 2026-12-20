@@ -1,0 +1,212 @@
+{
+  "generatedAt": "2026-12-20T05:28:01.498Z",
+  "method": "Comparable-sales estimator (lib/analytics estimate, lookback 24), with and without Hagstofa index time adjustment",
+  "indices": {
+    "apartment": "VIS01106 RI_cap_mult",
+    "house": "VIS01106 RI_cap_single"
+  },
+  "quarters": [
+    "2024-10",
+    "2025-01",
+    "2025-04",
+    "2025-07",
+    "2025-10",
+    "2026-01",
+    "2026-04",
+    "2026-07"
+  ],
+  "overall": {
+    "unadjusted": {
+      "tested": 11411,
+      "estimated": 11304,
+      "medianAbsolutePercentageError": 6.027586772324818,
+      "within10Percent": 0.7115180467091295,
+      "medianSignedPercentageError": -2.0091024368017685,
+      "bandCoverage": 0.8057324840764332
+    },
+    "index_adjusted": {
+      "tested": 11411,
+      "estimated": 11304,
+      "medianAbsolutePercentageError": 5.827950022670837,
+      "within10Percent": 0.7210721868365181,
+      "medianSignedPercentageError": -0.36126095601239816,
+      "bandCoverage": 0.8141365888181175
+    }
+  },
+  "byType": {
+    "unadjusted": {
+      "apartment": {
+        "tested": 9800,
+        "estimated": 9766,
+        "medianAbsolutePercentageError": 5.739478600877828,
+        "within10Percent": 0.7299815687077617,
+        "medianSignedPercentageError": -1.779543554474487,
+        "bandCoverage": 0.8098505017407331
+      },
+      "house": {
+        "tested": 1611,
+        "estimated": 1538,
+        "medianAbsolutePercentageError": 7.879502860013268,
+        "within10Percent": 0.5942782834850455,
+        "medianSignedPercentageError": -3.6952818649384676,
+        "bandCoverage": 0.7795838751625488
+      }
+    },
+    "index_adjusted": {
+      "apartment": {
+        "tested": 9800,
+        "estimated": 9766,
+        "medianAbsolutePercentageError": 5.629201339752903,
+        "within10Percent": 0.7388900266229776,
+        "medianSignedPercentageError": -0.4173723521753314,
+        "bandCoverage": 0.8178373950440303
+      },
+      "house": {
+        "tested": 1611,
+        "estimated": 1538,
+        "medianAbsolutePercentageError": 7.58842893364569,
+        "within10Percent": 0.6079323797139142,
+        "medianSignedPercentageError": -0.16589075549232798,
+        "bandCoverage": 0.7906371911573472
+      }
+    }
+  },
+  "byQuarter": {
+    "unadjusted": {
+      "2024-10": {
+        "tested": 1479,
+        "estimated": 1466,
+        "medianAbsolutePercentageError": 5.596829027837148,
+        "within10Percent": 0.7442019099590723,
+        "medianSignedPercentageError": -2.616469074426086,
+        "bandCoverage": 0.8315143246930423
+      },
+      "2025-01": {
+        "tested": 1535,
+        "estimated": 1519,
+        "medianAbsolutePercentageError": 6.324213185185748,
+        "within10Percent": 0.6984858459512837,
+        "medianSignedPercentageError": -3.1019837643137476,
+        "bandCoverage": 0.7748518762343647
+      },
+      "2025-04": {
+        "tested": 1566,
+        "estimated": 1554,
+        "medianAbsolutePercentageError": 6.319647816532997,
+        "within10Percent": 0.7059202059202059,
+        "medianSignedPercentageError": -2.477807045410259,
+        "bandCoverage": 0.8018018018018018
+      },
+      "2025-07": {
+        "tested": 1594,
+        "estimated": 1579,
+        "medianAbsolutePercentageError": 6.167215868708403,
+        "within10Percent": 0.7029765674477517,
+        "medianSignedPercentageError": -1.8503620273531733,
+        "bandCoverage": 0.799240025332489
+      },
+      "2025-10": {
+        "tested": 1572,
+        "estimated": 1556,
+        "medianAbsolutePercentageError": 6.235322260705207,
+        "within10Percent": 0.7043701799485861,
+        "medianSignedPercentageError": -1.8327916790203518,
+        "bandCoverage": 0.7924164524421594
+      },
+      "2026-01": {
+        "tested": 1187,
+        "estimated": 1176,
+        "medianAbsolutePercentageError": 5.8774674196674885,
+        "within10Percent": 0.7100340136054422,
+        "medianSignedPercentageError": -2.478363906706443,
+        "bandCoverage": 0.8222789115646258
+      },
+      "2026-04": {
+        "tested": 1218,
+        "estimated": 1206,
+        "medianAbsolutePercentageError": 5.843674478815672,
+        "within10Percent": 0.7197346600331676,
+        "medianSignedPercentageError": -0.906939746537238,
+        "bandCoverage": 0.8325041459369817
+      },
+      "2026-07": {
+        "tested": 1260,
+        "estimated": 1248,
+        "medianAbsolutePercentageError": 5.945889216287487,
+        "within10Percent": 0.7091346153846154,
+        "medianSignedPercentageError": -0.755161236178135,
+        "bandCoverage": 0.8012820512820513
+      }
+    },
+    "index_adjusted": {
+      "2024-10": {
+        "tested": 1479,
+        "estimated": 1466,
+        "medianAbsolutePercentageError": 5.590518520063858,
+        "within10Percent": 0.7482946793997272,
+        "medianSignedPercentageError": 1.0786898658944262,
+        "bandCoverage": 0.8403819918144612
+      },
+      "2025-01": {
+        "tested": 1535,
+        "estimated": 1519,
+        "medianAbsolutePercentageError": 5.752109575639,
+        "within10Percent": 0.7136273864384464,
+        "medianSignedPercentageError": -0.8126330198318906,
+        "bandCoverage": 0.7913100724160632
+      },
+      "2025-04": {
+        "tested": 1566,
+        "estimated": 1554,
+        "medianAbsolutePercentageError": 6.04854030463821,
+        "within10Percent": 0.7194337194337195,
+        "medianSignedPercentageError": -1.2453624939276944,
+        "bandCoverage": 0.8095238095238095
+      },
+      "2025-07": {
+        "tested": 1594,
+        "estimated": 1579,
+        "medianAbsolutePercentageError": 5.930946579340846,
+        "within10Percent": 0.7232425585813806,
+        "medianSignedPercentageError": -0.5511105865590219,
+        "bandCoverage": 0.8087397086763775
+      },
+      "2025-10": {
+        "tested": 1572,
+        "estimated": 1556,
+        "medianAbsolutePercentageError": 6.034178322601308,
+        "within10Percent": 0.7088688946015425,
+        "medianSignedPercentageError": -0.7675218226088916,
+        "bandCoverage": 0.8059125964010283
+      },
+      "2026-01": {
+        "tested": 1187,
+        "estimated": 1176,
+        "medianAbsolutePercentageError": 5.642267492346744,
+        "within10Percent": 0.7185374149659864,
+        "medianSignedPercentageError": -1.3362457066356088,
+        "bandCoverage": 0.83078231292517
+      },
+      "2026-04": {
+        "tested": 1218,
+        "estimated": 1206,
+        "medianAbsolutePercentageError": 5.780189253720916,
+        "within10Percent": 0.7205638474295191,
+        "medianSignedPercentageError": 0.4007062470818256,
+        "bandCoverage": 0.8283582089552238
+      },
+      "2026-07": {
+        "tested": 1260,
+        "estimated": 1248,
+        "medianAbsolutePercentageError": 6.007324462968453,
+        "within10Percent": 0.7155448717948718,
+        "medianSignedPercentageError": -0.03157765326063203,
+        "bandCoverage": 0.8044871794871795
+      }
+    }
+  },
+  "limitations": [
+    "Index values are today's revised series, not the vintages published at each origin.",
+    "The capital-area index is one series for the whole region; local trends can differ."
+  ]
+}

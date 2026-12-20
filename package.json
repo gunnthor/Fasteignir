@@ -17,7 +17,11 @@
     "backtest": "node --import tsx scripts/backtest-comparables.ts",
     "format": "prettier --write app components lib scripts tests *.ts *.json *.md .github/workflows/*.yml",
     "format:check": "prettier --check app components lib scripts tests *.ts *.json *.md .github/workflows/*.yml",
-    "listings": "node --import tsx scripts/fetch-listings.ts"
+    "listings": "node --import tsx scripts/fetch-listings.ts",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "node --env-file-if-exists=.env.local --import tsx scripts/worker.ts migrate",
+    "worker": "node --env-file-if-exists=.env.local --import tsx scripts/worker.ts",
+    "test:db": "node --env-file-if-exists=.env.local --import tsx --test --test-concurrency=1 tests/db/*.test.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.0",
@@ -28,6 +32,7 @@
     "lucide-react": "1.47.0",
     "maplibre-gl": "6.10.0",
     "next": "16.3.5",
+    "pg": "8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "recharts": "3.10.1"
@@ -36,6 +41,7 @@
     "@playwright/test": "1.63.0",
     "@types/geojson": "7946.0.16",
     "@types/node": "26.6.2",
+    "@types/pg": "8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "prettier": "3.9.8",

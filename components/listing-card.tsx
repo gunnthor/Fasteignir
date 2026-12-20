@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ExternalLink, MapPin, X } from "lucide-react";
 import type { PublicListing } from "@/lib/listing-api";
-import { STATUS_LABEL, TYPE_LABEL, addressLine } from "@/lib/listing-types";
+import { STATUS_LABEL, TYPE_LABEL, addressLine, isListed } from "@/lib/listing-types";
+import { ListingHistory } from "./listing-history";
+import type { ConfirmedSale } from "@/lib/listing-history";
 import { date, money, num, ppm } from "@/lib/format";
 
 const DAY = 86_400_000;
@@ -28,12 +30,12 @@ export const dateTime = (s: string | null) =>
 export function Badges({ l, now }: { l: PublicListing; now: number }) {
   const out: [string, string][] = [];
   if (l.fixture) out.push(["fixture", "Prófunargögn"]);
-  if (now - Date.parse(l.firstSeen) < 3 * DAY) out.push(["new", "Ný"]);
+  if (isListed(l) && now - Date.parse(l.firstSeen) < 3 * DAY) out.push(["new", "Ný"]);
   if (l.status === "reserved") out.push(["muted", "Í söluferli"]);
   if (l.status === "unknown") out.push(["muted", "Staða óstaðfest"]);
   if (l.openHouse && Date.parse(l.openHouse.start) > now - DAY)
     out.push(["open", "Opið hús"]);
-  if (l.priceHistory.length > 1) {
+  if (l.price !== null && l.priceHistory.length > 1) {
     const [prev, last] = l.priceHistory.slice(-2);
     out.push([
       "muted",
@@ -240,6 +242,7 @@ function HmsContext({ l }: { l: PublicListing }) {
   const params =
     type && l.address.postcode && l.size && l.size >= 10 && l.rooms && l.built
       ? new URLSearchParams({
+          ...(l.fastnum ? {propertyId: l.fastnum} : {}),
           postcode: l.address.postcode,
           type,
           area: String(l.size),
@@ -254,7 +257,9 @@ function HmsContext({ l }: { l: PublicListing }) {
     fetch(`/api/estimate?${params}`, { signal: controller.signal })
       .then((r) => r.json())
       .then(setResult)
-      .catch(() => {});
+      .catch(() => {
+        if (!controller.signal.aborted) setResult({available:false,count:0,error:"Ekki tókst að sækja verðmat."});
+      });
     return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params?.toString()]);
@@ -336,6 +341,7 @@ export function ListingDetail({
   now,
   sourceName,
   syncedAt,
+  sale,
   onBack,
   onShowOnMap,
 }: {
@@ -343,6 +349,7 @@ export function ListingDetail({
   now: number;
   sourceName: string;
   syncedAt: string | null;
+  sale?: ConfirmedSale | null;
   onBack: () => void;
   onShowOnMap: (() => void) | null;
 }) {
@@ -357,7 +364,8 @@ export function ListingDetail({
     ["Byggingarár", l.built !== null ? String(l.built) : "Ekki gefið upp"],
     ["Heimilisfang", addressLine(l)],
   ];
-  if (l.openHouse)
+  if (l.agency) rows.push(["Fasteignasala", l.agency]);
+  if (isListed(l) && l.openHouse)
     rows.push([
       "Opið hús",
       `${dateTime(l.openHouse.start)}${l.openHouse.end ? `–${l.openHouse.end.slice(11, 16)}` : ""}`,
@@ -371,19 +379,10 @@ export function ListingDetail({
       <h2 id="ls-detail-title">{street(l)}</h2>
       <p className="ls-card-place">{place(l)}</p>
       <div className="ls-asking">
-        <span className="eyebrow">ÁSETT VERÐ (AUGLÝSING)</span>
+        <span className="eyebrow">{isListed(l) ? "ÁSETT VERÐ (AUGLÝSING)" : "SÍÐASTA SKRÁÐA ÁSETTA VERÐ"}</span>
         <strong>{money(l.price)}</strong>
         {askingPpm(l) !== null && (
           <span className="micro">{ppm(askingPpm(l))}</span>
-        )}
-        {l.priceHistory.length > 1 && (
-          <ul className="ls-price-history">
-            {l.priceHistory.map((p) => (
-              <li key={p.at}>
-                {date(p.at)}: {money(p.price)}
-              </li>
-            ))}
-          </ul>
         )}
       </div>
       <dl className="ls-facts">
@@ -436,7 +435,8 @@ export function ListingDetail({
           </button>
         )}
       </div>
-      <HmsContext l={l} />
+      <ListingHistory listing={l} sale={sale} />
+      <HmsContext key={l.key} l={l} />
     </article>
   );
 }

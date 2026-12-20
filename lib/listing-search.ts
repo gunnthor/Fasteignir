@@ -1,0 +1,649 @@
+// Advanced search over collected advertisements (MASTER_PROMPT §15), from
+// the database view analytics.listing_facts (migration 0011).
+//
+// Missing data is unknown, never false: a filter on a field the listing does
+// not have, or on history we did not observe (days on market and price
+// reductions of listings already advertised when collection began), leaves the
+// listing out by default but counts it as "unknown", and the user can choose
+// to include such listings. Each filter therefore yields two SQL conditions:
+// `strict` (certainly matches) and `possible` (matches or unknown).
+//
+// Every value reaches SQL as a bind parameter; column names come only from
+// the constant tables below. Results are capped.
+import type { Queryable } from "./db/pool";
+import { postcodeScope } from "./etl/scope";
+import { scopeRanges, TYPE_LABEL } from "./listing-analytics";
+
+export const PAGE_SIZE = 50;
+export const MAX_PAGE = 40; // at most 2 000 results reachable by paging
+export const MAP_LIMIT = 3000;
+export const LARGE_CUT_PCT = 5; // "large recent price reduction"
+export const RECENT_DAYS = 30;
+export const LONG_LISTED_DAYS = 90;
+
+export const PROPERTY_TYPES = [
+  "apartment",
+  "house",
+  "terraced",
+  "other",
+] as const;
+export type PropertyType = (typeof PROPERTY_TYPES)[number];
+
+export const STATUSES = {
+  virk: {
+    label: "Í auglýsingu (líka frátekið)",
+    values: ["active", "reserved"],
+  },
+  fratekin: { label: "Frátekið", values: ["reserved"] },
+  ekki_sed: { label: "Sást ekki í síðustu sókn", values: ["unavailable"] },
+  fjarlaegd: { label: "Ekki lengur auglýst", values: ["removed"] },
+  seld: { label: "Sala staðfest í kaupskrá", values: ["sold_confirmed"] },
+  seld_skv: { label: "Seld skv. auglýsanda", values: ["sold_reported"] },
+  allar: {
+    label: "Allar",
+    values: [
+      "active",
+      "reserved",
+      "unavailable",
+      "removed",
+      "sold_reported",
+      "sold_confirmed",
+    ],
+  },
+} as const;
+export type StatusKey = keyof typeof STATUSES;
+
+export const SORTS = {
+  nyjast: { label: "Nýjast fyrst séð", sql: "first_seen_at DESC" },
+  verd_upp: { label: "Lægst verð", sql: "current_price ASC NULLS LAST" },
+  verd_nidur: { label: "Hæst verð", sql: "current_price DESC NULLS LAST" },
+  fmverd_upp: {
+    label: "Lægst fermetraverð",
+    sql: "price_per_m2 ASC NULLS LAST",
+  },
+  fmverd_nidur: {
+    label: "Hæst fermetraverð",
+    sql: "price_per_m2 DESC NULLS LAST",
+  },
+  staerd_nidur: { label: "Stærst", sql: "area_m2 DESC NULLS LAST" },
+  dagar_nidur: {
+    label: "Lengst á markaði",
+    sql: "days_on_market DESC NULLS LAST",
+  },
+  laekkun: { label: "Mest lækkun", sql: "reduced_pct DESC NULLS LAST" },
+} as const;
+export type SortKey = keyof typeof SORTS;
+
+export type SearchFilters = {
+  postcodes: string[];
+  municipality: string | null;
+  street: string | null;
+  types: PropertyType[];
+  priceMin: number | null; // kr.
+  priceMax: number | null;
+  areaMin: number | null; // m²
+  areaMax: number | null;
+  bedroomsMin: number | null;
+  builtMin: number | null;
+  builtMax: number | null;
+  ppmMin: number | null; // kr./m²
+  ppmMax: number | null;
+  daysMin: number | null;
+  daysMax: number | null;
+  reductionsMin: number | null;
+  longListed: boolean; // > 90 days
+  multipleReductions: boolean; // ≥ 2
+  recentCut: boolean; // ≥ 5 % within 30 days
+  status: StatusKey;
+  includeUnknown: boolean;
+  sort: SortKey;
+  page: number;
+  view: "listi" | "kort";
+};
+
+export const DEFAULT_FILTERS: SearchFilters = {
+  postcodes: [],
+  municipality: null,
+  street: null,
+  types: [],
+  priceMin: null,
+  priceMax: null,
+  areaMin: null,
+  areaMax: null,
+  bedroomsMin: null,
+  builtMin: null,
+  builtMax: null,
+  ppmMin: null,
+  ppmMax: null,
+  daysMin: null,
+  daysMax: null,
+  reductionsMin: null,
+  longListed: false,
+  multipleReductions: false,
+  recentCut: false,
+  status: "virk",
+  includeUnknown: false,
+  sort: "nyjast",
+  page: 1,
+  view: "listi",
+};
+
+type Params = Record<string, string | string[] | undefined>;
+
+// Numeric fields: URL name, label for messages, unit scale (the form takes
+// millions of krónur and thousands of kr./m²) and the accepted range.
+const NUMERIC = {
+  priceMin: {
+    key: "verd_fra",
+    label: "Verð frá",
+    scale: 1e6,
+    min: 0,
+    max: 10_000,
+  },
+  priceMax: {
+    key: "verd_til",
+    label: "Verð til",
+    scale: 1e6,
+    min: 0,
+    max: 10_000,
+  },
+  areaMin: {
+    key: "fm_fra",
+    label: "Stærð frá",
+    scale: 1,
+    min: 0,
+    max: 100_000,
+  },
+  areaMax: {
+    key: "fm_til",
+    label: "Stærð til",
+    scale: 1,
+    min: 0,
+    max: 100_000,
+  },
+  bedroomsMin: {
+    key: "svefnh",
+    label: "Svefnherbergi",
+    scale: 1,
+    min: 0,
+    max: 30,
+  },
+  builtMin: {
+    key: "ar_fra",
+    label: "Byggingarár frá",
+    scale: 1,
+    min: 1700,
+    max: 2100,
+  },
+  builtMax: {
+    key: "ar_til",
+    label: "Byggingarár til",
+    scale: 1,
+    min: 1700,
+    max: 2100,
+  },
+  ppmMin: {
+    key: "fmverd_fra",
+    label: "Fermetraverð frá",
+    scale: 1e3,
+    min: 0,
+    max: 100_000,
+  },
+  ppmMax: {
+    key: "fmverd_til",
+    label: "Fermetraverð til",
+    scale: 1e3,
+    min: 0,
+    max: 100_000,
+  },
+  daysMin: {
+    key: "dagar_fra",
+    label: "Dagar á markaði frá",
+    scale: 1,
+    min: 0,
+    max: 36_500,
+  },
+  daysMax: {
+    key: "dagar_til",
+    label: "Dagar á markaði til",
+    scale: 1,
+    min: 0,
+    max: 36_500,
+  },
+  reductionsMin: {
+    key: "laekkanir",
+    label: "Verðlækkanir",
+    scale: 1,
+    min: 0,
+    max: 100,
+  },
+} as const;
+type NumericKey = keyof typeof NUMERIC;
+const RANGES: [NumericKey, NumericKey][] = [
+  ["priceMin", "priceMax"],
+  ["areaMin", "areaMax"],
+  ["builtMin", "builtMax"],
+  ["ppmMin", "ppmMax"],
+  ["daysMin", "daysMax"],
+];
+
+const first = (p: Params, k: string) => {
+  const v = p[k];
+  return ((Array.isArray(v) ? v[0] : v) ?? "").trim().slice(0, 100);
+};
+const all = (p: Params, k: string) => {
+  const v = p[k];
+  return (Array.isArray(v) ? v : v == null ? [] : [v]).slice(0, 20);
+};
+
+// "49,9" and "49.9" are both 49,9; Icelandic thousands dots ("1.200") are not
+// decimals when followed by exactly three digits.
+export function parseNumber(raw: string): number | null {
+  let s = raw.replace(/\s+/gu, "");
+  if (!s) return null;
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/u.test(s)) s = s.replace(/\./gu, "");
+  s = s.replace(",", ".");
+  if (!/^\d+(\.\d+)?$/u.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function parseSearch(p: Params): {
+  filters: SearchFilters;
+  errors: string[];
+} {
+  const f: SearchFilters = { ...DEFAULT_FILTERS, postcodes: [], types: [] };
+  const errors: string[] = [];
+
+  const codes = all(p, "pnr")
+    .join(",")
+    .split(/[\s,;]+/u)
+    .filter(Boolean);
+  for (const c of codes)
+    if (/^\d{3}$/u.test(c)) {
+      if (!f.postcodes.includes(c) && f.postcodes.length < 30)
+        f.postcodes.push(c);
+    } else errors.push(`Ógilt póstnúmer „${c.slice(0, 10)}“ var hunsað.`);
+
+  const muni = first(p, "sveitarfelag");
+  if (muni) {
+    if (/^[\p{L} .-]{2,60}$/u.test(muni)) f.municipality = muni;
+    else errors.push("Ógilt sveitarfélag var hunsað.");
+  }
+  const street = first(p, "gata");
+  if (street) {
+    if (/^[\p{L}\p{N} .'-]{1,60}$/u.test(street)) f.street = street;
+    else errors.push("Ógilt götuheiti var hunsað.");
+  }
+  for (const t of all(p, "tegund"))
+    if ((PROPERTY_TYPES as readonly string[]).includes(t)) {
+      if (!f.types.includes(t as PropertyType)) f.types.push(t as PropertyType);
+    } else errors.push("Óþekkt tegund eignar var hunsuð.");
+
+  for (const [k, def] of Object.entries(NUMERIC) as [
+    NumericKey,
+    (typeof NUMERIC)[NumericKey],
+  ][]) {
+    const raw = first(p, def.key);
+    if (!raw) continue;
+    const v = parseNumber(raw);
+    if (v === null || v < def.min || v > def.max) {
+      errors.push(`Ógilt gildi í „${def.label}“ var hunsað.`);
+      continue;
+    }
+    f[k] = Math.round(v * def.scale);
+  }
+  for (const [lo, hi] of RANGES) {
+    const a = f[lo],
+      b = f[hi];
+    if (a !== null && b !== null && a > b) {
+      f[lo] = b;
+      f[hi] = a;
+      errors.push(
+        `„${NUMERIC[lo].label}“ var hærra en „${NUMERIC[hi].label}“; gildunum var víxlað.`,
+      );
+    }
+  }
+  f.longListed = first(p, "yfir90") === "1";
+  f.multipleReductions = first(p, "margar") === "1";
+  f.recentCut = first(p, "nyleg") === "1";
+  f.includeUnknown = first(p, "othekkt") === "1";
+
+  const status = first(p, "stada");
+  if (status) {
+    if (Object.hasOwn(STATUSES, status)) f.status = status as StatusKey;
+    else errors.push("Óþekkt staða var hunsuð.");
+  }
+  const sort = first(p, "rada");
+  if (sort) {
+    if (Object.hasOwn(SORTS, sort)) f.sort = sort as SortKey;
+    else errors.push("Óþekkt röðun var hunsuð.");
+  }
+  const page = Number(first(p, "sida") || "1");
+  f.page = Number.isInteger(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1;
+  f.view = first(p, "synd") === "kort" ? "kort" : "listi";
+  return { filters: f, errors };
+}
+
+// Back to URL parameters (defaults left out), for links and paging.
+export function searchQuery(
+  f: SearchFilters,
+  change: Partial<SearchFilters> = {},
+) {
+  const v = { ...f, ...change };
+  const q = new URLSearchParams();
+  if (v.postcodes.length) q.set("pnr", v.postcodes.join(","));
+  if (v.municipality) q.set("sveitarfelag", v.municipality);
+  if (v.street) q.set("gata", v.street);
+  for (const t of v.types) q.append("tegund", t);
+  for (const [k, def] of Object.entries(NUMERIC) as [
+    NumericKey,
+    (typeof NUMERIC)[NumericKey],
+  ][]) {
+    const n = v[k];
+    if (n !== null) q.set(def.key, String(n / def.scale));
+  }
+  if (v.longListed) q.set("yfir90", "1");
+  if (v.multipleReductions) q.set("margar", "1");
+  if (v.recentCut) q.set("nyleg", "1");
+  if (v.status !== DEFAULT_FILTERS.status) q.set("stada", v.status);
+  if (v.includeUnknown) q.set("othekkt", "1");
+  if (v.sort !== DEFAULT_FILTERS.sort) q.set("rada", v.sort);
+  if (v.page > 1) q.set("sida", String(v.page));
+  if (v.view !== "listi") q.set("synd", v.view);
+  return q.toString();
+}
+
+export function activeFilterCount(f: SearchFilters) {
+  let n = 0;
+  if (f.postcodes.length) n++;
+  if (f.municipality) n++;
+  if (f.street) n++;
+  if (f.types.length) n++;
+  for (const k of Object.keys(NUMERIC) as NumericKey[]) if (f[k] !== null) n++;
+  return (
+    n + [f.longListed, f.multipleReductions, f.recentCut].filter(Boolean).length
+  );
+}
+
+export type Condition = { strict: string; possible: string };
+
+// Pure SQL builder: returns the conditions and their bind values. `start` is
+// the number of parameters already used by the caller.
+export function buildConditions(
+  f: SearchFilters,
+  start = 0,
+): { conditions: Condition[]; values: unknown[] } {
+  const values: unknown[] = [];
+  const $ = (v: unknown) => {
+    values.push(v);
+    return `$${start + values.length}`;
+  };
+  const conditions: Condition[] = [];
+  const known = (sql: string) =>
+    conditions.push({ strict: sql, possible: sql });
+  // A nullable field: unknown when null.
+  const nullable = (col: string, sql: string) =>
+    conditions.push({ strict: sql, possible: `(${col} IS NULL OR ${sql})` });
+  const range = (col: string, min: number | null, max: number | null) => {
+    const parts = [
+      ...(min !== null ? [`${col} >= ${$(min)}`] : []),
+      ...(max !== null ? [`${col} <= ${$(max)}`] : []),
+    ];
+    if (parts.length) nullable(col, parts.join(" AND "));
+  };
+
+  known(`status = ANY(${$(STATUSES[f.status].values)}::text[])`);
+  if (f.postcodes.length) known(`postcode = ANY(${$(f.postcodes)}::text[])`);
+  if (f.municipality)
+    nullable("municipality", `municipality = ${$(f.municipality)}`);
+  if (f.street) {
+    const pattern =
+      f.street.toLowerCase().replace(/[\\%_]/gu, (c) => `\\${c}`) + "%";
+    nullable("street", `lower(street) LIKE ${$(pattern)}`);
+  }
+  if (f.types.length) known(`property_type = ANY(${$(f.types)}::text[])`);
+  range("current_price", f.priceMin, f.priceMax);
+  range("area_m2", f.areaMin, f.areaMax);
+  range("bedrooms", f.bedroomsMin, null);
+  range("built_year", f.builtMin, f.builtMax);
+  range("price_per_m2", f.ppmMin, f.ppmMax);
+
+  // Days on market: exact when we saw the start, otherwise a lower bound.
+  const daysMin =
+    Math.max(f.daysMin ?? 0, f.longListed ? LONG_LISTED_DAYS + 1 : 0) || null;
+  const daysMax = f.daysMax;
+  if (daysMin !== null || daysMax !== null) {
+    const lo = daysMin !== null ? $(daysMin) : null;
+    const hi = daysMax !== null ? $(daysMax) : null;
+    const inRange = [
+      ...(lo ? [`days_on_market >= ${lo}`] : []),
+      ...(hi ? [`days_on_market <= ${hi}`] : []),
+    ].join(" AND ");
+    conditions.push({
+      strict: `((days_known AND ${inRange}) OR (NOT days_known AND ${hi ? "false" : `days_on_market >= ${lo}`}))`,
+      possible: `((days_known AND ${inRange}) OR (NOT days_known AND ${hi ? `days_on_market <= ${hi}` : "true"}))`,
+    });
+  }
+
+  // Reductions before our first sighting are unknown.
+  const cuts = Math.max(f.reductionsMin ?? 0, f.multipleReductions ? 2 : 0);
+  if (cuts > 0) {
+    const p = $(cuts);
+    conditions.push({
+      strict: `reductions >= ${p}`,
+      possible: `(reductions >= ${p} OR NOT days_known)`,
+    });
+  }
+  if (f.recentCut) {
+    const pct = $(LARGE_CUT_PCT);
+    const days = $(RECENT_DAYS);
+    conditions.push({
+      strict: `max_cut_pct_30d >= ${pct}`,
+      possible: `(max_cut_pct_30d >= ${pct} OR (NOT days_known AND first_seen_at > now() - make_interval(days => ${days}::int)))`,
+    });
+  }
+  return { conditions, values };
+}
+
+export type SearchRow = {
+  listingId: number;
+  providerListingId: string;
+  source: string;
+  url: string | null;
+  address: string;
+  postcode: string | null;
+  municipality: string | null;
+  type: string;
+  typeLabel: string;
+  areaM2: number | null;
+  rooms: number | null;
+  bedrooms: number | null;
+  price: number | null;
+  originalPrice: number | null;
+  pricePerM2: number | null;
+  firstSeen: string;
+  lastSeen: string;
+  days: number;
+  daysKnown: boolean;
+  reductions: number;
+  reducedBy: number;
+  reducedPct: number | null;
+  maxCut30d: number | null;
+  status: string;
+  fastnum: string | null;
+  builtYear: number | null;
+  builtYearSource: "unit" | "address" | null;
+  agency: string | null;
+  ads: number; // advertisements of this property in the chosen status
+  lon: number | null;
+  lat: number | null;
+  soldPrice: number | null;
+  soldDate: string | null;
+};
+
+export type SearchResult = {
+  total: number; // properties matching (strict, or possible with includeUnknown)
+  unknown: number; // properties left out (or included) only because data is unknown
+  ads: number;
+  rows: SearchRow[];
+  mapped: number; // rows sent to the map (view = kort)
+  page: number;
+  pages: number;
+};
+
+const SCOPE_SQL = `($1::int[] IS NULL OR (postcode ~ '^[0-9]{3}$'
+  AND EXISTS (SELECT 1 FROM unnest($1::int[], $2::int[]) r(lo, hi) WHERE postcode::int BETWEEN r.lo AND r.hi)))`;
+
+// The whole search in SQL; exported for tests that check parameterization.
+export function searchSql(
+  f: SearchFilters,
+  scope: string,
+  limit: number,
+  offset: number,
+  located = false, // map: only rows with a location (counts stay whole)
+) {
+  const ranges = scopeRanges(scope);
+  const { conditions, values } = buildConditions(f, 2);
+  const strict = conditions.map((c) => c.strict).join(" AND ") || "true";
+  const possible = conditions.map((c) => c.possible).join(" AND ") || "true";
+  const params = [ranges?.lo ?? null, ranges?.hi ?? null, ...values];
+  const lim = `$${params.push(limit)}`;
+  const off = `$${params.push(offset)}`;
+  // One row per property: the representative advertisement is a certain
+  // match if there is one, then the one still advertised, then the latest.
+  const sql = `WITH m AS (
+  SELECT x.*, (${strict}) AS certain,
+    CASE WHEN original_price > 0 AND current_price IS NOT NULL
+         THEN 100.0 * (original_price - current_price) / original_price END AS reduced_pct
+  FROM analytics.listing_facts x
+  WHERE ${SCOPE_SQL} AND (${possible})
+), d AS (
+  SELECT DISTINCT ON (property_key) m.*,
+    count(*) OVER (PARTITION BY property_key) AS ads,
+    bool_or(certain) OVER (PARTITION BY property_key) AS any_certain
+  FROM m
+  ORDER BY property_key, certain DESC,${located ? " (lat IS NOT NULL) DESC," : ""} (status IN ('active', 'reserved')) DESC, last_seen_at DESC, listing_id DESC
+), counted AS (
+  SELECT d.*, count(*) FILTER (WHERE any_certain) OVER () AS n_certain, count(*) OVER () AS n_possible,
+    sum(ads) FILTER (WHERE any_certain) OVER () AS n_ads_certain, sum(ads) OVER () AS n_ads_possible
+  FROM d
+)
+SELECT * FROM counted
+WHERE ${f.includeUnknown ? "true" : "any_certain"}${located ? " AND lat IS NOT NULL AND lon IS NOT NULL" : ""}
+ORDER BY ${SORTS[f.sort].sql}, listing_id DESC
+LIMIT ${lim} OFFSET ${off}`;
+  return { sql, params };
+}
+
+const num = (v: unknown) => (v == null ? null : Number(v));
+
+export async function searchListings(
+  db: Queryable,
+  f: SearchFilters,
+  opts: { scope?: string } = {},
+): Promise<SearchResult> {
+  const scope = opts.scope ?? postcodeScope().spec;
+  const map = f.view === "kort";
+  const limit = map ? MAP_LIMIT : PAGE_SIZE;
+  const offset = map ? 0 : (f.page - 1) * PAGE_SIZE;
+  const { sql, params } = searchSql(f, scope, limit, offset, map);
+  let r = (await db.query(sql, params)).rows;
+  let page = map ? 1 : f.page;
+  // Counts ride on every row; with no rows, ask once more for them alone.
+  let counts = r[0];
+  if (!counts) {
+    const probe = searchSql({ ...f, includeUnknown: true }, scope, 1, 0);
+    counts = (await db.query(probe.sql, probe.params)).rows[0];
+  }
+  const certain = counts ? Number(counts.n_certain) : 0;
+  const possible = counts ? Number(counts.n_possible) : 0;
+  const total = f.includeUnknown ? possible : certain;
+  // Past the last page: show the last page instead of nothing.
+  if (!r.length && offset > 0 && total > 0) {
+    page = Math.min(MAX_PAGE, Math.ceil(total / PAGE_SIZE));
+    const again = searchSql(f, scope, PAGE_SIZE, (page - 1) * PAGE_SIZE);
+    r = (await db.query(again.sql, again.params)).rows;
+    counts = r[0] ?? counts;
+  }
+  const rows: SearchRow[] = r.map((x) => ({
+    listingId: x.listing_id,
+    providerListingId: x.provider_listing_id,
+    source: x.source_code,
+    url: x.url,
+    address: x.address_text,
+    postcode: x.postcode,
+    municipality: x.municipality,
+    type: x.property_type,
+    typeLabel: TYPE_LABEL[x.property_type] ?? x.property_type,
+    areaM2: num(x.area_m2),
+    rooms: num(x.rooms),
+    bedrooms: num(x.bedrooms),
+    price: num(x.current_price),
+    originalPrice: num(x.original_price),
+    pricePerM2: num(x.price_per_m2),
+    firstSeen: x.first_seen_at,
+    lastSeen: x.last_seen_at,
+    days: Number(x.days_on_market),
+    daysKnown: Boolean(x.days_known),
+    reductions: Number(x.reductions),
+    reducedBy: Number(x.reduced_by),
+    reducedPct: num(x.reduced_pct),
+    maxCut30d: num(x.max_cut_pct_30d),
+    status: x.status,
+    fastnum: x.fastnum,
+    builtYear: num(x.built_year),
+    builtYearSource: x.built_year_source,
+    agency: x.agency,
+    ads: Number(x.ads),
+    lon: num(x.lon),
+    lat: num(x.lat),
+    soldPrice: num(x.sold_price),
+    soldDate: x.sold_date,
+  }));
+  return {
+    total,
+    unknown: possible - certain,
+    ads: Number(
+      (f.includeUnknown ? counts?.n_ads_possible : counts?.n_ads_certain) ?? 0,
+    ),
+    rows,
+    mapped: map
+      ? rows.filter((x) => x.lat !== null && x.lon !== null).length
+      : 0,
+    page,
+    pages: Math.max(1, Math.min(MAX_PAGE, Math.ceil(total / PAGE_SIZE))),
+  };
+}
+
+// Choices for the form: municipalities seen in collected listings in scope.
+export async function searchOptions(
+  db: Queryable,
+  opts: { scope?: string } = {},
+) {
+  const ranges = scopeRanges(opts.scope ?? postcodeScope().spec);
+  const r = await db.query<{ municipality: string }>(
+    `SELECT DISTINCT municipality FROM core.listings
+     WHERE NOT fixture AND municipality IS NOT NULL AND ${SCOPE_SQL}
+     ORDER BY municipality`,
+    [ranges?.lo ?? null, ranges?.hi ?? null],
+  );
+  return { municipalities: r.rows.map((x) => x.municipality) };
+}
+
+// First and latest observation inside the scope; null before any collection.
+export async function listingWindow(
+  db: Queryable,
+  opts: { scope?: string } = {},
+): Promise<{ startedAt: string; lastSeenAt: string } | null> {
+  const ranges = scopeRanges(opts.scope ?? postcodeScope().spec);
+  const r = await db.query<{ started: string | null; last: string | null }>(
+    `SELECT min(first_seen_at) AS started, max(last_seen_at) AS last FROM core.listings
+     WHERE NOT fixture AND ${SCOPE_SQL}`,
+    [ranges?.lo ?? null, ranges?.hi ?? null],
+  );
+  const w = r.rows[0];
+  return w?.started && w.last
+    ? { startedAt: w.started, lastSeenAt: w.last }
+    : null;
+}

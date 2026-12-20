@@ -2,6 +2,7 @@
 // eignir"). Deliberately separate from lib/types (HMS registered sales): an asking
 // price is never a transaction price and the two datasets are never merged.
 import type { LngLat } from "./geo";
+import type { Claim, Renovation } from "./listing-renovations";
 
 export type ListingType =
   | "apartment" // Fjölbýli
@@ -48,6 +49,8 @@ export type ProviderListing = {
   // Only set when the provider licence allows hotlinking the image.
   image: string | null;
   sourceUpdated: string | null;
+  publishedAt?: string | null;
+  agency?: string | null;
 };
 
 // A listing as stored and served, with observation history.
@@ -65,6 +68,11 @@ export type Listing = Omit<ProviderListing, "status"> & {
   lastVerified: string | null;
   missingRuns: number;
   priceHistory: { at: string; price: number }[];
+  // Optional for old version-1 snapshots, which have no status log.
+  statusHistory?: { at: string; status: ListingStatus; previousSeen?: string }[];
+  renovations?: Renovation[];
+  // Operator-provided candidate, checked independently against HMS.
+  contractId?: string;
   // Development fixtures are flagged on every record so they can never pass as
   // real inventory.
   fixture: boolean;
@@ -79,6 +87,8 @@ export type ProviderInfo = {
   // How often the source refreshes, used for freshness warnings.
   expectedIntervalHours: number;
   fixture: boolean;
+  // Set to false where long-term history is not authorized.
+  retainHistory?: boolean;
 };
 
 export type FetchResult =
@@ -87,6 +97,11 @@ export type FetchResult =
       listings: ProviderListing[];
       rejected: number;
       fetchedAt: string;
+      // For timestamped full exports. Loading one file twice is one observation.
+      observedAt?: string;
+      complete?: boolean;
+      claims?: Map<string, Claim[]>;
+      contracts?: Map<string, string>;
     }
   | { ok: false; error: string; fetchedAt: string };
 

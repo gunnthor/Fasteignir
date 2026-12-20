@@ -1,0 +1,35 @@
+# Background jobs for one schedule (%i = every_3h, daily, weekly, monthly,
+# maintenance). Runs as the fasteign user; the database is the fasteign-db
+# container on 127.0.0.1:55432. Log: journalctl -u 'fasteign-worker@*'
+# Installed by deploy/worker/install-worker.sh (not by deploy/install.sh).
+
+[Unit]
+Description=Fasteign worker: %i jobs
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=fasteign
+Group=fasteign
+WorkingDirectory=/opt/fasteign-worker
+Environment=NODE_ENV=production
+Environment=FASTEIGN_ENV=production
+Environment=TZ=Atlantic/Reykjavik
+# The first full Kaupskrá load peaks at ~730 MB of JavaScript heap (measured
+# 2026-12-20); under MemoryMax Node would otherwise cap the heap at half of it.
+Environment=NODE_OPTIONS=--max-old-space-size=1024
+# DATABASE_URL and source switches; mode 600, owned by fasteign. Never in Git.
+EnvironmentFile=/opt/fasteign-worker/.env.worker
+ExecStart=/bin/bash /opt/fasteign-worker/deploy/worker/run.sh %i
+# SIGTERM lets the current job finish its transaction or roll back.
+KillSignal=SIGTERM
+TimeoutStopSec=120
+TimeoutStartSec=3h
+# CS2 Analytics shares the server; background work yields to it.
+Nice=10
+IOSchedulingClass=idle
+MemoryMax=1536M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

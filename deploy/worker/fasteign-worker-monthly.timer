@@ -1,0 +1,12 @@
+# Hagstofa indices; twice a month because publication days vary (identical data is skipped).
+[Unit]
+Description=Fasteign worker schedule: monthly
+
+[Timer]
+OnCalendar=*-*-01,16 06:10:00 Atlantic/Reykjavik
+RandomizedDelaySec=15min
+Persistent=true
+Unit=fasteign-worker@monthly.service
+
+[Install]
+WantedBy=timers.target

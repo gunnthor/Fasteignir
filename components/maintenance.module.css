@@ -1,0 +1,463 @@
+.planner {
+  display: grid;
+  gap: 22px;
+  margin-top: 28px;
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.planner h2 {
+  font-size: 1.35rem;
+  letter-spacing: -0.5px;
+}
+.planner h2:focus {
+  outline-offset: 4px;
+}
+.planner label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  font-weight: 600;
+}
+.planner input,
+.planner select {
+  width: 100%;
+  min-height: 45px;
+  font-size: 1rem;
+  font-weight: 450;
+}
+.planner input::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+.planner input[type="month"] {
+  min-width: 0;
+  appearance: none;
+}
+.planner .check {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  min-height: 38px;
+}
+.planner .check input {
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  flex: none;
+  accent-color: var(--accent);
+  margin: 0;
+}
+.planner summary {
+  cursor: pointer;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--accent);
+}
+.planner summary svg {
+  vertical-align: middle;
+}
+.planner details > p {
+  margin-top: 12px;
+}
+.panel {
+  padding: 24px;
+  min-width: 0;
+}
+.panel > label,
+.panel > details {
+  margin-top: 18px;
+}
+.panel > details,
+.form > details {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.row,
+.columns,
+.fields,
+.form,
+.shares {
+  display: grid;
+  gap: 14px;
+}
+.row,
+.fields,
+.form {
+  margin-top: 16px;
+}
+.row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  align-items: end;
+}
+.columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+}
+.fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.fields + .check {
+  margin-top: 14px;
+}
+.shares {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 110px), 1fr));
+  max-height: 260px;
+  padding: 6px;
+  overflow: auto;
+}
+.form .fields:first-child {
+  margin-top: 0;
+}
+.form > p {
+  margin-top: 0;
+}
+.toolbar,
+.options,
+.toggle,
+.remove {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.toolbar {
+  justify-content: space-between;
+}
+.options {
+  gap: 12px;
+}
+.options .name {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.name input {
+  width: min(260px, 40vw);
+}
+.panel .toggle {
+  margin-top: 16px;
+}
+.toggle {
+  border-radius: 10px;
+  padding: 4px;
+  gap: 3px;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--soft);
+}
+.toggle button {
+  padding: 8px 13px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.toggle button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+.toggle button:hover,
+.jobs button:hover,
+.remove:hover {
+  text-decoration: underline;
+}
+.remove {
+  padding: 8px 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.add {
+  margin: 20px 0 10px;
+  gap: 8px;
+}
+.add:disabled {
+  cursor: default;
+}
+.empty,
+.savings {
+  margin-top: 22px;
+  border-radius: 12px;
+  padding: 18px;
+  background: var(--soft);
+}
+.empty p {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 16px;
+  margin: 24px 0 8px;
+}
+.stats > div,
+.savings {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.stats strong,
+.savings strong {
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1.25;
+  letter-spacing: -0.5px;
+}
+.columns .stats > div:first-child {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+}
+.columns .stats > div:first-child strong {
+  font-size: clamp(1.6rem, 3vw, 2.25rem);
+  color: var(--accent);
+}
+.savings strong {
+  font-size: 1.5rem;
+}
+.chart {
+  margin-top: 24px;
+}
+.bars {
+  margin-top: 16px;
+  height: 130px;
+  display: grid;
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+  align-items: stretch;
+  border-bottom: 1px solid var(--muted);
+}
+.bars button {
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 0 1px;
+}
+.bars button:nth-child(5n + 1) {
+  border-left: 1px solid var(--line);
+}
+.bars button:hover,
+.bars button[aria-pressed="true"] {
+  background: var(--soft);
+}
+.bars button span {
+  display: block;
+  background: var(--accent);
+  width: 90%;
+  border-radius: 4px 4px 0 0;
+  opacity: 0.6;
+  min-height: 1px;
+}
+.bars button[aria-pressed="true"] span {
+  opacity: 1;
+  outline: 2px solid var(--accent);
+}
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  color: var(--muted);
+  margin: 4px 0 14px;
+}
+.jobs {
+  padding: 0;
+  list-style: none;
+}
+.jobs li {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  font-size: 0.9rem;
+}
+.jobs li > div:last-child {
+  text-align: right;
+}
+.jobs button {
+  font-size: 1rem;
+  text-align: left;
+  padding: 0;
+}
+.status {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 6px;
+}
+.status span {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: #858b8e;
+}
+.status [data-color="green"] {
+  background: #329566;
+}
+.status [data-color="yellow"] {
+  background: #d1a116;
+}
+.status [data-color="orange"] {
+  background: #e07a25;
+}
+.status [data-color="red"] {
+  background: #d44e3f;
+}
+.table {
+  width: 100%;
+  max-height: 415px;
+  overflow: auto;
+  margin-top: 12px;
+}
+.table:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+.table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+.table tr[data-selected="true"] {
+  background: var(--soft);
+}
+.table :is(th, td) {
+  font-size: 0.9rem;
+  vertical-align: top;
+  padding: 10px 8px;
+}
+.table .scope {
+  max-width: 330px;
+  min-width: 12rem;
+  white-space: normal;
+}
+.scope p + p {
+  margin-top: 6px;
+}
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .options .name {
+    margin-left: 0;
+  }
+}
+@media (max-width: 600px) {
+  .panel {
+    padding: 17px;
+  }
+  .fields,
+  .jobs li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .jobs li > div:last-child {
+    text-align: left;
+  }
+  .planner .name {
+    width: 100%;
+  }
+  .planner .name input {
+    flex: 1;
+  }
+  .toggle button {
+    padding: 8px;
+  }
+  .stats {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+  }
+  .stats strong {
+    font-size: 1.05rem;
+  }
+}
+@media (max-width: 390px) {
+  .toggle button {
+    padding: 8px 5px;
+  }
+  .toggle {
+    gap: 0;
+  }
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Saved plans, register facts and assumption hints */
+.saved ul {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.saved li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+.saved li form {
+  margin-left: auto;
+}
+.saved a[aria-current] {
+  font-weight: 700;
+}
+.save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+.save label {
+  flex: 1 1 240px;
+}
+.save button {
+  gap: 8px;
+}
+.save > p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.register {
+  margin: 4px 0 16px;
+}
+.register ul {
+  margin: 10px 0;
+  padding-left: 18px;
+  font-size: 0.9rem;
+  columns: 2 260px;
+}
+.register button {
+  margin-top: 10px;
+}
+.hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 10px 0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--soft);
+  font-size: 0.9rem;
+}
+.link {
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+}

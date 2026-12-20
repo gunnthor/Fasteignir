@@ -24,10 +24,11 @@ import {
   type Subscriber,
 } from "./eignavakt";
 import type { Store } from "./eignavakt-store";
-import { applySync, emptySnapshot, freshness } from "./listing-reconcile";
+import { applySync, emptySnapshot, freshness, removalGrace } from "./listing-reconcile";
 import { loadSnapshot, saveSnapshot } from "./listing-store";
 import {
   isListed,
+  type FetchResult,
   type Listing,
   type ListingProvider,
   type ListingSnapshot,
@@ -66,6 +67,9 @@ export async function runCycle(
   deps: {
     store: Store;
     providers: ListingProvider[];
+    // A one-off import only touches its provider; normal full cycles still
+    // remove data from providers whose display permission was withdrawn.
+    isolated?: boolean;
     // Null when email delivery is not configured: listings still sync, but no
     // subscriber is matched or notified.
     alerts: (Ctx & { mailer: Mailer }) | null;
@@ -90,15 +94,21 @@ export async function runCycle(
     // A provider removed from configuration takes its listings with it (in
     // production this always removes development fixtures).
     const ids = new Set(providers.map((p) => p.info.id));
-    snapshot = {
+    if (!deps.isolated) snapshot = {
       ...snapshot,
       providers: snapshot.providers.filter((p) => ids.has(p.provider)),
       listings: snapshot.listings.filter((l) => ids.has(l.provider)),
     };
     const fresh: Listing[] = [];
+    const grace = removalGrace(process.env.LISTINGS_GRACE_HOURS, process.env.LISTINGS_GRACE_RUNS);
     for (const provider of providers) {
-      const result = await provider.fetch(),
-        outcome = applySync(snapshot, provider.info, result, at);
+      let result: FetchResult;
+      try {
+        result = await provider.fetch();
+      } catch {
+        result = {ok:false, error:"Villa við lestur gagna.", fetchedAt:at};
+      }
+      const outcome = applySync(snapshot, provider.info, result, at, grace);
       snapshot = outcome.snapshot;
       const counts: Record<string, number> = {};
       for (const e of outcome.events)

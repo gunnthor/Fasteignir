@@ -17,16 +17,20 @@ import {
   SlidersHorizontal,
   X,
 } from "lucide-react";
-import type { ListingsResponse, PublicListing } from "@/lib/listing-api";
+import type { ArchivedListing, ListingsResponse, PublicListing } from "@/lib/listing-api";
+import { ListingArchive, archiveSearch } from "./listing-archive";
 import {
   EMPTY_FILTERS,
   activeFilterCount,
+  historyFilters,
   matchesFilters,
   normalizeWatchFilters,
   requiredFields,
   type ListingFilters,
 } from "@/lib/listing-filter";
 import type { ListingType } from "@/lib/listing-types";
+import { COMPONENT, type Component } from "@/lib/listing-renovations";
+import historyStyles from "./listing-history.module.css";
 import { inBbox, type AreaGeometry, type Bbox } from "@/lib/geo";
 import {
   AREA_COLORS,
@@ -61,8 +65,8 @@ type Sort = "new" | "priceAsc" | "priceDesc" | "size";
 const FILTERS_KEY = "fasteign.listingFilters";
 const HINT_KEY = "fasteign.watchHintSeen";
 const LIST_STEP = 60;
-const PRICES = [20, 30, 40, 50, 60, 70, 80, 90, 100, 120, 150, 200, 300];
-const SIZES = [30, 50, 70, 90, 110, 130, 160, 200, 250, 300];
+const PRICES = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 150, 200, 300];
+const SIZES = [30, 50, 70, 90, 100, 110, 130, 160, 200, 250, 300];
 const TYPES: [ListingType, string][] = [
   ["apartment", "Fjölbýli"],
   ["house", "Einbýli"],
@@ -77,11 +81,12 @@ function loadFilters(): ListingFilters {
     return {
       ...EMPTY_FILTERS,
       ...normalizeWatchFilters(raw),
+      ...historyFilters(raw),
       municipality:
         typeof raw.municipality === "string"
           ? raw.municipality.slice(0, 60)
           : "",
-      postcode: /^\d{3}$/.test(raw.postcode) ? raw.postcode : "",
+      postcode: typeof raw.postcode === "string" && /^\d{3}(?:,\d{3}){0,19}$/.test(raw.postcode) ? raw.postcode : "",
       newDays: [3, 7, 30].includes(raw.newDays) ? raw.newDays : 0,
       openHouse: raw.openHouse === true,
     };
@@ -129,6 +134,7 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
     [group, setGroup] = useState<string[]>([]),
     [hovered, setHovered] = useState<string | null>(null),
     [detail, setDetail] = useState<string | null>(null),
+    [archived, setArchived] = useState<ArchivedListing | null>(null),
     [sort, setSort] = useState<Sort>("new"),
     [shown, setShown] = useState(LIST_STEP),
     [areas, setAreas] = useState<WatchArea[]>([]),
@@ -314,9 +320,10 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
     initialDone.current = true;
     const l = byKey.get(initialKey);
     if (!l) {
-      setMessage({
-        text: "Auglýsingin fannst ekki lengur meðal eigna til sölu.",
-      });
+      archiveSearch({eign:initialKey}).then(({items})=>{
+        if (items.length) showArchived(items[0]);
+        else setMessage({text:"Auglýsingin fannst ekki í tiltækum gögnum."});
+      }).catch(()=>setMessage({text:"Ekki tókst að sækja auglýsingasögu."}));
       return;
     }
     setSelected(l.key);
@@ -483,6 +490,14 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
     if (view === "map") setView("both");
     if (mobile) setSheetOpen(true);
   }
+  function showArchived(item: ArchivedListing) {
+    setArchived(item);
+    setSelected(null);
+    setGroup([]);
+    setDetail(item.listing.key);
+    setTab("listings");
+    if (window.innerWidth <= 900) setSheetOpen(true);
+  }
   const cover = mobile
     ? { right: 0, left: 0, top, bottom: view === "both" ? 92 : 0 }
     : { right: view === "both" ? 432 : 0, left: 72, top, bottom: 0 };
@@ -490,9 +505,11 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
   const previewListings = group
     .map((k) => byKey.get(k))
     .filter(Boolean) as PublicListing[];
-  const detailListing = detail ? byKey.get(detail) : undefined;
+  const archiveItem = archived && archived.listing.key === detail ? archived : null;
+  const detailListing = detail ? byKey.get(detail) ?? archiveItem?.listing : undefined;
 
   // --- Rendering ------------------------------------------------------------
+  const chosenCodes = filters.postcode.split(",").filter(Boolean);
   const filterControls = (
     <div className="ls-filters" role="group" aria-label="Síur">
       <Select
@@ -563,7 +580,7 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
         Fleiri síur
       </button>
       {moreFilters && (
-        <div id="ls-more-filters" className="ls-filters-more">
+        <div id="ls-more-filters" className={`ls-filters-more ${historyStyles.options}`}>
           <Select
             id="f-bed"
             label="Svefnherbergi"
@@ -591,16 +608,16 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
           <Select
             id="f-postcode"
             label="Póstnúmer"
-            value={filters.postcode}
-            onChange={(v) => setFilters({ postcode: v })}
+            value=""
+            onChange={(v) => { if (v) setFilters({ postcode: [...chosenCodes,v].join(",") }); }}
             options={[
-              ["", "Öll"],
-              ...postcodes.map((p) => [p, p] as [string, string]),
+              ["", chosenCodes.length ? chosenCodes.length >= 20 ? "Hámarki náð" : "Bæta við" : "Öll"],
+              ...postcodes.filter(p => chosenCodes.length < 20 && !chosenCodes.includes(p)).map((p) => [p, p] as [string, string]),
             ]}
           />
           <Select
             id="f-new"
-            label="Birtist"
+            label="Fyrst séð"
             value={String(filters.newDays)}
             onChange={(v) => setFilters({ newDays: Number(v) })}
             options={[
@@ -610,6 +627,36 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
               ["30", "Síðustu 30 daga"],
             ]}
           />
+          <Select id="f-days" label="Dagar í sölu"
+            value={String(filters.minDays)} onChange={(v) => setFilters({minDays:Number(v)})}
+            options={[["0","Allir"], ["30","30+"], ["60","60+"], ["90","90+"], ["180","180+"]]} />
+          <Select id="f-cuts" label="Verðlækkanir"
+            value={String(filters.minReductions)} onChange={(v) => setFilters({minReductions:Number(v)})}
+            options={[["0","Allar"], ["1","1+"], ["2","2+"], ["3","3+"]]} />
+          <Select id="f-projects" label="Endurnýjun" value=""
+            onChange={(v) => {
+              if (!v) return;
+              if (v === "unknown") setFilters(historyFilters({...filters, noHistory:true}));
+              else setFilters({projects:[...filters.projects, v as Component], noHistory:false});
+            }}
+            options={[
+              ["", filters.projects.length || filters.noHistory ? "Velja verk" : "Allar eignir"],
+              ["unknown", "Saga óþekkt"],
+              ...Object.entries(COMPONENT).filter(([k]) => !filters.projects.includes(k as Component) && !["cracks", "rendering"].includes(k)).map(([k,label]) => [k,label] as [string,string])
+            ]} />
+          {filters.projects.length > 0 && <>
+            <Select id="f-period" label="Síðustu ár"
+              value={String(filters.withinYears)} onChange={(v) => setFilters({withinYears:Number(v)})}
+              options={[["0","Hvenær sem er"],["5","5 ár"],["10","10 ár"],["15","15 ár"],["20","20 ár"]]} />
+            <label className="watch-check">
+              <input type="checkbox" checked={filters.fullOnly} onChange={(e) => setFilters({fullOnly:e.target.checked})} />
+              Aðeins að fullu
+            </label>
+            <label className="watch-check">
+              <input type="checkbox" checked={filters.verifiedOnly} onChange={(e) => setFilters({verifiedOnly:e.target.checked})} />
+              Aðeins yfirfarið
+            </label>
+          </>}
           <label className="watch-check ls-open-house">
             <input
               type="checkbox"
@@ -618,6 +665,13 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
             />
             Opið hús framundan
           </label>
+          {(chosenCodes.length > 0 || filters.projects.length > 0 || filters.noHistory) && <div className={historyStyles.chips}>
+            {chosenCodes.map(code => <button key={code} aria-label={`Fjarlægja póstnúmer ${code}`} onClick={() => setFilters({postcode: chosenCodes.filter(p=>p!==code).join(",")})}>{code} ×</button>)}
+            {filters.noHistory && <button onClick={() => setFilters({noHistory:false})}>Óþekkt framkvæmdasaga ×</button>}
+            {filters.projects.map(k => <button key={k} aria-label={`Fjarlægja síu, ${COMPONENT[k]}`} onClick={() => setFilters(historyFilters({...filters, projects:filters.projects.filter(p=>p!==k)}))}>{COMPONENT[k]} ×</button>)}
+            {filters.projects.length > 0 && <span className="micro">Öll valin verk þurfa að vera skráð sem lokið. Sjálfvirk greining getur verið röng.</span>}
+            {filters.noHistory && <span className="micro">Engar upplýsingar fundust. Framkvæmdir gætu hafa átt sér stað.</span>}
+          </div>}
         </div>
       )}
     </div>
@@ -671,11 +725,12 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
     <ListingDetail
       l={detailListing}
       now={now}
-      sourceName={sourceName(detailListing)}
-      syncedAt={sources.get(detailListing.provider)?.lastSuccess ?? null}
-      onBack={() => setDetail(null)}
+      sourceName={archiveItem?.sourceName ?? sourceName(detailListing)}
+      syncedAt={archiveItem?.syncedAt ?? sources.get(detailListing.provider)?.lastSuccess ?? null}
+      sale={archiveItem?.sale}
+      onBack={() => {setDetail(null);setArchived(null)}}
       onShowOnMap={
-        detailListing.location && mapVisible
+        !archiveItem && detailListing.location && mapVisible
           ? () => {
               api.current?.focus(detailListing.location!.coordinates);
               if (mobile) setSheetOpen(false);
@@ -704,11 +759,15 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
           ]}
         />
       </div>
+      {!!data?.sources.length && <ListingArchive onOpen={showArchived} />}
       {needs.length > 0 && (
         <p className="micro">
           Eignir án upplýsinga um {needs.join(", ")} eru faldar meðan sían er
           virk.
         </p>
+      )}
+      {!!data?.inventory?.duplicateAds && (
+        <p className="micro">Í heild eru {data.inventory.advertised} auglýsingar. Þar af virðast {data.inventory.duplicateAds} vera tvíteknar. Auðkenni vantar fyrir {data.inventory.unresolved}.</p>
       )}
       {mapVisible && unlocated > 0 && (
         <p className="micro">

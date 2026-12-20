@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BuildingHistory } from "@/components/building-history";
+import { PropertyDbSections } from "@/components/property-db-sections";
 import { SalesHistory } from "@/components/sales-history";
 import { lookupHistory } from "@/lib/history-lookup";
 import { getProperties } from "@/lib/server";
 import { findProperty, withUnit } from "@/lib/properties";
+import { propertyRecord } from "@/lib/property-db";
 import { siblingsOf } from "@/lib/units";
 
 type Props = { params: Promise<{ fastnum: string }> };
@@ -33,7 +36,18 @@ async function units(id: string) {
 }
 export default async function PropertyHistoryPage({ params }: Props) {
   const id = (await params).fastnum,
-    [history, unit] = await Promise.all([lookupHistory(id), units(id)]);
+    [history, unit, record] = await Promise.all([
+      lookupHistory(id),
+      units(id),
+      propertyRecord(id),
+    ]);
   if (!history) notFound();
-  return <SalesHistory history={history} unit={unit} />;
+  return (
+    <SalesHistory history={history} unit={unit}>
+      {record && (
+        <PropertyDbSections fastnum={history.propertyId} record={record} />
+      )}
+      <BuildingHistory history={history} record={record} />
+    </SalesHistory>
+  );
 }

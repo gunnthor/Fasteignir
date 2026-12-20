@@ -128,9 +128,12 @@ export function SaleCard({ sale }: { sale: Sale }) {
 export function Explorer({
   dashboard = false,
   initialView = DEFAULT_VIEW,
+  extra = null,
 }: {
   dashboard?: boolean;
   initialView?: View;
+  // Server-rendered content after the market dashboard (database sections).
+  extra?: React.ReactNode;
 }) {
   const [filters, setFilters] = useState(initialView.filters),
     [q, setQ] = useState(initialView.q),
@@ -1194,6 +1197,7 @@ export function Explorer({
               </article>
             </>
           )}
+          {extra}
         </section>
       )}
     </main>

@@ -7,6 +7,8 @@ import {
   DEFAULT_LOOKBACK,
 } from "@/lib/analytics";
 import backtest from "@/data/evaluation/comparables.json";
+import adjusted from "@/data/evaluation/time-adjustment.json";
+import { timeIndexFor } from "@/lib/index-series";
 export async function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams,
     propertyId = p.get("propertyId") || undefined,
@@ -46,16 +48,30 @@ export async function GET(request: NextRequest) {
         rooms,
         built,
       };
-    const evidence =
-      backtest.byLookback[String(lookback) as keyof typeof backtest.byLookback];
+    // Index time adjustment was backtested at the default lookback only
+    // (data/evaluation/time-adjustment.json); other lookbacks stay unadjusted.
+    const timeIndex =
+      lookback === DEFAULT_LOOKBACK
+        ? await timeIndexFor(subject.type)
+        : undefined;
+    const evidence = timeIndex
+      ? {
+          ...adjusted.overall.index_adjusted,
+          availability:
+            adjusted.overall.index_adjusted.estimated /
+            adjusted.overall.index_adjusted.tested,
+        }
+      : backtest.byLookback[
+          String(lookback) as keyof typeof backtest.byLookback
+        ];
     return NextResponse.json(
       {
-        ...estimate(rows, subject, asOf, { lookback }),
+        ...estimate(rows, subject, asOf, { lookback, timeIndex }),
         ...(p.get("sensitivity") === "1"
-          ? { scenarios: sensitivity(rows, subject, asOf) }
+          ? { scenarios: sensitivity(rows, subject, asOf, timeIndex) }
           : {}),
         backtest: {
-          quarters: backtest.quarters,
+          quarters: timeIndex ? adjusted.quarters : backtest.quarters,
           tested: evidence.tested,
           medianAbsolutePercentageError: evidence.medianAbsolutePercentageError,
           within10Percent: evidence.within10Percent,

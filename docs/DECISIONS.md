@@ -1,0 +1,305 @@
+# Architecture decisions
+
+Newest last. Each entry: context, decision, consequences. Earlier decisions
+(file snapshots, Hetzner hosting, Eignavakt store) are in ARCHITECTURE.md and
+docs/DEPLOY.md.
+
+## D1 — PostgreSQL + PostGIS as the historical store (2026-12-20)
+
+Context: MASTER_PROMPT.md asks for an ETL-oriented, layered database with
+history, users, watchlists and job history. The site so far used gzip file
+snapshots built daily (ARCHITECTURE.md), which cannot hold per-user data,
+versioned history or execution logs. ARCHITECTURE.md already named
+"indexed Postgres/PostGIS" as the growth path.
+
+Decision: PostgreSQL 17 + PostGIS 3.5 (`postgis/postgis:17-3.5-alpine`) in
+Docker Compose (`compose.yaml`, container `fasteign-db`, volume
+`fasteign-pgdata`, network `fasteign`, port `127.0.0.1:55432`). Logical schemas
+`raw`, `staging`, `core`, `analytics`, `app`, `ops`. Plain SQL migrations in
+`db/migrations` applied by `lib/db/migrate.ts` (checksummed, forward-only,
+advisory-locked). Node `pg` driver; no ORM.
+
+Consequences: one new container on the server (~150–300 MB RAM, limited to
+768 MB / 1 CPU). The existing file pipeline keeps serving the public pages
+unchanged; pages move to the database feature by feature, so nothing breaks
+while history accumulates. SQLite (`node:sqlite`) was considered: zero
+infrastructure, but no PostGIS, weaker concurrency between web and worker,
+and the owner's SQL Server/ETL background fits Postgres schemas better.
+
+## D2 — Worker in TypeScript, scheduled by systemd timers (2026-12-20)
+
+Context: background jobs must run independently of the web process, with
+locking, retries and history. The repo is TypeScript and already runs Node
+scripts on the server under systemd (deploy/).
+
+Decision: one CLI (`scripts/worker.ts`, `npm run worker -- …`) reusing the
+site's parsing code. Jobs are registered in code (`lib/etl/jobs.ts`) and in
+`ops.job_definitions` (frequency, enabled, timeout editable). systemd timers
+call `run-scheduled every_3h|daily|weekly|monthly`, `retry-failed` and
+`process-requests`. Python was not introduced: no model so far needs it, and
+two runtimes would double maintenance.
+
+Consequences: a job is a TypeScript function receiving a context with
+counters, a logger that writes `ops.job_run_events`, watermarks and an abort
+signal (timeout or SIGTERM). Session advisory locks prevent concurrent runs
+and vanish if a worker dies; stale `running` rows are closed on the next run.
+
+## D3 — Full-snapshot sources are versioned row by row in raw (2026-12-20)
+
+Context: HMS publishes Kaupskrá and Staðfangaskrá as complete files and
+revises old rows. Storing every daily file (48 MB) wastes space; storing only
+the latest loses history.
+
+Decision: raw tables keep one version per change of a row (key, version,
+row_hash, payload, first_batch_id, ended_batch_id, end_reason). Unchanged rows
+are never rewritten. Each load is a single transaction; the same file
+(SHA-256) is loaded once; HTTP uses ETag/If-Modified-Since. A file with
+fewer than 90 % of the current rows is refused unless `--allow-mass-removal`.
+A gzip archive of each distinct download is kept in `data/archive/` (newest 14
+plus the first of each month) for reprocessing without re-downloading.
+
+Consequences: the three Kaupskrá columns HMS revises yearly for every row
+(FASTEIGNAMAT_GILDANDI, FYRIRHUGAD_FASTEIGNAMAT, BRUNABOTAMAT_GILDANDI) are
+not part of the row version; they are versioned per FASTNUM in
+`raw.hms_register_values` and `core.property_assessments`. Otherwise every
+June would create 230 000 new row versions.
+
+## D4 — Entity model: parcel, address, building, unit, agreement (2026-12-20)
+
+Decision: `core.land_parcels` (landnúmer) → `core.addresses` (staðfang,
+HEINUM; several per parcel, e.g. Búðagerði 1–7 share one parcel) →
+`core.address_points` (entrances / estimated points, HNITNUM) ;
+`core.buildings` = (landnúmer, matshluti from FEPILOG digits 1–2) ;
+`core.property_units` (FASTNUM: an apartment, house or separately registered
+garage) ; `core.transactions` (FAERSLUNUMER, one agreement) ↔
+`core.transaction_properties` (agreement × unit). No 1:1 is assumed between
+any two of these. Units without a six-digit FEPILOG or a known address stay
+unlinked to a building rather than guessed.
+
+## D5 — Matching never merges ambiguous records (2026-12-20)
+
+Decision: `lib/matching/property.ts` returns a method, a confidence and all
+candidates. Order: official FASTNUM (1.0) → address + unit code vs FEPILOG
+(0.92 / 0.85) → address with a single residential unit (0.85) → address only
+(0.8, unit unknown) → address + floor area (0.7, review) → coordinates (≤0.5,
+review). Auto-accept threshold 0.8 (`ops.system_settings`). Below it the
+candidate goes to `staging.match_candidates` as `pending_review`.
+
+## D6 — Listings history lives in the database; the file snapshot stays (2026-12-20)
+
+Context: the Codex session extended the /til-solu JSON snapshot with price
+and status history. MASTER_PROMPT asks for durable history, duplicate
+detection, matching and sale confirmation, which need joins against the
+register.
+
+Decision: `listings_sync` (every 3 h) writes each provider's accepted result
+to `core.listings` (one row per source listing), `raw.listing_observations`
+(only when structured fields change), `core.listing_price_history` and
+`core.listing_status_history`. Lifecycle: active → unavailable (missed a
+complete sync) → removed (≥ 48 h **and** ≥ 3 missed runs, both settings in
+`ops.system_settings`) → relisted; `sold_reported` only when a source says so;
+`sold_confirmed` only from a registered Kaupskrá sale of the matched unit
+dated 30 days before first sighting to 90 days after removal, and only when
+exactly one such sale exists. An incomplete, failed or collapsing result
+(< 50 % of active) changes nothing. Duplicates across agencies share a
+`property_key` (`fn:<fastnum>`, `ad:<heinum>|<unit>`, else per listing). The
+existing snapshot pipeline (lib/listing-cycle.ts) is unchanged and still feeds
+the public /til-solu page and Eignavakt.
+
+Consequences: both pipelines poll the same provider when both are scheduled;
+on the server only one should call Vísir (see NEXT_SESSION.md).
+
+## D7 — Renovation evidence is stored for review, not published (2026-12-20)
+
+The extractor now returns a ≤ 120-character excerpt per claim (contacts
+redacted). `core.renovation_events.evidence` keeps it for administrators;
+`recordClaims` strips it before claims enter the public listing snapshot,
+keeping the snapshot's original promise that advertisement text is not
+republished.
+
+## D8 — Index series from Hagstofa, stored monthly with revisions (2026-12-20)
+
+`core.index_series` / `core.index_values` (first of month) /
+`core.index_revisions`. Job `hagstofa_indices` (monthly) loads CPI (VIS01000),
+building cost (VIS13001, base 1987) and the four house price indices
+(VIS01106) through the English PX-Web API, whose variable codes are ASCII.
+Identical responses are skipped by SHA-256. Licence CC BY 4.0; attribution
+"Hagstofa Íslands".
+
+## D9 — Comparables are time-adjusted with Hagstofa's house price index (2026-12-20)
+
+Context: the estimator weighted older comparables less but did not move their
+prices forward, so in a rising market it under-estimated (median signed
+error −2,0 % in the 8-quarter backtest).
+
+Decision: `estimate(..., { timeIndex })` multiplies each comparable's
+price/m² by index(latest month published by the valuation date) / index(its
+contract month); months closer than two before the valuation date count as
+unpublished, so backtests have no look-ahead. Apartments use VIS01106
+RI_cap_mult, houses RI_cap_single. Backtest (scripts/backtest-time-adjustment.ts,
+11 411 test sales, lookback 24): median absolute error 6,03 % → 5,83 %, within
+10 % 71,2 % → 72,1 %, median signed error −2,0 % → −0,4 %, band coverage
+80,6 % → 81,4 %; better in 7 of 8 quarters (2026-07 slightly worse, 5,95 →
+6,01 %). /api/estimate uses it only at the default lookback and only when the
+database holds the index; the shown accuracy figures then come from the
+adjusted backtest. Without a database (the current server) nothing changes.
+
+## D10 — Accounts are invite-only with database sessions (2026-12-20)
+
+Opaque 32-byte session tokens in an httpOnly, SameSite=Lax cookie (Secure in
+production); only SHA-256 hashes are stored (`app.sessions`), 30-day sliding
+expiry. Passwords: scrypt (N=2^15), minimum 10 characters. Ten failures per
+address in 15 minutes lock it for that time. Invitations are single-use links
+valid 7 days, created by an administrator (or `npm run worker -- invite` for
+the first one); no public sign-up and no email is sent for invitations.
+Admin pages call `requireAdmin()` in the layout and in every server action and
+answer 404 to non-admins. Private rows always filter by the session's user id.
+
+## D11 — Building history uses own sources plus archive search links (2026-12-20)
+
+MASTER_PROMPT §14 asks for a timeline researched from Tímarit.is and other
+archives by the worker. Tímarit.is disallows `/api` in robots.txt and states
+its images are for private use; the Reykjavík archive disallows all robots;
+photo archives charge for publication (docs/DATA_SOURCES.md). So no archive
+is fetched, cached or republished. "Saga hússins" (lib/building-history.ts,
+components/building-history.tsx) shows what Fasteign's own sources record —
+construction year, registered contracts (nominal and in today's money via
+CPI, clearly labelled), advertisements, renovation claims with their
+verification status — filterable by decade and type, and offers exact-phrase
+Tímarit.is search links in the nominative and dative street forms. No
+information about people is shown. Revisit if Landsbókasafn offers an API or
+permission.
+
+## D12 — Server database: Ubuntu's PostgreSQL 16, worker in its own folder (2026-12-20)
+
+The owner approved installing the database and worker on the Hetzner server.
+The server had no Docker. Instead of installing Docker on a server shared with
+CS2 Analytics (another daemon, firewall rules), the installer uses Ubuntu
+24.04's `postgresql-16` and `postgresql-16-postgis-3` (16.16 / 3.4.2).
+Migrations and all 19 database tests were first run against PostgreSQL 16.4 +
+PostGIS 3.4.3 locally, with a non-superuser owner as on the server. Local
+development keeps Docker (PostgreSQL 17).
+
+The worker lives in `/opt/fasteign-worker`, not `/opt/fasteign`: the website's
+daily refresh rebuilds whatever source is in `/opt/fasteign`, so putting new
+code there would have deployed the uncommitted website changes the next
+morning. The website and worker are updated separately (`deploy/push.sh`,
+`deploy/worker/push-worker.sh`).
+
+## D13 — Session checks in every page and query, builds without the database (2026-12-20)
+
+The first deployment attempt of the database-connected website failed on the
+server: its build runs without `DATABASE_URL`, so Next.js prerendered
+/kerfisstjorn as a static page and its query threw. Looking into it showed a
+real hole: only the admin layout called `requireAdmin()`. Next.js renders a
+page in parallel with its layout and, on client navigation between admin
+pages, renders only the page. A request with the `RSC` and router-state
+headers and no session returned the full run history, data-quality and
+review pages (reproduced against a local production build). It never reached
+the live site, because that build failed.
+
+Now every admin page awaits `requireAdmin()` itself, and every admin query
+goes through a helper that checks it first (lib/admin/queries.ts), as the
+Next.js authentication guide recommends. `currentUser()` reads the session
+cookie before checking for a database, and the pages that branch on
+`databaseConfigured()` call `connection()`, so the route table is identical
+whether or not the build sees `DATABASE_URL` (checked by diffing both
+builds). Tests: tests/admin-guard.test.ts (every admin page, private page
+and server action checks the session) and a browser test that sends the
+navigation request without a session (fails on the old code, passes now).
+
+## D14 — Track only postcodes 101–271 without 230–269 (2026-12-20)
+
+The owner asked to limit tracking to postcodes 101–271, leaving out 230–269
+(Suðurnes), to ease the memory pressure seen when the Kaupskrá import ran out
+of memory on the server. The scope (lib/etl/scope.ts, default
+`101-229,270-271`, `FASTEIGN_POSTCODES` to change it) is applied when the
+files are parsed, before any per-row work, so the jobs hold and write only
+those rows. Measured locally with the real files: Kaupskrá peak memory
+1 033 MB → 755 MB (235 412 → 148 549 rows), Staðfangaskrá 892 MB → 465 MB
+(140 140 → 49 702 rows). The CSV is still decoded whole; streaming it would
+cut Kaupskrá further.
+
+Unlike the file-snapshot site, which selects by municipality, the range
+includes Vogar (190–191) and leaves out 276 (Kjósarhreppur and part of
+Mosfellsbær). A Kaupskrá agreement is kept whole if any of its properties is
+in scope. Rows that leave the scope are ended as `out_of_scope`, not
+`removed`, and nothing is deleted, so widening the scope again restores them
+from the next file. Listings outside the scope are not stored; stored ones
+are left untouched so they do not produce false "withdrawn" events.
+Migration 0008 adds the end reason and records each batch's scope.
+
+## D15 — Administration edits: validated on the server, audited, kept by the worker (2026-12-20)
+
+Kerfisstillingar (/kerfisstjorn/stillingar) edits `ops.system_settings`
+through a registry in lib/admin/rules.ts that mirrors how each key is read
+(numbers stored as bare JSON numbers because readers cast
+`value::text::numeric`; the email switch as JSON boolean). Ranges:
+auto-accept threshold 0,5–1 (2 decimals), removal grace 1–720 h, grace runs
+1–50, notifications per watch 1–500. Unknown keys keep their JSON type.
+Gagnalindir (/kerfisstjorn/gagnalindir) edits each job's enabled flag,
+frequency (the existing timer groups or on_demand), timeout (1–1440 min) and
+max attempts (1–10), and toggles sources; sources classified restricted or
+unavailable cannot be enabled. A source counts as fresh when one of its jobs
+succeeded or found it unchanged within twice its shortest schedule. Every
+change runs in one transaction, records `updated_by = 'user:<id>'` where the
+table has it, and writes `app.audit_log` with old and new values.
+`syncJobDefinitions` keeps these edits (it refreshes only descriptions and
+sources). Migration 0010 grants the website role exactly these columns.
+Reprocessing rejected records is not offered: a file is loaded once per scope
+(one batch), and rejections are re-evaluated with every new file.
+
+## D16 — Password resets by administrator link, no email (2026-12-20)
+
+Following D10, an administrator creates a single-use reset link on
+/kerfisstjorn/notendur (or the operator runs `npm run worker -- reset-link
+<email>`). Only the token's SHA-256 is stored in `app.password_resets`. It is
+valid 24 hours, a new link replaces the user's unused ones, disabled users get
+none, and the reset page sends no referrer. Using it applies the invitation
+password rules, ends all of the user's sessions, lifts a sign-in lockout and
+signs the user in. Signed-in users change their password on /adgangur: the
+current password is required, wrong guesses count towards the sign-in
+lockout, other sessions end, the current one stays, and open reset links are
+voided.
+
+## D17 — Maintenance: labelled life assumptions in code, saved plans as raw input (2026-12-20)
+
+No open Icelandic service-life table was found, so the planner's ~40
+service-life ranges are general assumptions kept in code
+(lib/maintenance-assumptions.ts), wide, and labelled "Almenn forsenda
+Fasteignar, ekki staðfest íslensk heimild" wherever they appear. They fill a
+plan only when the user clicks "Nota viðmið". Keeping them in code lets
+/vidhald work without a database; administrators override single components
+in `core.maintenance_assumptions` (/kerfisstjorn/vidhald, audited), marking a
+row "verified" only with a named source. Costs are never assumed. Saved plans
+(`app.maintenance_plans`) store the user's raw input strings (validated for
+shape and size by parsePlanInputs, 256 kB cap in the database, 50 plans per
+user, unique names per user) so unfinished worksheets reopen unchanged.
+Register prefill is explicit and conservative: area-proportional shares are
+labelled as an approximation of the eignaskiptayfirlýsing, and renovation
+years come only from completed, non-partial, non-rejected records of the
+same flat or of the whole building. Details: docs/MAINTENANCE_MODEL.md.
+
+## D18 — Listing statistics and search come from one database view (2026-12-20)
+
+Statistics of advertisements (/markadur, "Auglýsingamarkaðurinn") and the
+advanced search (/auglysingar) read `analytics.listing_facts` (migration
+0011): one row per stored advertisement with derived facts. Duplicates
+across agencies count once per `property_key`. Asking prices and registered
+sale prices never share a figure; a sale is compared with the original and
+last asking price only as a percentage. Our first and last sightings are
+kept apart from the source's publication date. A property first seen in a
+source's first sync was already on the market: it is not "new", its days on
+market are a lower bound ("≥"), and reductions before that sync are unknown;
+days run from the property's earliest advertisement. Medians from fewer than
+5 observations are suppressed and from fewer than 10 flagged; counts are
+always shown. Every query applies the postcode scope (lib/etl/scope.ts),
+because rows stored before D14 stay "active" in core.listings. In the search
+missing data never counts as "no": each filter has a certain and a possible
+condition; unknowns are left out by default but counted, and the user can
+include them. Construction year comes from the register (the matched unit,
+else the address when all its units agree). The queries run read-only with
+JIT off (JIT made them 2–3 times slower); market statistics are cached 10
+minutes. /auglysingar requires sign-in because its data comes from the
+unlicensed Vísir public search (docs/DATA_SOURCES.md); the aggregate
+statistics on /markadur stay public.

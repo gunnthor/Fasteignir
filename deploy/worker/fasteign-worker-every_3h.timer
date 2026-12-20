@@ -1,0 +1,12 @@
+# Listings (every 3 hours, staggered from the hour).
+[Unit]
+Description=Fasteign worker schedule: every_3h
+
+[Timer]
+OnCalendar=*-*-* 00/3:17:00 Atlantic/Reykjavik
+RandomizedDelaySec=5min
+Persistent=true
+Unit=fasteign-worker@every_3h.service
+
+[Install]
+WantedBy=timers.target

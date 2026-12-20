@@ -27,3 +27,11 @@ data/processed/housing.json
 
 # Server build directories (deploy/build-switch.sh).
 .next-*/
+
+# Database credentials and local backups (compose.yaml, scripts/backup).
+.env.db
+backups/
+.notifications-dev/
+
+# Downloaded source files kept by the database jobs (lib/etl/files.ts).
+data/archive/

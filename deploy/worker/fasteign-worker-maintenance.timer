@@ -1,0 +1,12 @@
+# Retries and admin-requested jobs.
+[Unit]
+Description=Fasteign worker schedule: maintenance
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=1min
+Persistent=true
+Unit=fasteign-worker@maintenance.service
+
+[Install]
+WantedBy=timers.target

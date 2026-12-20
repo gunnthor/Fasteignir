@@ -2,8 +2,35 @@
 // matching (server). A filter that is set never matches a listing whose value is
 // unknown: a missing size is not 0 m², and a missing price is not "cheap".
 import type { Listing, ListingType } from "./listing-types";
+import { prices } from "./listing-history";
+import { COMPONENT, type Component } from "./listing-renovations";
 
-export type ListingFilters = {
+type HistoryFilters = {
+  projects: Component[];
+  withinYears: number;
+  noHistory: boolean;
+  verifiedOnly: boolean;
+  fullOnly: boolean;
+  minReductions: number;
+  minDays: number;
+};
+
+export function historyFilters(raw: Partial<HistoryFilters> = {}): HistoryFilters {
+  const noHistory = raw.noHistory === true;
+  const projects = !noHistory && Array.isArray(raw.projects)
+    ? [...new Set(raw.projects.filter((k) => typeof k === "string" && Object.hasOwn(COMPONENT, k)))] : [];
+  return {
+    projects,
+    withinYears: projects.length && [5,10,15,20].includes(raw.withinYears ?? 0) ? raw.withinYears! : 0,
+    noHistory,
+    verifiedOnly: projects.length > 0 && raw.verifiedOnly === true,
+    fullOnly: projects.length > 0 && raw.fullOnly === true,
+    minReductions: [1,2,3].includes(raw.minReductions ?? 0) ? raw.minReductions! : 0,
+    minDays: [30,60,90,180].includes(raw.minDays ?? 0) ? raw.minDays! : 0,
+  };
+}
+
+export type ListingFilters = HistoryFilters & {
   minPrice: number | null; // ISK
   maxPrice: number | null;
   minSize: number | null; // m²
@@ -31,6 +58,7 @@ export type WatchFilters = Pick<
 >;
 
 export const EMPTY_FILTERS: ListingFilters = {
+  ...historyFilters(),
   minPrice: null,
   maxPrice: null,
   minSize: null,
@@ -100,7 +128,8 @@ export function matchesFilters(
     | "address"
     | "firstSeen"
     | "openHouse"
-  >,
+    | "renovations"
+  > & {priceHistory?: Listing["priceHistory"]; observedDays?: number | null},
   f: Partial<ListingFilters>,
   now = Date.now(),
 ) {
@@ -116,7 +145,25 @@ export function matchesFilters(
   if (!atLeast(l.rooms, f.minRooms) || !atLeast(l.bedrooms, f.minBedrooms))
     return false;
   if (f.municipality && l.address.municipality !== f.municipality) return false;
-  if (f.postcode && l.address.postcode !== f.postcode) return false;
+  if (f.postcode && (!l.address.postcode || !f.postcode.split(",").includes(l.address.postcode))) return false;
+  if (f.minDays && (l.observedDays == null || l.observedDays < f.minDays)) return false;
+  if (f.minReductions && prices(l.priceHistory ?? []).reductions < f.minReductions) return false;
+  if (f.noHistory && l.renovations?.length) return false;
+  if (f.projects?.length) {
+    const year = new Date(now).getUTCFullYear();
+    for (const component of f.projects) {
+      const claims = (l.renovations ?? []).filter(c => c.component === component);
+      const hasReview = claims.some(c => c.verified);
+      const evidence = claims.filter(c => c.verified || (!f.verifiedOnly && !hasReview));
+      if (evidence.some(c => c.stage === "negated")) return false;
+      if (!evidence.some(c =>
+        c.stage === "completed" && c.action === "replacement" &&
+        c.extent !== "partial" && (!f.fullOnly || c.extent === "full") &&
+        (c.to === null || c.to <= year) &&
+        (!f.withinYears || (c.from !== null && c.from >= year - f.withinYears))
+      )) return false;
+    }
+  }
   if (f.newDays && now - Date.parse(l.firstSeen) > f.newDays * DAY)
     return false;
   if (
@@ -137,6 +184,10 @@ export function activeFilterCount(f: ListingFilters) {
     Number(Boolean(f.municipality)) +
     Number(Boolean(f.postcode)) +
     Number(f.newDays > 0) +
+    Number(f.minDays > 0) +
+    Number(f.minReductions > 0) +
+    f.projects.length +
+    Number(f.noHistory) +
     Number(f.openHouse)
   );
 }
@@ -150,6 +201,9 @@ export function requiredFields(f: Partial<ListingFilters>) {
   if (f.types?.length) out.push("tegund");
   if (f.minRooms != null) out.push("herbergjafjölda");
   if (f.minBedrooms != null) out.push("fjölda svefnherbergja");
+  if (f.projects?.length) out.push("valdar framkvæmdir");
+  if (f.minDays) out.push("auglýsingatíma");
+  if (f.minReductions) out.push("verðlækkanir");
   return out;
 }
 

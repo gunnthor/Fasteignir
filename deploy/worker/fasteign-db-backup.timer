@@ -1,0 +1,10 @@
+[Unit]
+Description=Fasteign nightly database backup
+
+[Timer]
+OnCalendar=*-*-* 03:35:00 Atlantic/Reykjavik
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

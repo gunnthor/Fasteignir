@@ -37,9 +37,11 @@ From Git Bash on your PC, in the project folder:
 deploy/push.sh root@2.29.204.202
 ```
 
-It sends the files git tracks, as they are now (uncommitted changes to them included,
-new files only once they are staged). It runs `npm ci` only when `package-lock.json`
-changed, then builds and switches. It refuses while a data refresh is running.
+It sends the working tree as it is now: uncommitted changes and new files included,
+git-ignored files and the root `*_PROMPT.md` files not. It runs `npm ci` only when
+`package-lock.json` changed, then builds and switches. It refuses while a data refresh
+is running. `/opt/fasteign/.env.web` (the website's database connection, see
+docs/HETZNER_DEPLOYMENT.md) is left alone.
 
 The first SSH connection from a PC asks you to confirm the host key. The server's
 ED25519 fingerprint is `SHA256:/2pKDNhB13L+XVX1DULdDBbWw27KShJ7KfZonLPe91I`.

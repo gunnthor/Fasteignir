@@ -2,14 +2,19 @@
 // per-provider freshness so the interface can warn about stale data.
 import { freshness, staleAfterHours } from "./listing-reconcile";
 import { isListed, type Listing, type ListingSnapshot } from "./listing-types";
+import { inventory, observedDays, type ConfirmedSale } from "./listing-history";
 
 export const MAX_LISTINGS = 5000;
 
 // Fields the browser never needs are dropped (about a fifth of the payload).
 export type PublicListing = Omit<
   Listing,
-  "missingRuns" | "providerId" | "canonical" | "lastSeen" | "sourceUpdated"
->;
+  "missingRuns" | "providerId" | "canonical" | "lastSeen" | "sourceUpdated" | "contractId"
+> & { observedDays: number | null };
+export function publicListing(listing: Listing): PublicListing {
+  const {missingRuns: _m, providerId: _p, canonical: _c, lastSeen: _l, sourceUpdated: _s, contractId: _id, ...l} = listing;
+  return {...l, observedDays: observedDays(listing)};
+}
 export type SourceStatus = {
   id: string;
   name: string;
@@ -22,6 +27,12 @@ export type SourceStatus = {
   staleAfterHours: number;
   count: number;
 };
+export type ArchivedListing = {
+  listing: PublicListing;
+  sourceName: string;
+  syncedAt: string | null;
+  sale: ConfirmedSale | null;
+};
 export type ListingsResponse = {
   // "none": no authorized source is connected yet.
   state: "none" | "ok" | "stale";
@@ -31,6 +42,7 @@ export type ListingsResponse = {
   monitoring: boolean;
   truncated: boolean;
   listings: PublicListing[];
+  inventory?: ReturnType<typeof inventory>;
 };
 
 export function buildListingsResponse(
@@ -76,17 +88,7 @@ export function buildListingsResponse(
     fixture: sources.some((s) => s.fixture),
     monitoring,
     truncated: listed.length > MAX_LISTINGS,
-    listings: listed
-      .slice(0, MAX_LISTINGS)
-      .map(
-        ({
-          missingRuns: _m,
-          providerId: _p,
-          canonical: _c,
-          lastSeen: _l,
-          sourceUpdated: _s,
-          ...l
-        }) => l,
-      ),
+    inventory: inventory(listed),
+    listings: listed.slice(0, MAX_LISTINGS).map(publicListing),
   };
 }

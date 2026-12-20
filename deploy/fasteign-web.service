@@ -15,6 +15,12 @@ Environment=NODE_ENV=production
 Environment=FASTEIGN_ENV=production
 # Which build is live (.next-a or .next-b); written by deploy/build-switch.sh.
 EnvironmentFile=/opt/fasteign/.dist.env
+# Database for accounts, admin and history (restricted role fasteign_web);
+# written by deploy/worker/install-worker.sh. Optional: absent = file-only site.
+EnvironmentFile=-/opt/fasteign/.env.web
+# Shown in pg_stat_activity; a slow page query is stopped after 15 s.
+Environment=DATABASE_APP_NAME=fasteign-web
+Environment=DATABASE_STATEMENT_TIMEOUT_MS=15000
 ExecStart=/usr/bin/npm start -- --hostname 127.0.0.1 --port 3001
 Restart=always
 RestartSec=3

@@ -5,18 +5,25 @@
 #
 #   deploy/push.sh root@SERVER
 #
-# Sent: the files git tracks, as they are now (uncommitted changes to them
-# included; files git does not know yet are not). Left alone on the server:
-# data/ (official data, observation state, listings), node_modules and the
-# builds. Extra ssh options can be given in SSH_OPTS.
+# Sent: the working tree as it is now, uncommitted changes and new files
+# included; git-ignored files and the root *_PROMPT.md files are not. Left alone
+# on the server: data/ (official data, observation state, listings),
+# node_modules, the builds and .env.web. Extra ssh options can be given in
+# SSH_OPTS.
 set -euo pipefail
 
 SERVER="${1:?usage: deploy/push.sh root@SERVER}"
 cd "$(dirname "$0")/.."
 
-TREE="$(git stash create)"
-if [ -n "$TREE" ]; then NOTE=" with uncommitted changes"; else TREE=HEAD; NOTE=""; fi
-VERSION="$(git rev-parse --short HEAD)$NOTE"
+# A throwaway index (HEAD plus the working tree) captures new files too and
+# stores LF line endings; the real index is not touched.
+idx="$(mktemp)"
+trap 'rm -f "$idx"' EXIT
+GIT_INDEX_FILE="$idx" git read-tree HEAD
+GIT_INDEX_FILE="$idx" git -c core.safecrlf=false add -A -- . ':(exclude,glob)*_PROMPT.md'
+TREE="$(GIT_INDEX_FILE="$idx" git write-tree)"
+if [ "$TREE" = "$(git rev-parse 'HEAD^{tree}')" ]; then NOTE=""; else NOTE=" with uncommitted changes"; fi
+VERSION="$(git rev-parse --short HEAD)$NOTE, sent $(date -u +%Y-%m-%dT%H:%MZ)"
 echo "sending $VERSION to $SERVER"
 
 # core.autocrlf=false: send the repository's bytes (LF), not a Windows checkout's CRLF.

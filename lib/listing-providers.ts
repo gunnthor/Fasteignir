@@ -8,6 +8,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fixtureListings } from "./listing-fixtures";
+import { manualProvider } from "./listing-manual";
+import { extractRenovations, type Claim } from "./listing-renovations";
 import { validateListing } from "./listing-validate";
 import type {
   FetchResult,
@@ -33,15 +35,40 @@ export const devDir = () => {
 };
 
 // Runs every candidate through validation and counts what was dropped.
-function validated(candidates: unknown[], fetchedAt: string): FetchResult {
+function validated(
+  candidates: unknown[],
+  fetchedAt: string,
+  allowText = false,
+): Extract<FetchResult, { ok: true }> {
   const listings: ProviderListing[] = [];
+  const claims = new Map<string, Claim[]>();
   let rejected = 0;
   for (const c of candidates) {
     const v = validateListing(c);
-    if (v.ok) listings.push(v.listing);
-    else rejected++;
+    if (v.ok) {
+      listings.push(v.listing);
+      const description = (c as Record<string, unknown>).description;
+      if (
+        allowText &&
+        typeof description === "string" &&
+        description.length <= 20_000 &&
+        !claims.has(v.listing.providerId)
+      ) {
+        const found = extractRenovations(
+          description,
+          v.listing.publishedAt ?? null,
+        );
+        if (found.length <= 100) claims.set(v.listing.providerId, found);
+      }
+    } else rejected++;
   }
-  return { ok: true, listings, rejected, fetchedAt };
+  return {
+    ok: true,
+    listings,
+    rejected,
+    fetchedAt,
+    ...(claims.size ? { claims } : {}),
+  };
 }
 
 async function getJson(url: string, headers: Record<string, string>) {
@@ -71,6 +98,7 @@ export const fixtureProvider: ListingProvider = {
     homepage: "https://example.com/",
     expectedIntervalHours: 1,
     fixture: true,
+    retainHistory: true,
   },
   configured: () =>
     process.env.LISTINGS_FIXTURES === "1" && !isProductionDeployment(),
@@ -102,7 +130,7 @@ export const fixtureProvider: ListingProvider = {
           ? { ...l, price: overrides.prices[l.providerId] }
           : l,
       );
-    return validated([...base, ...(overrides.add ?? [])], fetchedAt);
+    return validated([...base, ...(overrides.add ?? [])], fetchedAt, true);
   },
 };
 
@@ -184,6 +212,7 @@ export const fasteignirProvider: ListingProvider = {
     attribution: "Fasteignir.is",
     homepage: "https://fasteignir.visir.is/",
     expectedIntervalHours: 6,
+    retainHistory: process.env.FASTEIGNIR_API_HISTORY === "1",
     fixture: false,
   },
   configured: () =>
@@ -218,6 +247,7 @@ export const fasteignirProvider: ListingProvider = {
             : null;
         if (!rows) throw Error("óvænt snið á svari");
         if (!rows.length) break;
+        if (page === 200) throw Error("vantar lokasíðu");
         for (const row of rows)
           if (row && typeof row === "object")
             candidates.push(
@@ -245,6 +275,7 @@ export const jsonFeedProvider: ListingProvider = {
     homepage: process.env.LISTINGS_FEED_HOMEPAGE || "https://example.com/",
     expectedIntervalHours:
       Number(process.env.LISTINGS_FEED_INTERVAL_HOURS) || 6,
+    retainHistory: process.env.LISTINGS_FEED_HISTORY === "1",
     fixture: false,
   },
   configured: () =>
@@ -260,9 +291,18 @@ export const jsonFeedProvider: ListingProvider = {
         process.env.LISTINGS_FEED_TOKEN
           ? { Authorization: `Bearer ${process.env.LISTINGS_FEED_TOKEN}` }
           : {},
-      )) as { listings?: unknown[] };
+      )) as { listings?: unknown[]; complete?: boolean; count?: number };
       if (!Array.isArray(body?.listings)) throw Error("óvænt snið á svari");
-      return validated(body.listings, fetchedAt);
+      if (
+        body.complete === false ||
+        (body.count !== undefined && body.count !== body.listings.length)
+      )
+        throw Error("vantar hluta af gögnum");
+      return validated(
+        body.listings,
+        fetchedAt,
+        jsonFeedProvider.info.retainHistory,
+      );
     } catch (e) {
       return { ok: false, error: (e as Error).message, fetchedAt };
     }
@@ -280,7 +320,9 @@ export const jsonFeedProvider: ListingProvider = {
 // "sale_or_rent": "1" on every for-sale listing; no status field.
 export const VISIR_SEARCH = "https://fasteignir.visir.is/api/search";
 export const VISIR_PAGE_SIZE = 500;
-const VISIR_MAX_PAGES = 20;
+// 2026-12-20: the search returned 21+ full pages (commercial, plots and summer
+// houses included), so 20 pages made every sync fail.
+const VISIR_MAX_PAGES = 40;
 const VISIR_PAUSE_MS = 1500;
 const USER_AGENT = "Fasteign/0.1 (+https://fasteign.gunnthor.is)";
 
@@ -365,6 +407,7 @@ export const visirProvider: ListingProvider = {
     homepage: "https://fasteignir.visir.is/",
     expectedIntervalHours: 2,
     fixture: false,
+    retainHistory: false,
   },
   configured: () =>
     process.env.LISTINGS_VISIR === "1" &&
@@ -392,7 +435,12 @@ export const visirProvider: ListingProvider = {
           candidates.push(mapVisirListing(row as Record<string, unknown>));
         }
         // A short page ends the list; a page of repeats means paging is ignored.
-        if (rows.length < VISIR_PAGE_SIZE || !added) break;
+        if (rows.length && !added)
+          return {
+            ...validated(candidates.filter(Boolean), fetchedAt),
+            complete: false,
+          };
+        if (rows.length < VISIR_PAGE_SIZE) break;
         if (page === VISIR_MAX_PAGES)
           throw Error("fleiri síður en búist var við; samstillingu hætt");
       }
@@ -404,10 +452,15 @@ export const visirProvider: ListingProvider = {
 };
 
 export const ALL_PROVIDERS = [
+  manualProvider,
   fixtureProvider,
   fasteignirProvider,
   visirProvider,
   jsonFeedProvider,
 ];
-export const configuredProviders = () =>
-  ALL_PROVIDERS.filter((p) => p.configured());
+export function configuredProviders() {
+  const enabled = ALL_PROVIDERS.filter((p) => p.configured());
+  if (new Set(enabled.map((p) => p.info.id)).size !== enabled.length)
+    throw Error("Auðkenni auglýsingaveitna verða að vera einstök.");
+  return enabled;
+}
