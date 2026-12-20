@@ -4,10 +4,11 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-20 evening (session 2 of the MASTER_PROMPT programme).
 
-Nothing is committed; all work since commit 0cd53d0 is in the working tree.
-Session 2 work (migrations 0009–0011, maintenance plans, admin settings and
-sources, password reset, listing analytics and search) is applied to the
-local dev database only; it is NOT on the server.
+All work is committed (177a074, pushed to GitHub; MASTER_PROMPT.md and
+CONTINUE_PROMPT.md stay local because the repository is public). With the
+owner's approval, session 2 was deployed on 2026-12-20 20:23 UTC: worker
+pushed, installer applied 0009–0011 on the server, site built and switched to
+`.next-b`; 24 read-only browser tests passed against the live site.
 On 2026-12-20 the database and worker were installed on the Hetzner server
 with the owner's approval (docs/HETZNER_DEPLOYMENT.md, D12). Later that day,
 also approved, the working tree was deployed to fasteign.gunnthor.is and

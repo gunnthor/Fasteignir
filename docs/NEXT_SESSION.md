@@ -1,7 +1,8 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D18). Nothing since commit 0cd53d0 is committed. On
+docs/DECISIONS.md (D1–D18). All work is committed (177a074, pushed) except
+the local-only MASTER_PROMPT.md / CONTINUE_PROMPT.md (public repo). On
 2026-12-20 the database and worker were installed on the Hetzner server
 (`/opt/fasteign-worker`, PostgreSQL 16 on localhost:55432; see
 docs/HETZNER_DEPLOYMENT.md). Later that day the website was deployed from the
@@ -32,10 +33,13 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 - A dev server not started by this programme ran on 127.0.0.1:3317 (distDir
   .next-maintenance). Leave it alone; use another port.
 
-## Session 2 (2026-12-20 evening) — done, local only
+## Session 2 (2026-12-20 evening) — done and deployed
 
-- Migrations 0009 (maintenance), 0010 (admin grants), 0011 (listing facts
-  view) applied to the local dev DB, **not to the server**.
+- Committed 177a074 and pushed; deployed with approval 2026-12-20 20:23 UTC:
+  migrations 0009–0011 applied on the server, site switched to `.next-b`,
+  24 read-only browser tests pass against https://fasteign.gunnthor.is. The
+  server collects no listings, so its /markadur has no listing section and
+  /auglysingar is empty.
 - Maintenance: saved plans, register prefill, labelled assumptions + admin
   page /kerfisstjorn/vidhald (D17, docs/MAINTENANCE_MODEL.md).
 - Admin: /kerfisstjorn/stillingar, /kerfisstjorn/gagnalindir, job schedule
@@ -43,14 +47,11 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 - Listing statistics on /markadur and signed-in search /auglysingar (D18).
 - Second real Vísir sync locally (17:28 UTC): 104 new, 86 unavailable, no
   price changes, 17 confirmed sales (stale ads).
-- Tests: npm test 260, test:db 38, browser 47 + 3, both builds pass.
+- Tests: npm test 260, test:db 39, browser 47 + 3, both builds pass.
 
 ## Highest-priority unfinished work
 
-1. Owner approval to deploy session 2: `deploy/worker/push-worker.sh
-root@2.29.204.202` (applies 0009–0011 via the worker's migrate) and
-   `deploy/push.sh root@2.29.204.202` for the site. Check the server's first
-   unattended runs too (`journalctl -u 'fasteign-worker@*'`, `ops.job_runs`;
+1. Check the server's first unattended runs (`journalctl -u 'fasteign-worker@*'`, `ops.job_runs`;
    daily 04:40, backup 03:35 UTC) — the first daily Kaupskrá run with the
    postcode scope is 2026-12-21 04:41 UTC.
 2. Keep syncing listings locally (or decide where Vísir runs) so days on
@@ -73,10 +74,6 @@ root@2.29.204.202` (applies 0009–0011 via the worker's migrate) and
 
 - Accept the admin invitation created on 2026-12-20 before 2026-12-27
   (otherwise create a new one: docs/HETZNER_DEPLOYMENT.md "Website connection").
-- Commit the work? Everything since commit 0cd53d0 is uncommitted.
-- Deploy session 2 (migrations 0009–0011 + site)? Not done without approval.
-- /auglysingar (Vísir data) requires sign-in; /markadur shows aggregate
-  listing statistics publicly. Is that the wanted split?
 - Hagstofa does not answer the server: ask them to allow its address, or
   approve loading the index values from a machine in Iceland?
 - Both the snapshot pipeline (fasteign-listings timer) and `listings_sync`
