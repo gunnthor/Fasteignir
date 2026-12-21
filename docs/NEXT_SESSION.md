@@ -2,8 +2,8 @@
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
 docs/DECISIONS.md (D1–D25). Sessions 1–3 are committed and pushed (177a074,
-af90a2a, 98d6a30). Session 4 (2026-12-21) is committed locally only: not
-pushed, not deployed (see "Session 4" below for the deploy order). Session 3 was deployed with approval on 2026-12-21
+af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
+2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
 registered 10 jobs, `valuations_refresh` run once (1 unit: the server has no
 listings, so only Mínar eignir/watched units are valued), site deployed
@@ -24,7 +24,7 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
-## Session 4 (2026-12-21) — committed locally, awaiting approval to push/deploy
+## Session 4 (2026-12-21) — deployed 07:45 UTC
 
 - Migration 0015 (D23, D25): `app.user_property_records`,
   `app.user_documents` (bytea), `app.user_properties.corrections`, settings
@@ -53,9 +53,14 @@ root@2.29.204.202`, then `ssh … bash
   `deploy/push.sh root@2.29.204.202`; smoke: /minar-eignir/<id> 404 for a
   foreign id, /auglysingar?stadur=…&fjarlaegd=500 redirects, /eign chart.
   No new job definitions, so no `sync-jobs` needed.
-- Server check at 00:23 UTC 2026-12-21: timers healthy, every_3h ran after
-  the deploy; the first daily run (Kaupskrá scope, valuations_refresh) is at
-  04:47 UTC — still to be checked.
+- Deployed: push-worker.sh, install-worker.sh (applied 0015), push.sh (site
+  on .next-a). Smoke: /minar-eignir/1 and /auglysingar redirect to sign-in,
+  document download 401 signed out, upload without Origin 403, /verdmat and
+  /eign 200.
+- First unattended daily run 04:48 UTC 2026-12-21 succeeded: Kaupskrá
+  unchanged (148 549 in-scope rows), valuations_refresh 1 row (the server
+  has no listings or watched properties yet, so its scope is tiny),
+  data_quality_checks ok; site refresh 06:24 ok.
 
 ## Session 3 (2026-12-20 night) — committed (98d6a30) and deployed
 
@@ -113,8 +118,6 @@ root@2.29.204.202`, then `ssh … bash
 - Tests: npm test 260, test:db 39, browser 47 + 3, both builds pass.
 
 ## Highest-priority unfinished work
-
-Ask the owner to approve pushing and deploying session 4 first.
 
 0. (Done 2026-12-21: session 3 deployed.) Check that the daily timer ran
    `valuations_refresh` (04:46 UTC) together with Kaupskrá.

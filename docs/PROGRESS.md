@@ -4,7 +4,8 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-21 (session 4 of the MASTER_PROMPT programme).
 
-**Session 4 (2026-12-21, committed locally, NOT deployed):** migration 0015;
+**Session 4 (2026-12-21, commit 00404b8, pushed and deployed with the
+owner's approval at 07:45 UTC: worker + migration 0015, then the site):** migration 0015;
 Mínar eignir property page /minar-eignir/[id] (records, documents, personal
 corrections, nearby sales and listings, valuation chart, plan forecast;
 D23); valuation-change notifications (D25); valuation chart and asking-price
