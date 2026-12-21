@@ -92,6 +92,11 @@ settings `notifications.valuation_change_pct` and
 `documents.max_bytes_per_user`, and `valuation_changed` in the default events
 of property watches.
 
+**0016 saved property comparisons** (D26): `app.property_comparisons`
+(user, name unique per user, 1–5 `fastnums` checked as seven digits, `inputs`
+jsonb ≤ 8 kB with the user's offer, immediate renovation and five/ten-year
+maintenance per property). `valuations_refresh` also values their units.
+
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.
 

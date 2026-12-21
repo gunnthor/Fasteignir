@@ -12,9 +12,10 @@ import own from "./page.module.css";
 import { askingGap } from "@/components/property-db-sections";
 import { ValuationChart } from "@/components/valuation-chart";
 import { dateTime } from "@/lib/admin/format";
-import { getPlan, listPlans } from "@/lib/app/maintenance";
+import { listPlans, planForecast } from "@/lib/app/maintenance";
 import { nearby, NEARBY_MONTHS, NEARBY_RADIUS_M } from "@/lib/app/nearby";
 import {
+  compareQuotes,
   CORRECTION_LABEL,
   DOCUMENT_TYPES,
   listRecords,
@@ -32,7 +33,6 @@ import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured, getPool } from "@/lib/db/pool";
 import { date, num, numberIS, percent, sqm } from "@/lib/format";
 import { ACTION, COMPONENT } from "@/lib/listing-renovations";
-import { forecast } from "@/lib/maintenance";
 import { propertyRecord } from "@/lib/property-db";
 import { deleteDocumentAction, deleteRecordAction } from "../actions";
 import { AddRecordForm, CorrectionsForm, UploadForm } from "./forms";
@@ -58,38 +58,6 @@ const size = (b: number) =>
     ? `${numberIS(b / 1024, 0)} kB`
     : `${numberIS(b / 1024 / 1024, 1)} MB`;
 
-// The next years of the linked maintenance plan's first scenario, or why
-// there is none. The planner validates plans on save, but an incomplete plan
-// (no prices yet) is normal.
-async function planForecast(userId: number, planId: number) {
-  const plan = await getPlan(getPool(), userId, planId);
-  if (!plan) return null;
-  const scenario = plan.inputs.scenarios[0];
-  if (!scenario?.projects.length)
-    return { name: plan.name, id: plan.plan_id, error: "Engin verk skráð." };
-  try {
-    const f = forecast(
-      plan.inputs.building,
-      scenario.projects,
-      new Date().toISOString().slice(0, 7),
-    );
-    return {
-      name: plan.name,
-      id: plan.plan_id,
-      scenario: scenario.name,
-      five: f.five,
-      ten: f.ten,
-      incomplete: f.incomplete,
-      upcoming: f.annual
-        .slice(0, 5)
-        .filter((r) => r.cost > 0)
-        .map((r) => ({ period: r.start, cost: r.cost, labels: r.labels })),
-    };
-  } catch (e) {
-    return { name: plan.name, id: plan.plan_id, error: (e as Error).message };
-  }
-}
-
 export default async function MyPropertyPage({
   params,
 }: {
@@ -113,13 +81,14 @@ export default async function MyPropertyPage({
   const mine = records.records.filter((r) => r.user_property_id === id);
   const docs = records.documents.filter((d) => d.user_property_id === id);
   const totals = recordTotals(mine);
+  const quotes = compareQuotes(mine);
   const c: Corrections = p.corrections ?? {};
   const [record, around, plan] = await Promise.all([
     p.fastnum ? propertyRecord(p.fastnum) : null,
     p.fastnum ? nearby(db, p.fastnum).catch(() => null) : null,
     (async () => {
       const linked = plans.find((x) => x.fastnum && x.fastnum === p.fastnum);
-      return linked ? planForecast(user.userId, linked.plan_id) : null;
+      return linked ? planForecast(db, user.userId, linked.plan_id) : null;
     })(),
   ]);
   const latest = record?.valuations.at(-1);
@@ -417,6 +386,61 @@ export default async function MyPropertyPage({
             </tbody>
           </table>
         </div>
+      )}
+      {quotes.length > 0 && (
+        <>
+          <h3>Samanburður tilboða</h3>
+          <p className="micro">
+            Tilboð í sama byggingarhluta (eða með sama heiti) hlið við hlið.
+            Munur er reiknaður frá lægsta opna tilboði; hafnað tilboð telst ekki
+            lægst. Berðu saman umfang og skilmála, ekki aðeins verð.
+          </p>
+          {quotes.map((g) => (
+            <div className={styles.scroll} key={g.key}>
+              <table className={styles.table} data-testid="quote-comparison">
+                <caption style={{ textAlign: "left", fontWeight: 600 }}>
+                  {g.label} · {g.quotes.length} tilboð
+                </caption>
+                <thead>
+                  <tr>
+                    <th>Verktaki</th>
+                    <th>Dags.</th>
+                    <th className="num">Upphæð</th>
+                    <th className="num">Munur frá lægsta</th>
+                    <th>Staða</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {g.quotes.map(({ row, diff, diffPct }) => (
+                    <tr key={row.record_id}>
+                      <td>
+                        {row.contractor ?? row.title}
+                        {row.notes ? (
+                          <>
+                            <br />
+                            <small>{row.notes}</small>
+                          </>
+                        ) : null}
+                      </td>
+                      <td>{row.happened_on ? date(row.happened_on) : "—"}</td>
+                      <td className="num">{kr(row.amount_isk)}</td>
+                      <td className="num">
+                        {diff === null
+                          ? "—"
+                          : diff === 0
+                            ? row.status === "declined"
+                              ? "jafnt lægsta"
+                              : "lægst"
+                            : `${diff > 0 ? "+" : "−"}${num(Math.abs(diff))} kr. (${percent(diffPct)})`}
+                      </td>
+                      <td>{row.status ? RECORD_STATUS[row.status] : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ))}
+        </>
       )}
       <AddRecordForm property={id} />
 

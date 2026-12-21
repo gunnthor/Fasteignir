@@ -68,16 +68,24 @@ export async function PropertyDbSections({
     <>
       <div className="history-actions">
         {user ? (
-          following ? (
-            <Link className="text-button" href="/minar-eignir">
-              Þú fylgist með þessari eign
+          <>
+            {following ? (
+              <Link className="text-button" href="/minar-eignir">
+                Þú fylgist með þessari eign
+              </Link>
+            ) : (
+              <form action={followProperty}>
+                <input type="hidden" name="fastnum" value={fastnum} />
+                <button className="text-button">Fylgjast með eigninni</button>
+              </form>
+            )}
+            <Link
+              className="text-button"
+              href={`/samanburdur/eignir?f=${fastnum}`}
+            >
+              Bera saman við aðrar eignir
             </Link>
-          ) : (
-            <form action={followProperty}>
-              <input type="hidden" name="fastnum" value={fastnum} />
-              <button className="text-button">Fylgjast með eigninni</button>
-            </form>
-          )
+          </>
         ) : (
           <Link
             className="text-button"

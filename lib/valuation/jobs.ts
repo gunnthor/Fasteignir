@@ -8,6 +8,7 @@
 // (lib/sale-cleaning.ts). Asking prices are never an input.
 import type pg from "pg";
 import { estimate, type Estimate, type TimeIndex } from "../analytics";
+import type { Queryable } from "../db/pool";
 import type { Job, JobContext } from "../etl/runner";
 import { postcodeScope } from "../etl/scope";
 import { cleanSales } from "../sale-cleaning";
@@ -128,18 +129,11 @@ async function timeIndexes(db: pg.Pool) {
   };
 }
 
-// Units to value: matched advertisements still on the market, Mínar eignir,
-// and property watches. Optional explicit list (tests, manual runs).
-export async function targets(db: pg.Pool, only?: string[]) {
+// Register characteristics of the given units, in the postcode scope only
+// (only it has a complete sales register, D14).
+export async function unitRows(db: Queryable, fastnums: string[]) {
   const r = await db.query<UnitRow>(
-    `WITH t AS (
-       SELECT fastnum FROM core.listings
-       WHERE NOT fixture AND fastnum IS NOT NULL AND match_status IN ('auto_accepted', 'accepted')
-         AND status IN ('active', 'reserved', 'unavailable')
-       UNION SELECT fastnum FROM app.user_properties WHERE fastnum IS NOT NULL
-       UNION SELECT target_key FROM app.watchlist_items WHERE active AND target_type = 'property'
-     )
-     SELECT u.fastnum, coalesce(a.postcode, u.postcode) AS postcode, u.property_type,
+    `SELECT u.fastnum, coalesce(a.postcode, u.postcode) AS postcode, u.property_type,
        CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.area_m2 ELSE single.area_m2 END AS area_m2,
        CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.rooms ELSE single.rooms END AS rooms,
        coalesce(u.built_year, b.built_year) AS built_year,
@@ -156,13 +150,30 @@ export async function targets(db: pg.Pool, only?: string[]) {
        SELECT tp.area_m2, tp.rooms FROM core.transaction_properties tp JOIN core.transactions t USING (faerslunumer)
        WHERE tp.fastnum = u.fastnum AND t.property_count = 1 AND t.removed_batch_id IS NULL
        ORDER BY t.contract_date DESC LIMIT 1) single ON true
-     WHERE u.fastnum IN (SELECT fastnum FROM t) AND ($1::text[] IS NULL OR u.fastnum = ANY($1::text[]))
+     WHERE u.fastnum = ANY($1::text[])
      ORDER BY u.fastnum`,
-    [only ?? null],
+    [fastnums],
   );
-  // Only the postcode scope has a complete sales register (D14).
   const scope = postcodeScope();
   return r.rows.filter((u) => scope.has(u.postcode));
+}
+
+// Units to value: matched advertisements still on the market, Mínar eignir,
+// property watches and saved comparisons (0016). Optional explicit list
+// (tests, manual runs).
+export async function targets(db: pg.Pool, only?: string[]) {
+  const r = await db.query<{ fastnum: string }>(
+    `SELECT fastnum FROM core.listings
+     WHERE NOT fixture AND fastnum IS NOT NULL AND match_status IN ('auto_accepted', 'accepted')
+       AND status IN ('active', 'reserved', 'unavailable')
+     UNION SELECT fastnum FROM app.user_properties WHERE fastnum IS NOT NULL
+     UNION SELECT target_key FROM app.watchlist_items WHERE active AND target_type = 'property'
+     UNION SELECT unnest(fastnums) FROM app.property_comparisons`,
+  );
+  const wanted = r.rows
+    .map((x) => x.fastnum)
+    .filter((f) => !only || only.includes(f));
+  return wanted.length ? unitRows(db, wanted) : [];
 }
 
 type Stored = {

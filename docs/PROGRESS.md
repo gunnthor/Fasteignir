@@ -4,6 +4,14 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-21 (session 4 of the MASTER_PROMPT programme).
 
+**Session 5 (2026-12-21 afternoon, local, not deployed):** property
+comparison /samanburdur/eignir with ownership costs and saved comparisons
+(migration 0016, D26), contractor quote comparison on /minar-eignir/[id],
+"Bera saman" links on /eign and Mínar eignir; valuations_refresh also values
+saved comparisons' units. Tests: npm test 282, test:db 54, browser 64/64
+serial (incl. Eignavakt with its fixture env); build with and without
+`DATABASE_URL` ok.
+
 **2026-12-21 14:20 UTC:** Hagstofa answers the server again (IPv4).
 `hagstofa_indices` enabled on the server and run: 2 222 index values;
 `valuations_refresh` rerun (model `comparables-v1-index`); live /eign shows
@@ -129,6 +137,9 @@ Verified at session start: `tsc --noEmit` clean, `npm test` 183/183 pass.
 | Valuation chart + asking price vs estimate (§8.4)                                                                                         | VERIFIED                              | components/valuation-chart.tsx (range band, asking and purchase reference lines); /eign "Ásett verð … % yfir/undir áætluðu markaðsverði"; browser test                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | Map-drawn search areas and distance from a place (§15, §9 custom areas; D24)                                                              | VERIFIED                              | `svaedi` filter (circle/polygon) in search, saved searches and their notifications; place lookup from Staðfangaskrá with ambiguity message; polygon drawing on the /auglysingar map; staðfang point fallback for listings without coordinates. Unit 2, browser 1. ~120–430 ms on real data                                                                                                                                                                                                                                                                             |
 | /verdmat bundle-contract area guard                                                                                                       | IMPLEMENTED                           | `bundle` flag in the property index (lib/properties.ts) leaves area blank with a note; unit test. Takes effect after the next snapshot build                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Property comparison /samanburdur/eignir (§16, D26; 0016) | VERIFIED | Up to 5 properties: asking price, ppm, estimate (stored ≤ 35 days or computed; with the user's corrections), assessment, last sale and ppm, price development (nominal and CPI-real), size, year, rooms/bedrooms, type, renovations, maintenance plan, days on market, reductions; meaningful-difference marks. Ownership costs (offer, immediate renovation, 5/10-year maintenance, no double counting), monthly savings; saved comparisons private. Unit 6, DB 3, browser 3 (tests/browser/session5.spec.ts) |
+| Contractor quote comparison on Mínar eignir (§13, §18) | VERIFIED | compareQuotes groups quotes by component/title; difference from the cheapest open quote; unit + browser test |
+| Favourite properties (§15) | IMPLEMENTED (D26) | Mínar eignir relations serve as favourites; sharing = the comparison link for signed-in users. No user-to-user sharing of private data |
 | 10 Final verification                                                                                                                     | IN PROGRESS                           | Session 2 (2026-12-20 evening, local): tsc clean; npm test 260/260; test:db 39/39; `next build` with and without `DATABASE_URL` (identical 53-route tables); browser 47/47 against a local production build with the dev DB (all specs; Eignavakt not re-run with its fixture env) + maintenance-plans 3/3 after adding the admin test. Not deployed                                                                                                                                                                                                                   |
 
 ## Documentation

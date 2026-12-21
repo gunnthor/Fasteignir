@@ -202,6 +202,61 @@ export function recordTotals(rows: PropertyRecordRow[]) {
   return { spent, planned };
 }
 
+// Contractor quotes for the same work side by side (§13, §18): quotes are
+// grouped by component, or by title when no component was chosen; only
+// groups with two or more quotes are compared. Declined quotes are listed but
+// never the cheapest. Differences are from the cheapest open quote.
+export type QuoteGroup = {
+  key: string;
+  label: string;
+  lowest: number | null;
+  quotes: {
+    row: PropertyRecordRow;
+    diff: number | null;
+    diffPct: number | null;
+  }[];
+};
+export function compareQuotes(rows: PropertyRecordRow[]): QuoteGroup[] {
+  const groups = new Map<string, PropertyRecordRow[]>();
+  for (const r of rows) {
+    if (r.kind !== "quote") continue;
+    const label = (r.component ?? r.title).trim();
+    const key = label.toLocaleLowerCase("is").replace(/\s+/gu, " ");
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const out: QuoteGroup[] = [];
+  for (const [key, list] of groups) {
+    if (list.length < 2) continue;
+    const open = list
+      .filter((r) => r.status !== "declined" && r.amount_isk !== null)
+      .map((r) => r.amount_isk!);
+    const lowest = open.length ? Math.min(...open) : null;
+    const sorted = [...list].sort(
+      (a, b) =>
+        Number(a.status === "declined") - Number(b.status === "declined") ||
+        (a.amount_isk ?? Infinity) - (b.amount_isk ?? Infinity) ||
+        a.record_id - b.record_id,
+    );
+    out.push({
+      key,
+      label: (list[0].component ?? list[0].title).trim(),
+      lowest,
+      quotes: sorted.map((row) => {
+        const diff =
+          lowest !== null && row.amount_isk !== null
+            ? row.amount_isk - lowest
+            : null;
+        return {
+          row,
+          diff,
+          diffPct: diff !== null && lowest ? (diff / lowest) * 100 : null,
+        };
+      }),
+    });
+  }
+  return out.sort((a, b) => a.label.localeCompare(b.label, "is"));
+}
+
 // --- Documents -------------------------------------------------------------
 
 export const DOCUMENT_TYPES: Record<string, string> = {

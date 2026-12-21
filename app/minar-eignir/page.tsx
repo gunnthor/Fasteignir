@@ -79,6 +79,7 @@ export default async function MyPropertiesPage() {
         {user.role === "admin" && (
           <Link href="/kerfisstjorn">Kerfisstjórn</Link>
         )}
+        <Link href="/samanburdur/eignir">Bera saman eignir</Link>
         <Link href="/adgangur">Breyta lykilorði</Link>
         <form action={logout} className={styles.inline}>
           <button className={styles.small}>Skrá út</button>

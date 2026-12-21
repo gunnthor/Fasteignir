@@ -15,6 +15,7 @@ import {
   type PlanInputs,
 } from "../maintenance-plans";
 import type { Component } from "../listing-renovations";
+import { forecast } from "../maintenance";
 
 export type PlanSummary = {
   plan_id: number;
@@ -53,6 +54,44 @@ export async function getPlan(db: Queryable, userId: number, planId: number) {
   // Stored rows were validated on save; parsing again drops fields that a
   // later version of the planner no longer knows.
   return { ...row, inputs: parsePlanInputs(row.inputs) };
+}
+
+// The next years of a saved plan's first scenario, or why there is none. The
+// planner validates plans on save, but an incomplete plan (no prices yet) is
+// normal. Amounts are for the whole plan (the building when it has several
+// units); `units` says how many.
+export async function planForecast(
+  db: Queryable,
+  userId: number,
+  planId: number,
+) {
+  const plan = await getPlan(db, userId, planId);
+  if (!plan) return null;
+  const scenario = plan.inputs.scenarios[0];
+  if (!scenario?.projects.length)
+    return { name: plan.name, id: plan.plan_id, error: "Engin verk skráð." };
+  try {
+    const f = forecast(
+      plan.inputs.building,
+      scenario.projects,
+      new Date().toISOString().slice(0, 7),
+    );
+    return {
+      name: plan.name,
+      id: plan.plan_id,
+      scenario: scenario.name,
+      units: f.units.length,
+      five: f.five,
+      ten: f.ten,
+      incomplete: f.incomplete,
+      upcoming: f.annual
+        .slice(0, 5)
+        .filter((r) => r.cost > 0)
+        .map((r) => ({ period: r.start, cost: r.cost, labels: r.labels })),
+    };
+  } catch (e) {
+    return { name: plan.name, id: plan.plan_id, error: (e as Error).message };
+  }
 }
 
 // Creates a plan, or updates one of the user's own plans when planId is given.

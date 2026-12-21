@@ -411,3 +411,41 @@ and day (`val:<fastnum>:<day>:<model>`). The watermark is the history's
 `created_at` (a same-day rerun updates its row). Property watches include the
 event by default; 0015 added it to existing property watches, since the
 choice did not exist before. Other watch types never get it.
+
+## D26 — Property comparison, favourites and quote comparison (2026-12-21, session 5)
+
+§16 is a signed-in page, /samanburdur/eignir (the area comparison stays at
+/samanburdur). Up to five fastanúmer, in the order chosen, from Mínar eignir
+checkboxes or typed; the URL (`?f=a,b,c`) is the share link within the
+platform: any signed-in user can open it, but the cost inputs are private.
+Facts come from the database (register, Kaupskrá, assessments,
+`analytics.listing_facts`) and the file snapshot (sales history). Rules:
+
+- Asking prices, days on market and reductions only from an advertisement
+  still on the market; a removed one is shown as status, not as a price.
+- Estimated value: the stored estimate if available and ≤ 35 days old;
+  otherwise the /verdmat method on the snapshot, computed for the page. If
+  the user has corrected the register facts in Mínar eignir, the page always
+  computes with the corrections ("með þínum leiðréttingum"). The daily job
+  keeps storing register-based estimates only, because the history table is
+  shared between users.
+- Highlights mark the lowest and highest value of a row only when the spread
+  is meaningful (5 % prices, 10 % price/m², 15 % size, 10 years, 30 days);
+  the legend says lower is not necessarily better.
+- Ownership costs are the user's figures: offer (starting from the asking
+  price, else the estimate), immediate renovation, and other maintenance in
+  five and ten years (starting from the property's saved maintenance plan only
+  when that plan is for one unit; a building plan's total is not a flat's
+  share). Total = offer + renovation + ten years; five years is inside ten
+  and never added. "Tilboðið tekur mið af endurbótum" leaves the renovation
+  out of the total, so it is not counted twice. The estimate is never added
+  to anything and does not include condition, so nothing is deducted from it.
+- Saved comparisons (0016) are private, ≤ 50 per user; their units are valued
+  daily like Mínar eignir.
+
+"Favourite properties" (§15) are Mínar eignir with a relation (following,
+comparing, buying, owner) rather than a separate table: they already carry
+notes, watches and the comparison picker. Contractor quotes are Mínar eignir
+records of kind `quote`; the property page compares quotes for the same
+component (or title) from the cheapest open one, declined quotes never
+counting as cheapest.

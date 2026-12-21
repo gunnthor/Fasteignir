@@ -1,7 +1,7 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D25). Sessions 1–3 are committed and pushed (177a074,
+docs/DECISIONS.md (D1–D26). Sessions 1–3 are committed and pushed (177a074,
 af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
 2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
@@ -23,6 +23,25 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## Session 5 (2026-12-21 afternoon) — committed, NOT deployed
+
+- Migration 0016 `app.property_comparisons` (D26).
+- /samanburdur/eignir: up to five properties side by side (§16), ownership
+  cost comparison, saved comparisons; links from /eign ("Bera saman við
+  aðrar eignir", signed in) and Mínar eignir ("Bera saman eignir").
+- /minar-eignir/[id]: "Samanburður tilboða" for quotes on the same component.
+- `valuations_refresh` targets now include saved comparisons' units
+  (`unitRows` split out of `targets`); `planForecast` moved to
+  lib/app/maintenance.ts.
+- Tests: npm test 282, test:db 54, browser 64 serial; new
+  tests/property-compare.test.ts, tests/db/property-compare.test.ts,
+  tests/browser/session5.spec.ts.
+- Deploy (needs the owner's approval): `deploy/worker/push-worker.sh
+  root@2.29.204.202`, `ssh … bash
+  /opt/fasteign-worker/deploy/worker/install-worker.sh` (applies 0016), then
+  `deploy/push.sh root@2.29.204.202`. No new jobs. Smoke: /samanburdur/eignir
+  redirects to sign-in; signed in, `?f=<two fastnum>` renders the table.
 
 ## 2026-12-21 afternoon
 
@@ -136,7 +155,8 @@ root@2.29.204.202`, then `ssh … bash
    market, removals and reductions accumulate; re-check /markadur and
    /auglysingar after a week.
 3. Listing search gaps (§15) left: renovation and maintenance filters (no
-   real renovation claims to filter on yet), favourites/sharing. Done in
+   real renovation claims to filter on yet). Favourites/sharing: D26
+   (session 5). Done in
    session 4: map areas and distance (D24).
    Done in session 3: estimate/assessment filters, saved searches and
    notifications, map popups to /eign.
@@ -148,8 +168,8 @@ root@2.29.204.202`, then `ssh … bash
    4: chart, valuation-change notifications, asking vs estimate. Done in session 3:
    exclusion, own scenarios, history table and job.
 7. Mínar eignir: done in session 4 (records, documents D23, corrections,
-   nearby). Left: contractor-quote comparison and payment calculator (§26
-   phase 6) on top of the records; own renovations into core.renovation_events
+   nearby); quote comparison done in session 5 (the payment calculator is
+   the /vidhald planner). Left: own renovations into core.renovation_events
    as `source_kind = 'user'` (private, so probably not). Done: plan link per property, purchase details.
 8. (Done in session 4: /verdmat bundle-contract guard.)
 9. §9 monitoring of neighbourhoods/municipalities as watch types: a saved
