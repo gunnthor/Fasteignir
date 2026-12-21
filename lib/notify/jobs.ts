@@ -6,6 +6,13 @@ import path from "node:path";
 import type pg from "pg";
 import { escapeHtml, fileMailer, resendMailer, type Mailer } from "../mailer";
 import type { Job, JobContext } from "../etl/runner";
+import { postcodeScope } from "../etl/scope";
+import {
+  describeSearch,
+  parseSavedSearch,
+  savedSearchMatchSql,
+  SEARCH_FROM,
+} from "../listing-search";
 import { listingText, saleText } from "./text";
 
 const SOURCE = "internal_notifications";
@@ -103,6 +110,7 @@ export async function generateNotifications(
      ORDER BY w.user_id, x.faerslunumer, w.target_type = 'property' DESC`,
     [since.batchId],
   );
+  const searched = await searchWatchEvents(client, since.eventId);
   const limit = await maxPerWatch(client);
   const perWatch = new Map<number, number>();
   const rows: Pending[] = [];
@@ -126,6 +134,17 @@ export async function generateNotifications(
       soldPrice: r.sold_price,
     });
     if (t) push({ ...r, ...t });
+  }
+  for (const r of searched) {
+    const t = listingText({
+      event: r.event,
+      address: r.address,
+      from: r.detail?.from ?? null,
+      to: r.detail?.to ?? null,
+      price: r.price,
+      soldPrice: r.sold_price,
+    });
+    if (t) push({ ...r, ...t, body: `${t.body} Leit: ${r.search}.` });
   }
   for (const r of sales.rows)
     push({
@@ -178,7 +197,7 @@ export async function generateNotifications(
        ON CONFLICT (dedupe_key) DO NOTHING`,
       [instant, siteUrl()],
     );
-  const maxEvent = listing.rows.reduce(
+  const maxEvent = [...listing.rows, ...searched].reduce(
     (m, r) => Math.max(m, r.event_id),
     since.eventId,
   );
@@ -198,6 +217,77 @@ export async function generateNotifications(
       Number(lastBatch.rows[0].m ?? since.batchId),
     ),
   };
+}
+
+// Saved searches (target_type 'search'): each watch's filters run against the
+// listings with new events, so a search matches what /auglysingar would show
+// as a certain match (unknown data never notifies). A stored key that no
+// longer parses is skipped, not an error. Events before the watch existed are
+// ignored, like for the other watch types.
+async function searchWatchEvents(client: pg.ClientBase, eventId: number) {
+  const ws = await client.query<{
+    watch_id: number;
+    user_id: number;
+    frequency: string;
+    target_key: string;
+    label: string | null;
+    events: string[];
+    created_at: string;
+  }>(
+    `SELECT watch_id, user_id, frequency, target_key, label, events, created_at FROM app.watchlist_items
+     WHERE active AND target_type = 'search' ORDER BY watch_id`,
+  );
+  const scope = postcodeScope().spec;
+  const out: (Pending & {
+    event: string;
+    detail: { from?: number; to?: number } | null;
+    price: number | null;
+    sold_price: number | null;
+    address: string;
+    event_id: number;
+    search: string;
+  })[] = [];
+  for (const w of ws.rows) {
+    const f = parseSavedSearch(w.target_key);
+    if (!f) continue;
+    const events = Object.entries(LISTING_EVENTS)
+      .filter(([, kind]) => w.events.includes(kind))
+      .map(([event]) => event);
+    if (!events.length) continue;
+    const { where, values } = savedSearchMatchSql(f, scope, 3);
+    const r = await client.query(
+      `SELECT h.event_id, h.event, h.detail, h.at AS event_at, x.listing_id, x.fastnum, x.current_price AS price,
+         x.sold_price, x.address_text AS address
+       FROM core.listing_status_history h
+       JOIN (SELECT * FROM ${SEARCH_FROM} WHERE ${where}) x USING (listing_id)
+       WHERE h.event_id > $1 AND h.event = ANY($2::text[]) AND h.at >= $3
+       ORDER BY h.event_id`,
+      [eventId, events, w.created_at, ...values],
+    );
+    const search = w.label ?? describeSearch(f);
+    for (const x of r.rows)
+      out.push({
+        user_id: w.user_id,
+        watch_id: w.watch_id,
+        frequency: w.frequency,
+        kind: "",
+        title: "",
+        body: "",
+        url: x.fastnum ? `/eign/${x.fastnum}` : `/auglysingar?${w.target_key}`,
+        entity_type: "listing",
+        entity_key: String(x.listing_id),
+        event_at: x.event_at,
+        dedupe_key: `le:${x.event_id}`,
+        event: x.event,
+        detail: x.detail,
+        price: x.price === null ? null : Number(x.price),
+        sold_price: x.sold_price === null ? null : Number(x.sold_price),
+        address: x.address,
+        event_id: Number(x.event_id),
+        search,
+      });
+  }
+  return out;
 }
 
 const siteUrl = () =>

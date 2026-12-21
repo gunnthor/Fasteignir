@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-Updated 2026-12-20 (session 2).
+Updated 2026-12-20 (session 3).
 
 ## Data
 
@@ -25,6 +25,12 @@ Updated 2026-12-20 (session 2).
 - **Renovation claims.** Vísir provides no descriptions, so no real
   renovation events exist yet; the extractor is tested on synthetic text only.
   Its own limitations: docs/RENOVATION_EXTRACTION.md.
+- **Bundle contracts in the register.** When a unit's latest Kaupskrá row is
+  a contract covering several units, EINFLM is the whole contract's area (e.g.
+  294 m² for each flat of a new building sold to one buyer), and
+  `core.property_units.area_m2` inherits it. The valuation job avoids it (D20);
+  the /verdmat property lookup (file snapshot) still prefills such areas, with
+  the existing "Yfirfarðu stærð" note.
 - **Index revisions.** The backtest uses today's revised index, not the
   vintages published at the time.
 
@@ -41,10 +47,16 @@ Updated 2026-12-20 (session 2).
 - Admin: rejected-record reprocessing is not offered (one batch per file, D15).
 - Listing statistics and search: history began 2026-12-20, so days on
   market, removals and reductions are mostly empty; Vísir gives no
-  publication date or construction year; search lacks estimated value,
-  renovation, maintenance and custom-area filters; map popups link to Vísir.
-- ~5 600 listings stored before the postcode scope (D14) stay `active` in
-  core.listings; analytics and search filter them out by postcode.
+  publication date or construction year; search lacks renovation,
+  maintenance and custom-area (map-drawn) filters. Estimates exist only for
+  advertisements matched to a unit (about 400 locally), so "below estimate"
+  leaves most listings as unknown.
+- Valuation history began 2026-12-20; the chart is a table until there are
+  enough rows. Meaningful valuation changes do not yet notify (§9).
+- Own scenario assumptions on /verdmat are not saved; comparable exclusions
+  are not stored with the valuation history.
+- Mínar eignir: no document uploads (inspection reports, quotes) and no
+  personal corrections of register facts yet.
 - Two listing pipelines (file snapshot for /til-solu + Eignavakt, and the
   database) can both poll Vísir; only one should be scheduled on the server.
 

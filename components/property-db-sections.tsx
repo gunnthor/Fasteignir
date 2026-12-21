@@ -19,6 +19,7 @@ const STATUS: Record<string, string> = {
   removed: "Ekki lengur auglýst",
   sold_reported: "Seld skv. auglýsanda",
   sold_confirmed: "Sala staðfest í kaupskrá",
+  out_of_scope: "Utan vaktaðra póstnúmera",
 };
 const EVENT: Record<string, string> = {
   listed: "Auglýst",
@@ -31,6 +32,7 @@ const EVENT: Record<string, string> = {
   reserved: "Frátekin",
   sold_reported: "Seld skv. auglýsanda",
   sold_confirmed: "Sala staðfest",
+  out_of_scope: "Ekki lengur fylgst með (utan vaktaðra póstnúmera)",
 };
 const ASSESSMENT: Record<string, string> = {
   fasteignamat: "Fasteignamat",
@@ -188,6 +190,8 @@ export async function PropertyDbSections({
         </ul>
       )}
 
+      <ValuationHistory valuations={record.valuations} fastnum={fastnum} />
+
       {record.assessments.length > 0 && (
         <>
           <h2 className="history-heading">
@@ -210,6 +214,87 @@ export async function PropertyDbSections({
           </ul>
         </>
       )}
+    </>
+  );
+}
+
+// Verðmatssaga: the stored comparable-sales estimates (changes only), newest
+// first. Asking prices are never part of them.
+function ValuationHistory({
+  valuations,
+  fastnum,
+}: {
+  valuations: PropertyRecord["valuations"];
+  fastnum: string;
+}) {
+  if (!valuations.length) return null;
+  const rows = [...valuations].reverse();
+  const latest = rows[0];
+  const first = valuations.find((v) => v.available);
+  return (
+    <>
+      <h2 className="history-heading">
+        Verðmatssaga <small>samanburðarmat úr þinglýstum sölum</small>
+      </h2>
+      <p className="micro">
+        {latest.available && latest.central !== null ? (
+          <>
+            Nýjasta mat ({date(latest.on)}):{" "}
+            <strong>{kr(latest.central)}</strong> (bil {kr(latest.low)}–
+            {kr(latest.high)}, {num(latest.comparables)} sambærilegar sölur).
+            {first && first !== latest && first.central !== null && (
+              <>
+                {" "}
+                Breyting frá fyrsta mati ({date(first.on)}):{" "}
+                {numberIS(
+                  ((latest.central - first.central) / first.central) * 100,
+                  1,
+                )}
+                %.
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            Ekkert mat nýlega: {latest.reason ?? "of fáar sambærilegar sölur"}.
+          </>
+        )}{" "}
+        <Link href={`/verdmat?property=${fastnum}`}>
+          Skoða verðmatið nánar →
+        </Link>
+      </p>
+      {rows.length > 1 && (
+        <div className="table-wrap">
+          <table className="data-table" data-testid="valuation-history">
+            <thead>
+              <tr>
+                <th scope="col">Dagsetning</th>
+                <th scope="col">Mat</th>
+                <th scope="col">Bil</th>
+                <th scope="col">Sölur</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, 24).map((v) => (
+                <tr key={`${v.on}${v.model}`}>
+                  <td>{date(v.on)}</td>
+                  <td>{v.available ? kr(v.central) : "Ekkert mat"}</td>
+                  <td>
+                    {v.available
+                      ? `${kr(v.low)}–${kr(v.high)}`
+                      : (v.reason ?? "—")}
+                  </td>
+                  <td>{num(v.comparables)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="micro">
+        Ný lína er skráð þegar matið breytist um 0,5% eða meira, eða á fjögurra
+        vikna fresti. Matið er ekki löggilt verðmat.
+      </p>
     </>
   );
 }

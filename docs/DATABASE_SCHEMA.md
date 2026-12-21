@@ -42,7 +42,7 @@ and migrations use the owner role.
 **0003 listings**
 
 - `raw.listing_observations` (structured fields only, one row per change)
-- `core.listings` (source + provider id unique; status active|reserved|unavailable|removed|sold_reported|sold_confirmed; first/last seen, missing_runs, relisted_count, relist_of, original/current price; matching columns; property_key for duplicates; sold_* from Kaupskrá)
+- `core.listings` (source + provider id unique; status active|reserved|unavailable|removed|sold_reported|sold_confirmed|out_of_scope (0012); first/last seen, missing_runs, relisted_count, relist_of, original/current price; matching columns; property_key for duplicates; sold_* from Kaupskrá)
 - `core.listing_price_history`, `core.listing_status_history`
 - `core.renovation_events` (component, action, scope, stage, extent, years, confidence, evidence ≤ 200 chars, verification_status)
 - view `analytics.active_listing_properties`
@@ -72,6 +72,21 @@ advertisement: observation vs publication dates, days on market per
 property_key with a "known" flag, observed reductions, price/m², register
 construction year and its source, sale fields) and indexes on first sighting
 and street (D18).
+
+**0012 listings out of scope**: status and event `out_of_scope` on
+`core.listings` / `core.listing_status_history`, set by the listings sync
+(D19).
+
+**0013 valuation history**: `analytics.property_valuations` (fastnum,
+valued_on, model, available, central/low/high/ppm, comparables, effective,
+confidence, inputs, reason, run_id; unique per unit, day and model; changes
+only) (D20).
+
+**0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
+next to purchase price, date and notes.
+
+Saved searches (D21) need no table: `app.watchlist_items` with
+`target_type = 'search'` and the canonical filter query as `target_key`.
 
 ## Identifiers
 

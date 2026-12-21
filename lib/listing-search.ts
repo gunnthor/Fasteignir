@@ -71,6 +71,10 @@ export const SORTS = {
     sql: "days_on_market DESC NULLS LAST",
   },
   laekkun: { label: "Mest lækkun", sql: "reduced_pct DESC NULLS LAST" },
+  undir_mati: {
+    label: "Mest undir áætluðu verði",
+    sql: "ask_vs_estimate_pct ASC NULLS LAST",
+  },
 } as const;
 export type SortKey = keyof typeof SORTS;
 
@@ -88,12 +92,17 @@ export type SearchFilters = {
   builtMax: number | null;
   ppmMin: number | null; // kr./m²
   ppmMax: number | null;
+  estMin: number | null; // kr., latest comparable-sales estimate (0013)
+  estMax: number | null;
+  assessMin: number | null; // kr., current fasteignamat
+  assessMax: number | null;
   daysMin: number | null;
   daysMax: number | null;
   reductionsMin: number | null;
   longListed: boolean; // > 90 days
   multipleReductions: boolean; // ≥ 2
   recentCut: boolean; // ≥ 5 % within 30 days
+  belowEstimate: boolean; // asking price below the estimated value
   status: StatusKey;
   includeUnknown: boolean;
   sort: SortKey;
@@ -115,12 +124,17 @@ export const DEFAULT_FILTERS: SearchFilters = {
   builtMax: null,
   ppmMin: null,
   ppmMax: null,
+  estMin: null,
+  estMax: null,
+  assessMin: null,
+  assessMax: null,
   daysMin: null,
   daysMax: null,
   reductionsMin: null,
   longListed: false,
   multipleReductions: false,
   recentCut: false,
+  belowEstimate: false,
   status: "virk",
   includeUnknown: false,
   sort: "nyjast",
@@ -196,6 +210,34 @@ const NUMERIC = {
     min: 0,
     max: 100_000,
   },
+  estMin: {
+    key: "mat_fra",
+    label: "Áætlað verð frá",
+    scale: 1e6,
+    min: 0,
+    max: 10_000,
+  },
+  estMax: {
+    key: "mat_til",
+    label: "Áætlað verð til",
+    scale: 1e6,
+    min: 0,
+    max: 10_000,
+  },
+  assessMin: {
+    key: "fmat_fra",
+    label: "Fasteignamat frá",
+    scale: 1e6,
+    min: 0,
+    max: 10_000,
+  },
+  assessMax: {
+    key: "fmat_til",
+    label: "Fasteignamat til",
+    scale: 1e6,
+    min: 0,
+    max: 10_000,
+  },
   daysMin: {
     key: "dagar_fra",
     label: "Dagar á markaði frá",
@@ -224,6 +266,8 @@ const RANGES: [NumericKey, NumericKey][] = [
   ["areaMin", "areaMax"],
   ["builtMin", "builtMax"],
   ["ppmMin", "ppmMax"],
+  ["estMin", "estMax"],
+  ["assessMin", "assessMax"],
   ["daysMin", "daysMax"],
 ];
 
@@ -307,6 +351,7 @@ export function parseSearch(p: Params): {
   f.longListed = first(p, "yfir90") === "1";
   f.multipleReductions = first(p, "margar") === "1";
   f.recentCut = first(p, "nyleg") === "1";
+  f.belowEstimate = first(p, "undir_mati") === "1";
   f.includeUnknown = first(p, "othekkt") === "1";
 
   const status = first(p, "stada");
@@ -346,6 +391,7 @@ export function searchQuery(
   if (v.longListed) q.set("yfir90", "1");
   if (v.multipleReductions) q.set("margar", "1");
   if (v.recentCut) q.set("nyleg", "1");
+  if (v.belowEstimate) q.set("undir_mati", "1");
   if (v.status !== DEFAULT_FILTERS.status) q.set("stada", v.status);
   if (v.includeUnknown) q.set("othekkt", "1");
   if (v.sort !== DEFAULT_FILTERS.sort) q.set("rada", v.sort);
@@ -362,9 +408,127 @@ export function activeFilterCount(f: SearchFilters) {
   if (f.types.length) n++;
   for (const k of Object.keys(NUMERIC) as NumericKey[]) if (f[k] !== null) n++;
   return (
-    n + [f.longListed, f.multipleReductions, f.recentCut].filter(Boolean).length
+    n +
+    [f.longListed, f.multipleReductions, f.recentCut, f.belowEstimate].filter(
+      Boolean,
+    ).length
   );
 }
+
+// Saved searches (Vöktun, target_type 'search'): the key is the canonical
+// query of the filters alone. Status, sort, paging, view and "include
+// unknown" are how a search is shown, not what it looks for, so they are left
+// out; notifications always use the certain matches.
+export function savedSearchKey(f: SearchFilters) {
+  return searchQuery({
+    ...f,
+    status: DEFAULT_FILTERS.status,
+    sort: DEFAULT_FILTERS.sort,
+    page: 1,
+    view: "listi",
+    includeUnknown: false,
+  });
+}
+
+export const SAVED_SEARCH_MAX_LENGTH = 600;
+
+// A stored key back to filters; null when it is not a valid canonical key
+// with at least one filter (a search over everything would notify about
+// every listing in the scope).
+export function parseSavedSearch(key: string): SearchFilters | null {
+  if (!key || key.length > SAVED_SEARCH_MAX_LENGTH) return null;
+  const params: Params = {};
+  for (const [k, v] of new URLSearchParams(key)) {
+    const old = params[k];
+    params[k] =
+      old === undefined ? v : [...(Array.isArray(old) ? old : [old]), v];
+  }
+  const { filters, errors } = parseSearch(params);
+  if (errors.length || activeFilterCount(filters) === 0) return null;
+  return savedSearchKey(filters) === key ? filters : null;
+}
+
+// Short Icelandic description of a search, for labels and notifications.
+export function describeSearch(f: SearchFilters) {
+  const mkr = (n: number) =>
+    `${String(Math.round(n / 1e5) / 10).replace(".", ",")} m.kr.`;
+  const span = (
+    lo: number | null,
+    hi: number | null,
+    show: (n: number) => string,
+  ) =>
+    lo !== null && hi !== null
+      ? `${show(lo)}–${show(hi)}`
+      : lo !== null
+        ? `frá ${show(lo)}`
+        : hi !== null
+          ? `til ${show(hi)}`
+          : null;
+  const types: Record<PropertyType, string> = {
+    apartment: "fjölbýli",
+    house: "sérbýli",
+    terraced: "raðhús og parhús",
+    other: "annað",
+  };
+  const parts = [
+    f.postcodes.length ? f.postcodes.join(", ") : null,
+    f.municipality,
+    f.street,
+    f.types.length ? f.types.map((t) => types[t]).join(", ") : null,
+    span(f.priceMin, f.priceMax, mkr),
+    span(f.areaMin, f.areaMax, (n) => `${n} m²`),
+    f.bedroomsMin !== null ? `${f.bedroomsMin}+ svefnherb.` : null,
+    span(f.builtMin, f.builtMax, String),
+    span(f.ppmMin, f.ppmMax, (n) => `${Math.round(n / 1000)} þús. kr./m²`),
+    span(f.daysMin, f.daysMax, (n) => `${n} daga`),
+    f.reductionsMin !== null ? `${f.reductionsMin}+ verðlækkanir` : null,
+    f.longListed ? "yfir 90 daga á markaði" : null,
+    f.multipleReductions ? "margar verðlækkanir" : null,
+    f.recentCut ? "nýleg verðlækkun" : null,
+    span(f.estMin, f.estMax, (n) => `mat ${mkr(n)}`),
+    span(f.assessMin, f.assessMax, (n) => `fasteignamat ${mkr(n)}`),
+    f.belowEstimate ? "undir áætluðu verði" : null,
+  ].filter(Boolean);
+  return parts.join(" · ").slice(0, 80) || "Allar auglýsingar";
+}
+
+// WHERE clause for listings a saved search certainly matches, whatever their
+// status (events such as "removed" concern listings no longer active), for
+// rows of analytics.listing_facts. Parameters are numbered from start + 1.
+export function savedSearchMatchSql(
+  f: SearchFilters,
+  scope: string,
+  start: number,
+) {
+  const ranges = scopeRanges(scope);
+  const values: unknown[] = [ranges?.lo ?? null, ranges?.hi ?? null];
+  const { conditions, values: v } = buildConditions(
+    { ...f, status: "allar" },
+    start + 2,
+  );
+  values.push(...v);
+  const where = [
+    scopeSql(`$${start + 1}`, `$${start + 2}`),
+    ...conditions.map((c) => c.strict),
+  ].join(" AND ");
+  return { where, values };
+}
+
+// Listing facts with the unit's latest estimate (analytics.property_valuations,
+// 0013) and current fasteignamat. Both exist only for advertisements matched
+// to a registered unit; an estimate that was not available counts as unknown.
+export const SEARCH_FROM = `(SELECT x.*, v.est_central, v.est_low, v.est_high, v.est_on, a.value_isk AS assessment,
+    CASE WHEN v.est_central > 0 AND x.current_price > 0
+         THEN 100.0 * (x.current_price - v.est_central) / v.est_central END AS ask_vs_estimate_pct
+  FROM analytics.listing_facts x
+  LEFT JOIN LATERAL (
+    SELECT CASE WHEN p.available THEN p.central END AS est_central, CASE WHEN p.available THEN p.low END AS est_low,
+      CASE WHEN p.available THEN p.high END AS est_high, p.valued_on AS est_on
+    FROM analytics.property_valuations p WHERE p.fastnum = x.fastnum ORDER BY p.valued_on DESC, p.model DESC LIMIT 1
+  ) v ON true
+  LEFT JOIN core.property_assessments a
+    ON a.fastnum = x.fastnum AND a.kind = 'fasteignamat' AND a.ended_batch_id IS NULL
+) x`;
 
 export type Condition = { strict: string; possible: string };
 
@@ -408,6 +572,15 @@ export function buildConditions(
   range("bedrooms", f.bedroomsMin, null);
   range("built_year", f.builtMin, f.builtMax);
   range("price_per_m2", f.ppmMin, f.ppmMax);
+  range("est_central", f.estMin, f.estMax);
+  range("assessment", f.assessMin, f.assessMax);
+  // Unknown when either price is missing (no estimate, or price not given).
+  if (f.belowEstimate)
+    conditions.push({
+      strict: "current_price < est_central",
+      possible:
+        "(est_central IS NULL OR current_price IS NULL OR current_price < est_central)",
+    });
 
   // Days on market: exact when we saw the start, otherwise a lower bound.
   const daysMin =
@@ -480,6 +653,12 @@ export type SearchRow = {
   lat: number | null;
   soldPrice: number | null;
   soldDate: string | null;
+  estimate: number | null;
+  estimateLow: number | null;
+  estimateHigh: number | null;
+  estimateOn: string | null;
+  askVsEstimatePct: number | null;
+  assessment: number | null;
 };
 
 export type SearchResult = {
@@ -492,8 +671,12 @@ export type SearchResult = {
   pages: number;
 };
 
-const SCOPE_SQL = `($1::int[] IS NULL OR (postcode ~ '^[0-9]{3}$'
-  AND EXISTS (SELECT 1 FROM unnest($1::int[], $2::int[]) r(lo, hi) WHERE postcode::int BETWEEN r.lo AND r.hi)))`;
+const scopeSql = (
+  lo: string,
+  hi: string,
+) => `(${lo}::int[] IS NULL OR (postcode ~ '^[0-9]{3}$'
+  AND EXISTS (SELECT 1 FROM unnest(${lo}::int[], ${hi}::int[]) r(lo, hi) WHERE postcode::int BETWEEN r.lo AND r.hi)))`;
+const SCOPE_SQL = scopeSql("$1", "$2");
 
 // The whole search in SQL; exported for tests that check parameterization.
 export function searchSql(
@@ -516,7 +699,7 @@ export function searchSql(
   SELECT x.*, (${strict}) AS certain,
     CASE WHEN original_price > 0 AND current_price IS NOT NULL
          THEN 100.0 * (original_price - current_price) / original_price END AS reduced_pct
-  FROM analytics.listing_facts x
+  FROM ${SEARCH_FROM}
   WHERE ${SCOPE_SQL} AND (${possible})
 ), d AS (
   SELECT DISTINCT ON (property_key) m.*,
@@ -600,6 +783,12 @@ export async function searchListings(
     lat: num(x.lat),
     soldPrice: num(x.sold_price),
     soldDate: x.sold_date,
+    estimate: num(x.est_central),
+    estimateLow: num(x.est_low),
+    estimateHigh: num(x.est_high),
+    estimateOn: x.est_on,
+    askVsEstimatePct: num(x.ask_vs_estimate_pct),
+    assessment: num(x.assessment),
   }));
   return {
     total,

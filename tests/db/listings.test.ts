@@ -357,13 +357,14 @@ test("a removed listing that comes back is relisted", async (t) => {
   assert.deepEqual([b.status, b.relisted_count], ["active", 1]);
 });
 
-test("listings outside the postcode scope are not stored, and stored ones are left alone", async (t) => {
+test("listings outside the postcode scope are not stored; stored ones end as out_of_scope", async (t) => {
   if (!db) return t.skip("no database");
   // A stored listing outside the scope (as if loaded before the scope
-  // existed) must not be marked missing when the source omits it; one whose
-  // postcode now falls inside the scope is updated, not inserted again.
+  // existed) is not marked missing or removed when the source omits it, but
+  // its status says it is no longer followed (0012); one whose postcode now
+  // falls inside the scope is updated, not inserted again.
   await db.query(
-    "UPDATE core.listings SET postcode = '600', missing_runs = 0 WHERE provider_listing_id IN ('A', 'B')",
+    "UPDATE core.listings SET postcode = '600', missing_runs = 0, status = 'active' WHERE provider_listing_id IN ('A', 'B')",
   );
   const before = await rows<{ status: string; missing_runs: number }>(
     "SELECT status, missing_runs FROM core.listings WHERE provider_listing_id = 'A'",
@@ -389,12 +390,53 @@ test("listings outside the postcode scope are not stored, and stored ones are le
     "SELECT 1 FROM core.listings WHERE provider_listing_id = 'K'",
   );
   assert.equal(k.length, 0);
+  assert.equal(lastOutcome?.counts?.outOfScopeEnded, 1);
   const after = await rows<{ status: string; missing_runs: number }>(
     "SELECT status, missing_runs FROM core.listings WHERE provider_listing_id = 'A'",
   );
-  assert.deepEqual(after, before);
+  assert.deepEqual(after, [
+    { status: "out_of_scope", missing_runs: before[0].missing_runs },
+  ]);
+  const ended = await rows<{
+    event: string;
+    detail: { previousStatus: string };
+  }>(
+    `SELECT event, detail FROM core.listing_status_history h JOIN core.listings USING (listing_id)
+     WHERE provider_listing_id = 'A' ORDER BY event_id DESC LIMIT 1`,
+  );
+  assert.equal(ended[0].event, "out_of_scope");
+  assert.equal(ended[0].detail.previousStatus, before[0].status);
   const b = await rows<{ status: string }>(
     "SELECT status FROM core.listings WHERE provider_listing_id = 'B'",
   );
   assert.deepEqual(b, [{ status: "active" }]);
+  // Out of scope stays as it is on the next sync (no repeated event, never removed) ...
+  await sync(
+    [listing("B", 68_000_000, { size: 64 })],
+    "2027-01-07T00:00:00.000Z",
+  );
+  assert.equal(lastOutcome?.counts?.outOfScopeEnded, 0);
+  // ... and a listing seen again inside the scope is followed again.
+  await sync(
+    [listing("A", 64_900_000), listing("B", 68_000_000, { size: 64 })],
+    "2027-01-08T00:00:00.000Z",
+  );
+  const back = await rows<{ status: string; event: string }>(
+    `SELECT l.status, h.event FROM core.listings l JOIN core.listing_status_history h USING (listing_id)
+     WHERE provider_listing_id = 'A' ORDER BY h.event_id DESC LIMIT 1`,
+  );
+  assert.equal(back[0].status, "active");
+  assert.ok(
+    [
+      "seen_again",
+      "price_reduced",
+      "price_increased",
+      "details_changed",
+    ].includes(back[0].event),
+  );
+  const seen = await rows(
+    `SELECT 1 FROM core.listing_status_history h JOIN core.listings USING (listing_id)
+     WHERE provider_listing_id = 'A' AND event = 'seen_again' AND detail ->> 'outOfScope' = 'true'`,
+  );
+  assert.equal(seen.length, 1);
 });

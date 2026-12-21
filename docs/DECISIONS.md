@@ -303,3 +303,63 @@ JIT off (JIT made them 2–3 times slower); market statistics are cached 10
 minutes. /auglysingar requires sign-in because its data comes from the
 unlicensed Vísir public search (docs/DATA_SOURCES.md); the aggregate
 statistics on /markadur stay public.
+
+## D19 — Listings outside the postcode scope get their own status (2026-12-20, session 3)
+
+About 5 600 advertisements stored before the postcode scope (D14) stayed
+`active` in core.listings although nothing followed them any more. Options
+were to leave them (queries already filter by postcode), end them in a
+migration, or let the sync end them. The sync now does it: a stored
+advertisement outside the scope that is still active, reserved or unavailable
+moves to the new status `out_of_scope` with an `out_of_scope` event recording
+its previous status (migration 0012 only widens the two CHECK constraints).
+The scope is configuration (`FASTEIGN_POSTCODES`), so a migration with a
+hard-coded range would have been wrong for another installation. Nothing is
+deleted, the move is never counted as a removal or a sale, and no
+notification is sent. If the scope later widens and the advertisement is
+seen again, it is followed again (`seen_again` with `outOfScope: true`).
+
+## D20 — Valuation history from the database (2026-12-20, session 3)
+
+`valuations_refresh` (daily, after Kaupskrá and sale confirmation) runs the
+same comparable-sales estimate as /verdmat for units someone has a reason to
+look at: matched advertisements still on the market, Mínar eignir and
+property watches, inside the postcode scope. Its sales come from the current
+Kaupskrá rows in `raw.hms_kaupskra`, cleaned by the same rules as the file
+snapshot; those rules moved to `lib/sale-cleaning.ts` and the snapshot script
+now calls them (checked against the snapshot: 107 195 of 107 199 shared
+contracts get the same usable flag; the 4 others changed suitability at HMS
+since the snapshot). Results go to `analytics.property_valuations` (0013) only
+when new, moved ≥ 0,5 %, changed availability or four weeks old; a same-day
+rerun replaces the day's row. The register's floor area is not used when it
+came from a contract covering several units, because Kaupskrá then gives the
+whole contract's area (found on real data: 294 m² "flats" valued at 220 m.kr.
+against a 58 m.kr. assessment); the latest single-unit contract's area is used
+instead, otherwise no estimate with that reason. After this guard no stored
+estimate lies outside 0,5–2 × the unit's fasteignamat on the local data.
+Asking prices are never inputs. Uses: estimate and assessment filters and
+"asking price below estimate" on /auglysingar (worded as a reason to look
+closer, never a bargain), the Verðmatssaga section on /eign and current and
+first estimate on Mínar eignir.
+
+## D21 — Saved advertisement searches are watches (2026-12-20, session 3)
+
+A saved search is an `app.watchlist_items` row of type `search` whose key is
+the canonical query of its filters (status, sorting, paging, view and "include
+unknown" left out; parseSavedSearch refuses anything not canonical or with no
+filter). notifications_generate runs each saved search's certain conditions
+against `analytics.listing_facts` (with the unit's latest estimate and
+fasteignamat) for listings with new events since the watermark and the watch's
+creation, for the events the user chose (new/relisted, price changes,
+removed/sold). Unknown data never notifies. The same dedupe key as other
+watches (`le:<event>`) means a user hears about an event once.
+
+## D22 — Comparable exclusion and own assumptions on /verdmat (2026-12-20, session 3)
+
+Users can tick comparables to leave out; the estimate is rerun without every
+sale of those properties (so an older sale of the same property cannot take
+its place) and shown beside the unchanged original. Scenario adjustments for
+kitchen, bathroom, windows, roof, poor condition and upcoming maintenance are
+the user's own numbers: no amount is suggested because no statistically
+supported premium has been found, and the result is shown apart from the
+data-based estimate with a warning not to count maintenance twice.

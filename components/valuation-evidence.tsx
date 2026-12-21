@@ -179,6 +179,46 @@ export function Comparables({
   const [all, setAll] = useState(false),
     list = all ? result.comparables : result.comparables.slice(0, 10),
     top = result.comparables[0]?.weight ?? 1;
+  // Comparables the user leaves out; the estimate is rerun without them and
+  // shown next to the original, which stays as computed.
+  const [excluded, setExcluded] = useState<Set<string>>(new Set()),
+    [rerun, setRerun] = useState<ScenarioResult | null>(null),
+    [rerunError, setRerunError] = useState(""),
+    [rerunning, setRerunning] = useState(false);
+  const keyOf = (c: Available["comparables"][number]) =>
+    c.sale.propertyId || c.sale.id;
+  function toggle(key: string) {
+    const next = new Set(excluded);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setExcluded(next);
+    setRerun(null);
+    setRerunError("");
+  }
+  async function recompute() {
+    setRerunning(true);
+    setRerunError("");
+    const p = new URLSearchParams({
+      postcode: subject.postcode,
+      type: subject.type,
+      area: String(subject.area),
+      rooms: String(subject.rooms),
+      built: String(subject.built),
+      lookback: String(result.lookback),
+      exclude: [...excluded].join(","),
+    });
+    if (subject.propertyId) p.set("propertyId", subject.propertyId);
+    try {
+      const r = await fetch(`/api/estimate?${p}`),
+        d = await r.json();
+      if (!r.ok) throw Error(d.error);
+      setRerun(d);
+    } catch (e) {
+      setRerunError((e as Error).message);
+    } finally {
+      setRerunning(false);
+    }
+  }
   return (
     <section className="comparables">
       <div className="section-title">
@@ -189,13 +229,27 @@ export function Comparables({
         Vægi sýnir hlut hverrar sölu í vegna miðgildinu. Það er margfeldi
         fjögurra þátta: líkrar stærðar, herbergjafjölda, byggingarárs og hversu
         nýleg salan er (100% = fullkomin samsvörun). Ein sala er notuð á hverja
-        eign.
+        eign. Þekkirðu sölu sem á ekki við (t.d. óvenjulegt ástand eða tengda
+        aðila)? Hakaðu við „Útiloka“ og reiknaðu aftur.
       </p>
       <ol className="comparable-list">
         {list.map((c) => {
           const reasons = why(c, subject);
+          const key = keyOf(c);
           return (
-            <li key={c.sale.id}>
+            <li
+              key={c.sale.id}
+              className={excluded.has(key) ? "comparable-excluded" : undefined}
+            >
+              <label className="comparable-exclude">
+                <input
+                  type="checkbox"
+                  checked={excluded.has(key)}
+                  onChange={() => toggle(key)}
+                  aria-label={`Útiloka ${c.sale.address}`}
+                />{" "}
+                Útiloka
+              </label>
               <details>
                 <summary>
                   <span className="comparable-name">
@@ -248,6 +302,76 @@ export function Comparables({
             ? "Sýna aðeins 10 vægismestu"
             : `Sýna allar ${result.comparables.length}`}
         </button>
+      )}
+      {excluded.size > 0 && (
+        <div className="comparable-rerun" data-testid="comparable-rerun">
+          <button
+            className="primary-button"
+            onClick={recompute}
+            disabled={rerunning}
+          >
+            {rerunning
+              ? "Reikna…"
+              : `Reikna aftur án ${num(excluded.size)} ${excluded.size === 1 ? "sölu" : "sala"}`}
+          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setExcluded(new Set());
+              setRerun(null);
+              setRerunError("");
+            }}
+          >
+            <RotateCcw size={14} /> Taka allar með aftur
+          </button>
+        </div>
+      )}
+      {rerunError && (
+        <p className="notice" role="alert">
+          {rerunError}
+        </p>
+      )}
+      <div aria-live="polite">
+        {rerun && (
+          <div className="before-after">
+            <div>
+              <span>Allar sölur</span>
+              <strong>{millions(result.central)} m.kr.</strong>
+              <small>
+                {millions(result.low)}–{millions(result.high)} m.kr. ·{" "}
+                {num(result.count)} sölur
+              </small>
+            </div>
+            <div>
+              <span>Án útilokaðra</span>
+              {rerun.available ? (
+                <>
+                  <strong>{millions(rerun.central!)} m.kr.</strong>
+                  <small>
+                    {millions(rerun.low!)}–{millions(rerun.high!)} m.kr. ·{" "}
+                    {num(rerun.count)} sölur ·{" "}
+                    {percent((rerun.central! / result.central - 1) * 100)}
+                  </small>
+                </>
+              ) : (
+                <>
+                  <strong>Ekkert mat</strong>
+                  <small>
+                    Of fáar sambærilegar sölur eftir ({num(rerun.count)}).
+                  </small>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+      {rerun && (
+        <p className="micro">
+          Þegar sala er útilokuð getur önnur sala komið inn í staðinn, svo
+          fjöldi sala breytist ekki endilega. Upphaflega matið stendur óbreytt
+          ofar á síðunni.
+        </p>
       )}
     </section>
   );

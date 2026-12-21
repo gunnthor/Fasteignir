@@ -17,6 +17,7 @@ import {
   myProperties,
   removeProperty,
   removeWatch,
+  updatePropertyDetails,
   watches,
 } from "../../lib/app/user-data";
 import { memoryMailer } from "../../lib/mailer";
@@ -232,4 +233,47 @@ test("listing events become notifications for the right users only; emails queue
       .suppressed,
     1,
   );
+});
+
+test("property details are validated and only the owner can change them", async (t) => {
+  if (!db) return t.skip("no database");
+  const [p] = await myProperties(db, bob);
+  const details = {
+    purchasePrice: 52_900_000,
+    purchaseDate: "2019-05-03",
+    ownershipPct: 50,
+    notes: "Þak skoðað 2025.",
+  };
+  await assert.rejects(
+    updatePropertyDetails(db, alice, p.user_property_id, details),
+    /fannst ekki/,
+  );
+  await updatePropertyDetails(db, bob, p.user_property_id, details);
+  const [after] = await myProperties(db, bob);
+  assert.equal(after.purchase_price, 52_900_000);
+  assert.equal(after.purchase_date, "2019-05-03");
+  assert.equal(after.ownership_pct, 50);
+  assert.equal(after.notes, "Þak skoðað 2025.");
+  for (const bad of [
+    { purchasePrice: -1 },
+    { purchaseDate: "2999-01-01" },
+    { purchaseDate: "2020-13-45" },
+    { ownershipPct: 0 },
+    { ownershipPct: 120 },
+    { notes: "x".repeat(5001) },
+  ])
+    await assert.rejects(
+      updatePropertyDetails(db, bob, p.user_property_id, {
+        ...details,
+        ...bad,
+      }),
+    );
+  // Clearing is allowed.
+  await updatePropertyDetails(db, bob, p.user_property_id, {
+    purchasePrice: null,
+    purchaseDate: null,
+    ownershipPct: null,
+    notes: null,
+  });
+  assert.equal((await myProperties(db, bob))[0].purchase_price, null);
 });

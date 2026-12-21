@@ -12,14 +12,14 @@ import { connection } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured, getPool } from "@/lib/db/pool";
 import { listPlans } from "@/lib/app/maintenance";
-import { date, num, sqm } from "@/lib/format";
+import { date, num, numberIS, percent, sqm } from "@/lib/format";
 import { logout } from "../innskraning/actions";
 import {
   markReadAction,
   removePropertyAction,
   removeWatchAction,
 } from "./actions";
-import { AddPropertyForm, AddWatchForm } from "./forms";
+import { AddPropertyForm, AddWatchForm, PropertyDetailsForm } from "./forms";
 
 export const metadata: Metadata = {
   title: "Mínar eignir",
@@ -33,6 +33,7 @@ const LISTING: Record<string, string> = {
   removed: "Ekki lengur auglýst",
   sold_reported: "Seld skv. auglýsanda",
   sold_confirmed: "Sala staðfest í kaupskrá",
+  out_of_scope: "Utan vaktaðra póstnúmera",
 };
 const WATCH_TYPE: Record<string, string> = {
   property: "Eign",
@@ -104,6 +105,7 @@ export default async function MyPropertiesPage() {
                 <th className="num">Byggt</th>
                 <th>Síðasta sala</th>
                 <th className="num">Fasteignamat</th>
+                <th className="num">Áætlað verð</th>
                 <th>Auglýsing</th>
                 <th />
               </tr>
@@ -135,6 +137,27 @@ export default async function MyPropertiesPage() {
                   </td>
                   <td className="num">
                     {p.assessment ? `${num(p.assessment)} kr.` : "—"}
+                  </td>
+                  <td className="num">
+                    {p.estimate !== null ? (
+                      <>
+                        {num(p.estimate)} kr.
+                        {p.first_estimate !== null &&
+                          p.first_estimate_on !== p.estimate_on && (
+                            <>
+                              <br />
+                              <small>
+                                {percent(
+                                  (p.estimate / p.first_estimate - 1) * 100,
+                                )}{" "}
+                                frá {date(p.first_estimate_on!)}
+                              </small>
+                            </>
+                          )}
+                      </>
+                    ) : (
+                      "—"
+                    )}
                   </td>
                   <td>
                     {p.listing_status ? (
@@ -168,6 +191,70 @@ export default async function MyPropertiesPage() {
         </div>
       )}
       <AddPropertyForm />
+
+      {props.length > 0 && (
+        <>
+          <h2>Kaupverð, eignarhlutur og athugasemdir</h2>
+          <p>
+            Upplýsingarnar eru aðeins þínar og breyta engu í opinberum gögnum.
+            Áætlað verð er samanburðarmat úr þinglýstum sölum, reiknað daglega
+            fyrir eignir á listanum; það er ekki löggilt verðmat.
+          </p>
+          {props.map((p) => {
+            const plan = plans.find(
+              (x) => x.fastnum && x.fastnum === p.fastnum,
+            );
+            const share = (p.ownership_pct ?? 100) / 100;
+            const change =
+              p.estimate !== null && p.purchase_price !== null
+                ? p.estimate - p.purchase_price
+                : null;
+            return (
+              <details key={p.user_property_id} data-testid="property-details">
+                <summary>
+                  <strong>{p.label ?? p.address ?? p.fastnum}</strong>
+                  {p.purchase_price !== null &&
+                    ` · keypt${p.purchase_date ? ` ${date(p.purchase_date)}` : ""} á ${num(p.purchase_price)} kr.`}
+                  {change !== null &&
+                    ` · nafnverðsbreyting ${change >= 0 ? "+" : "−"}${num(Math.abs(change))} kr. (${percent((change / p.purchase_price!) * 100)})`}
+                </summary>
+                {change !== null && share < 1 && (
+                  <p>
+                    Þinn hlutur ({numberIS(share * 100, 2)}%): áætlað{" "}
+                    {num(p.estimate! * share)} kr., breyting{" "}
+                    {change >= 0 ? "+" : "−"}
+                    {num(Math.abs(change * share))} kr. Nafnverð, án verðbólgu,
+                    kostnaðar eða endurbóta.
+                  </p>
+                )}
+                <PropertyDetailsForm
+                  id={p.user_property_id}
+                  purchasePrice={p.purchase_price}
+                  purchaseDate={p.purchase_date}
+                  ownershipPct={p.ownership_pct}
+                  notes={p.notes}
+                />
+                {p.fastnum && (
+                  <p>
+                    <Link
+                      className="primary-link"
+                      href={
+                        plan
+                          ? `/vidhald?plan=${plan.plan_id}`
+                          : `/vidhald?fastnum=${p.fastnum}`
+                      }
+                    >
+                      {plan
+                        ? `Viðhaldsáætlun: ${plan.name}`
+                        : "Gera viðhaldsáætlun fyrir eignina"}
+                    </Link>
+                  </p>
+                )}
+              </details>
+            );
+          })}
+        </>
+      )}
 
       <h2>Viðhaldsáætlanir</h2>
       {plans.length === 0 ? (
@@ -214,6 +301,10 @@ export default async function MyPropertiesPage() {
                     {w.target_type === "property" ? (
                       <Link href={`/eign/${w.target_key}`}>
                         {w.label ?? w.target_key}
+                      </Link>
+                    ) : w.target_type === "search" ? (
+                      <Link href={`/auglysingar?${w.target_key}`}>
+                        {w.label ?? "Vistuð leit"}
                       </Link>
                     ) : (
                       (w.label ?? w.target_key.replace("|", ", "))

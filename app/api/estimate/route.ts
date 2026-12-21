@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSnapshot } from "@/lib/server";
 import {
   estimate,
+  parseExclude,
   sensitivity,
   LOOKBACKS,
   DEFAULT_LOOKBACK,
@@ -17,7 +18,13 @@ export async function GET(request: NextRequest) {
     area = Number(p.get("area")),
     rooms = Number(p.get("rooms")),
     built = Number(p.get("built")),
-    lookback = p.get("lookback") ? Number(p.get("lookback")) : DEFAULT_LOOKBACK;
+    lookback = p.get("lookback") ? Number(p.get("lookback")) : DEFAULT_LOOKBACK,
+    exclude = parseExclude(p.get("exclude"));
+  if (exclude === null)
+    return NextResponse.json(
+      { error: "Ógildur listi yfir útilokaðar sölur." },
+      { status: 400 },
+    );
   if (
     (propertyId !== undefined && !/^\d{7}$/.test(propertyId)) ||
     !/^\d{3}$/.test(postcode) ||
@@ -66,7 +73,7 @@ export async function GET(request: NextRequest) {
         ];
     return NextResponse.json(
       {
-        ...estimate(rows, subject, asOf, { lookback, timeIndex }),
+        ...estimate(rows, subject, asOf, { lookback, timeIndex, exclude }),
         ...(p.get("sensitivity") === "1"
           ? { scenarios: sensitivity(rows, subject, asOf, timeIndex) }
           : {}),

@@ -1,7 +1,11 @@
 "use client";
 import { useActionState } from "react";
 import styles from "@/components/admin.module.css";
-import { addPropertyAction, addWatchAction } from "./actions";
+import {
+  addPropertyAction,
+  addWatchAction,
+  updatePropertyDetailsAction,
+} from "./actions";
 
 export function AddPropertyForm() {
   const [state, action, pending] = useActionState(addPropertyAction, undefined);
@@ -99,6 +103,84 @@ export function AddWatchForm() {
         </p>
       )}
       {state?.ok && <p role="status">{state.ok}</p>}
+    </form>
+  );
+}
+
+export function PropertyDetailsForm({
+  id,
+  purchasePrice,
+  purchaseDate,
+  ownershipPct,
+  notes,
+}: {
+  id: number;
+  purchasePrice: number | null;
+  purchaseDate: string | null;
+  ownershipPct: number | null;
+  notes: string | null;
+}) {
+  const [state, action, pending] = useActionState(
+    updatePropertyDetailsAction,
+    undefined,
+  );
+  return (
+    <form action={action} className={styles.card}>
+      <input type="hidden" name="id" value={id} />
+      <p className={styles.inline} style={{ flexWrap: "wrap" }}>
+        <label>
+          Kaupverð (kr.){" "}
+          <input
+            name="purchase_price"
+            inputMode="numeric"
+            size={14}
+            defaultValue={purchasePrice ?? ""}
+            placeholder="t.d. 52.900.000"
+          />
+        </label>
+        <label>
+          Kaupdagur{" "}
+          <input
+            name="purchase_date"
+            type="date"
+            defaultValue={purchaseDate ?? ""}
+          />
+        </label>
+        <label>
+          Eignarhlutur (%){" "}
+          <input
+            name="ownership_pct"
+            inputMode="decimal"
+            size={6}
+            defaultValue={
+              ownershipPct === null
+                ? ""
+                : String(ownershipPct).replace(".", ",")
+            }
+            placeholder="100"
+          />
+        </label>
+      </p>
+      <label style={{ display: "grid", gap: 4 }}>
+        Athugasemdir (aðeins þú sérð þær)
+        <textarea
+          name="notes"
+          rows={3}
+          maxLength={5000}
+          defaultValue={notes ?? ""}
+        />
+      </label>
+      <p className={styles.inline}>
+        <button className={styles.small} disabled={pending}>
+          Vista
+        </button>
+        {state?.error && (
+          <span className={styles.error} role="alert">
+            {state.error}
+          </span>
+        )}
+        {state?.ok && <span role="status">{state.ok}</span>}
+      </p>
     </form>
   );
 }

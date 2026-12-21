@@ -25,6 +25,29 @@ records the method and its evidence in one place.
   sale shares, leave-one-out range, subject outside comparable ranges,
   sensitivity scenarios (±10 % area, ±1 room, ±10 years, other lookbacks).
 
+## User controls on /verdmat (D22)
+
+- Exclude comparables: tick "Útiloka" on any comparable and recalculate.
+  `/api/estimate?exclude=<keys>` (fastnum, or contract id when there is none;
+  at most 50, validated) skips every sale of those properties. The original
+  result stays on the page; the new one is shown beside it.
+- Own assumptions ("Þínar forsendur um ástand"): renovated kitchen or
+  bathroom, new windows, new roof, poor interior condition, upcoming major
+  maintenance, in millions, positive or negative. Nothing is prefilled; the
+  sum is shown as "Með þínum forsendum" next to the unchanged estimate.
+- Sensitivity scenarios (pre-existing): ±10 % area, ±1 room, ±10 years,
+  other lookbacks, and a free what-if form.
+
+## Valuation history (D20, migration 0013)
+
+`valuations_refresh` (daily) stores estimates for advertised, owned and
+watched units in `analytics.property_valuations` when they change (≥ 0,5 %,
+availability) or every four weeks. Model `comparables-v1-index` when the
+Hagstofa index is in the database, else `comparables-v1`. Units without
+postcode, residential type, size, rooms or construction year, or whose size is
+known only from a multi-unit contract, get a row with the reason and no
+estimate. Shown on /eign (Verðmatssaga), Mínar eignir and /auglysingar.
+
 ## Evidence (rolling-origin backtests, 8 quarters 2024-10 to 2026-07)
 
 | Variant                     | Tested | MdAPE  | Within 10 % | Median signed | Band coverage |

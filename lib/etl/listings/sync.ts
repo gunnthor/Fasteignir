@@ -89,6 +89,14 @@ export async function syncProvider(
   // A stored listing whose postcode was outside but now comes back inside
   // the scope is kept, so it is updated rather than inserted twice.
   const incomingIds = new Set(incoming.map((l) => l.providerId));
+  // Still "active" outside the scope: no longer followed, so the status says
+  // so (migration 0012) instead of claiming the advertisement is live.
+  const leaving = stored.rows.filter(
+    (s) =>
+      !scope.has(s.postcode) &&
+      !incomingIds.has(s.providerListingId) &&
+      ["active", "reserved", "unavailable"].includes(s.status),
+  );
   stored.rows = stored.rows.filter(
     (s) => scope.has(s.postcode) || incomingIds.has(s.providerListingId),
   );
@@ -343,6 +351,22 @@ export async function syncProvider(
           JSON.stringify({ missingRuns: m.missingRuns }),
         ]);
     }
+    if (leaving.length) {
+      await client.query(
+        `UPDATE core.listings SET status = 'out_of_scope', updated_at = now()
+         WHERE listing_id = ANY($1::bigint[])`,
+        [leaving.map((l) => l.listingId)],
+      );
+      for (const l of leaving)
+        events.push([
+          l.listingId,
+          observedAt,
+          batchId,
+          "out_of_scope",
+          "out_of_scope",
+          JSON.stringify({ previousStatus: l.status, postcode: l.postcode }),
+        ]);
+    }
     await insertUnnest(
       client,
       "core.listing_status_history",
@@ -430,6 +454,7 @@ export async function syncProvider(
         ...matching,
         rejected: result.rejected,
         outOfScope,
+        outOfScopeEnded: leaving.length,
       },
     };
   } catch (e) {

@@ -3,6 +3,7 @@
 // ever used together with that user id, so one user cannot read or change
 // another's rows by guessing identifiers.
 import type pg from "pg";
+import { parseSavedSearch } from "../listing-search";
 
 export type Relation = "owner" | "buying" | "following" | "comparing";
 export const RELATION_LABEL: Record<Relation, string> = {
@@ -31,6 +32,15 @@ export type MyProperty = {
   listing_status: string | null;
   listing_price: number | null;
   listing_url: string | null;
+  purchase_price: number | null;
+  purchase_date: string | null;
+  ownership_pct: number | null;
+  notes: string | null;
+  // Latest and first available comparable-sales estimate (0013).
+  estimate: number | null;
+  estimate_on: string | null;
+  first_estimate: number | null;
+  first_estimate_on: string | null;
 };
 
 export async function myProperties(db: pg.Pool, userId: number) {
@@ -40,7 +50,10 @@ export async function myProperties(db: pg.Pool, userId: number) {
        coalesce(a.postcode, a2.postcode) AS postcode, u.property_type, u.area_m2, u.built_year,
        s.contract_date AS last_sale_date, s.price_isk AS last_sale_price,
        (SELECT value_isk FROM core.property_assessments pa WHERE pa.fastnum = up.fastnum AND pa.kind = 'fasteignamat' AND pa.ended_batch_id IS NULL LIMIT 1) AS assessment,
-       l.status AS listing_status, l.current_price AS listing_price, l.url AS listing_url
+       l.status AS listing_status, l.current_price AS listing_price, l.url AS listing_url,
+       up.purchase_price::float8 AS purchase_price, up.purchase_date::text, up.ownership_pct::float8 AS ownership_pct, up.notes,
+       v.central::float8 AS estimate, v.valued_on::text AS estimate_on,
+       v0.central::float8 AS first_estimate, v0.valued_on::text AS first_estimate_on
      FROM app.user_properties up
      LEFT JOIN core.property_units u ON u.fastnum = up.fastnum
      LEFT JOIN core.addresses a ON a.heinum = coalesce(up.heinum, u.heinum)
@@ -51,6 +64,12 @@ export async function myProperties(db: pg.Pool, userId: number) {
      LEFT JOIN LATERAL (
        SELECT status, current_price, url FROM core.listings x WHERE x.fastnum = up.fastnum AND NOT x.fixture
        ORDER BY x.last_seen_at DESC LIMIT 1) l ON true
+     LEFT JOIN LATERAL (
+       SELECT CASE WHEN available THEN central END AS central, valued_on FROM analytics.property_valuations p
+       WHERE p.fastnum = up.fastnum ORDER BY valued_on DESC, model DESC LIMIT 1) v ON true
+     LEFT JOIN LATERAL (
+       SELECT central, valued_on FROM analytics.property_valuations p
+       WHERE p.fastnum = up.fastnum AND available ORDER BY valued_on, model DESC LIMIT 1) v0 ON true
      WHERE up.user_id = $1
      ORDER BY up.relation, up.created_at`,
     [userId],
@@ -83,6 +102,58 @@ export async function addProperty(
   );
 }
 
+export type PropertyDetails = {
+  purchasePrice: number | null; // kr.
+  purchaseDate: string | null; // YYYY-MM-DD
+  ownershipPct: number | null; // (0, 100]
+  notes: string | null;
+};
+
+// Validates and stores the private details of one of the user's properties.
+export async function updatePropertyDetails(
+  db: pg.Pool,
+  userId: number,
+  userPropertyId: number,
+  d: PropertyDetails,
+) {
+  if (
+    d.purchasePrice !== null &&
+    !(
+      Number.isSafeInteger(d.purchasePrice) &&
+      d.purchasePrice > 0 &&
+      d.purchasePrice < 1e11
+    )
+  )
+    throw Error("Kaupverð verður að vera jákvæð tala í krónum.");
+  if (d.purchaseDate !== null) {
+    const t = Date.parse(d.purchaseDate);
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/u.test(d.purchaseDate) ||
+      Number.isNaN(t) ||
+      t > Date.now() ||
+      t < Date.parse("1900-01-01")
+    )
+      throw Error("Ógild kaupdagsetning.");
+  }
+  if (d.ownershipPct !== null && !(d.ownershipPct > 0 && d.ownershipPct <= 100))
+    throw Error("Eignarhlutur er á bilinu 0–100 %.");
+  if (d.notes !== null && d.notes.length > 5000)
+    throw Error("Athugasemdir mega vera í mesta lagi 5000 stafir.");
+  const r = await db.query(
+    `UPDATE app.user_properties SET purchase_price = $3, purchase_date = $4, ownership_pct = $5, notes = $6, updated_at = now()
+     WHERE user_property_id = $1 AND user_id = $2`,
+    [
+      userPropertyId,
+      userId,
+      d.purchasePrice,
+      d.purchaseDate,
+      d.ownershipPct === null ? null : Math.round(d.ownershipPct * 100) / 100,
+      d.notes || null,
+    ],
+  );
+  if (!r.rowCount) throw Error("Eignin fannst ekki á þínum lista.");
+}
+
 export async function removeProperty(
   db: pg.Pool,
   userId: number,
@@ -105,6 +176,17 @@ export async function isFollowing(
   );
   return Boolean(r.rowCount);
 }
+
+// Events a watch can notify about (app.watchlist_items.events).
+export const WATCH_EVENTS = [
+  "listed",
+  "price_changed",
+  "removed",
+  "relisted",
+  "sold_reported",
+  "sold_confirmed",
+  "registered_sale",
+];
 
 export type Watch = {
   watch_id: number;
@@ -132,13 +214,18 @@ export async function addWatch(
   key: string,
   label: string | null,
   frequency: "instant" | "daily" | "weekly",
+  events?: string[],
 ) {
+  if (events && !events.every((e) => WATCH_EVENTS.includes(e)))
+    throw Error("Óþekkt tegund tilkynningar.");
+  if (events && !events.length) throw Error("Veldu minnst eina breytingu.");
   const valid =
     (type === "property" && /^\d{7}$/u.test(key)) ||
     (type === "address" && /^\d{1,10}$/u.test(key)) ||
     (type === "area" && /^\d{3}$/u.test(key)) ||
     (type === "street" && /^[\p{L} .'-]{2,60}\|\d{3}$/u.test(key)) ||
-    (type === "listing" && /^\d{1,12}$/u.test(key));
+    (type === "listing" && /^\d{1,12}$/u.test(key)) ||
+    (type === "search" && parseSavedSearch(key) !== null);
   if (!valid) throw Error("Ógilt vöktunarviðfang.");
   const count = await db.query<{ n: number }>(
     "SELECT count(*)::int AS n FROM app.watchlist_items WHERE user_id = $1",
@@ -146,9 +233,11 @@ export async function addWatch(
   );
   if (count.rows[0].n >= 100) throw Error("Hámark 100 vaktanir á aðgang.");
   await db.query(
-    `INSERT INTO app.watchlist_items (user_id, target_type, target_key, label, frequency) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (user_id, target_type, target_key) DO UPDATE SET active = true, frequency = excluded.frequency, label = coalesce(excluded.label, app.watchlist_items.label)`,
-    [userId, type, key, label?.slice(0, 80) || null, frequency],
+    `INSERT INTO app.watchlist_items (user_id, target_type, target_key, label, frequency, events)
+     VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], ARRAY['listed', 'price_changed', 'removed', 'relisted', 'sold_reported', 'sold_confirmed', 'registered_sale']))
+     ON CONFLICT (user_id, target_type, target_key) DO UPDATE SET active = true, frequency = excluded.frequency,
+       label = coalesce(excluded.label, app.watchlist_items.label), events = CASE WHEN $6::text[] IS NULL THEN app.watchlist_items.events ELSE excluded.events END`,
+    [userId, type, key, label?.slice(0, 80) || null, frequency, events ?? null],
   );
 }
 

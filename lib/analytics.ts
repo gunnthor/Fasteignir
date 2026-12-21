@@ -314,6 +314,22 @@ const outsideRange = (
   name: "area" | "rooms" | "built",
 ) => (r && (v < r.min || v > r.max) ? [name] : []);
 
+// One comparable per property: the key users exclude by (lib/analytics estimate).
+export const comparableKey = (s: Pick<Sale, "propertyId" | "id">) =>
+  s.propertyId || s.id;
+// At most this many exclusions per request (the estimate uses ≤ 50 sales).
+export const MAX_EXCLUDED = 50;
+export function parseExclude(raw: string | null): Set<string> | null {
+  if (!raw) return new Set();
+  const keys = raw.split(",").filter(Boolean);
+  if (
+    keys.length > MAX_EXCLUDED ||
+    !keys.every((k) => /^[\w-]{1,24}$/u.test(k))
+  )
+    return null;
+  return new Set(keys);
+}
+
 export function estimate(
   rows: Sale[],
   subject: Subject,
@@ -321,17 +337,29 @@ export function estimate(
   {
     lookback = DEFAULT_LOOKBACK,
     timeIndex,
-  }: { lookback?: number; timeIndex?: TimeIndex } = {},
+    exclude,
+  }: {
+    lookback?: number;
+    timeIndex?: TimeIndex;
+    // Comparables the user left out (comparableKey); every sale of such a
+    // property is skipped, so an older sale cannot take its place.
+    exclude?: ReadonlySet<string>;
+  } = {},
 ) {
   // One latest eligible sale per property, preventing frequent resales from dominating.
   const byProperty = new Map<string, Candidate>();
+  let excluded = 0;
   for (const sale of pool(rows, subject)) {
     const parts = weightParts(sale, subject, asOf, lookback);
     if (!parts) continue;
     const weight = parts.size * parts.room * parts.age * parts.recency;
     if (weight <= 0) continue;
-    const key = sale.propertyId || sale.id,
-      old = byProperty.get(key);
+    const key = comparableKey(sale);
+    if (exclude?.has(key)) {
+      excluded++;
+      continue;
+    }
+    const old = byProperty.get(key);
     if (!old || sale.date > old.sale.date)
       byProperty.set(key, {
         sale,
@@ -351,6 +379,7 @@ export function estimate(
       count: candidates.length,
       effective,
       lookback,
+      excluded,
       reason:
         "Of fáar sambærilegar sölur. Prófaðu stærra póstsvæði eða bíddu eftir fleiri skráðum sölum.",
     };
@@ -379,6 +408,7 @@ export function estimate(
     count: candidates.length,
     effective,
     lookback,
+    excluded,
     ppm,
     central,
     low,

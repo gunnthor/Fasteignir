@@ -1,0 +1,343 @@
+// Valuation history from the database (migration 0013, D20): the same
+// comparable-sales estimate as /verdmat (lib/analytics.ts estimate), run by
+// the worker for units someone has a reason to look at — advertised now,
+// in Mínar eignir, or watched — and stored when it changes.
+//
+// Sales come from the current Kaupskrá rows in raw.hms_kaupskra (the file the
+// kaupskra job loaded), cleaned by the same rules as the file snapshot
+// (lib/sale-cleaning.ts). Asking prices are never an input.
+import type pg from "pg";
+import { estimate, type Estimate, type TimeIndex } from "../analytics";
+import type { Job, JobContext } from "../etl/runner";
+import { postcodeScope } from "../etl/scope";
+import { cleanSales } from "../sale-cleaning";
+import type { Sale } from "../types";
+
+export const MODEL = "comparables-v1";
+export const MODEL_INDEXED = "comparables-v1-index";
+// Keep a new row when the centre moves this much (or availability changes,
+// or the last row is this old).
+export const CHANGE_SHARE = 0.005;
+export const REFRESH_DAYS = 28;
+
+export type Subject = {
+  fastnum: string;
+  postcode: string;
+  type: "apartment" | "house";
+  area: number;
+  rooms: number;
+  built: number;
+};
+
+export type UnitRow = {
+  fastnum: string;
+  postcode: string | null;
+  property_type: string | null;
+  area_m2: string | number | null;
+  rooms: number | null;
+  built_year: number | null;
+  // The register's size came only from a contract covering several units,
+  // where Kaupskrá gives the whole contract's floor area (D20).
+  bundle_only?: boolean;
+};
+
+// Register characteristics to an estimate subject, or the reason there is none.
+export function subjectFor(
+  u: UnitRow,
+  thisYear: number,
+): { subject: Subject } | { reason: string } {
+  const area = u.area_m2 === null ? null : Number(u.area_m2);
+  if (u.bundle_only)
+    return { reason: "Stærð aðeins þekkt úr samningi um fleiri eignir saman" };
+  if (!u.postcode || !/^\d{3}$/u.test(u.postcode))
+    return { reason: "Póstnúmer vantar í skrá" };
+  if (u.property_type !== "apartment" && u.property_type !== "house")
+    return { reason: "Ekki íbúðarhúsnæði í skrá" };
+  if (area === null || !(area >= 10 && area <= 1000))
+    return { reason: "Stærð vantar eða er óvenjuleg í skrá" };
+  if (!u.rooms || u.rooms < 1 || u.rooms > 20)
+    return { reason: "Herbergjafjölda vantar í skrá" };
+  if (!u.built_year || u.built_year < 1000 || u.built_year > thisYear)
+    return { reason: "Byggingarár vantar í skrá" };
+  return {
+    subject: {
+      fastnum: u.fastnum,
+      postcode: u.postcode,
+      type: u.property_type,
+      area,
+      rooms: u.rooms,
+      built: u.built_year,
+    },
+  };
+}
+
+export type Previous = {
+  valued_on: string;
+  available: boolean;
+  central: number | null;
+};
+
+// Whether a new estimate is worth a history row.
+export function keepRow(
+  prev: Previous | undefined,
+  next: { available: boolean; central: number | null },
+  today: string,
+) {
+  if (!prev) return true;
+  if (prev.valued_on === today) return true; // same-day rerun replaces
+  if (prev.available !== next.available) return true;
+  if (
+    prev.central !== null &&
+    next.central !== null &&
+    Math.abs(next.central / prev.central - 1) >= CHANGE_SHARE
+  )
+    return true;
+  const age = (Date.parse(today) - Date.parse(prev.valued_on)) / 86_400_000;
+  return age >= REFRESH_DAYS;
+}
+
+// Current Kaupskrá rows (in the postcode scope; out-of-scope rows were ended).
+export async function loadSales(db: pg.Pool, today: string): Promise<Sale[]> {
+  const r = await db.query<{ payload: Record<string, string> }>(
+    "SELECT payload FROM raw.hms_kaupskra WHERE ended_batch_id IS NULL",
+  );
+  return cleanSales(
+    r.rows.map((x) => x.payload),
+    today,
+  );
+}
+
+async function timeIndexes(db: pg.Pool) {
+  const r = await db.query<{
+    series_code: string;
+    period: string;
+    value: string;
+  }>(
+    `SELECT series_code, to_char(period, 'YYYY-MM') AS period, value FROM core.index_values
+     WHERE series_code IN ('house_price_capital_multi', 'house_price_capital_single')`,
+  );
+  const build = (code: string): TimeIndex | undefined => {
+    const rows = r.rows.filter((x) => x.series_code === code);
+    return rows.length
+      ? new Map(rows.map((x) => [x.period, Number(x.value)]))
+      : undefined;
+  };
+  return {
+    apartment: build("house_price_capital_multi"),
+    house: build("house_price_capital_single"),
+  };
+}
+
+// Units to value: matched advertisements still on the market, Mínar eignir,
+// and property watches. Optional explicit list (tests, manual runs).
+export async function targets(db: pg.Pool, only?: string[]) {
+  const r = await db.query<UnitRow>(
+    `WITH t AS (
+       SELECT fastnum FROM core.listings
+       WHERE NOT fixture AND fastnum IS NOT NULL AND match_status IN ('auto_accepted', 'accepted')
+         AND status IN ('active', 'reserved', 'unavailable')
+       UNION SELECT fastnum FROM app.user_properties WHERE fastnum IS NOT NULL
+       UNION SELECT target_key FROM app.watchlist_items WHERE active AND target_type = 'property'
+     )
+     SELECT u.fastnum, coalesce(a.postcode, u.postcode) AS postcode, u.property_type,
+       CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.area_m2 ELSE single.area_m2 END AS area_m2,
+       CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.rooms ELSE single.rooms END AS rooms,
+       coalesce(u.built_year, b.built_year) AS built_year,
+       (src.property_count > 1 AND single.area_m2 IS NULL) AS bundle_only
+     FROM core.property_units u
+     LEFT JOIN core.addresses a ON a.heinum = u.heinum
+     LEFT JOIN core.buildings b ON b.building_id = u.building_id
+     -- Size and rooms from a bundle contract describe the whole contract:
+     -- use the unit's latest single-unit contract instead, if any.
+     LEFT JOIN LATERAL (
+       SELECT t.property_count FROM core.transaction_properties tp JOIN core.transactions t USING (faerslunumer)
+       WHERE tp.row_key = u.attributes_row_key) src ON true
+     LEFT JOIN LATERAL (
+       SELECT tp.area_m2, tp.rooms FROM core.transaction_properties tp JOIN core.transactions t USING (faerslunumer)
+       WHERE tp.fastnum = u.fastnum AND t.property_count = 1 AND t.removed_batch_id IS NULL
+       ORDER BY t.contract_date DESC LIMIT 1) single ON true
+     WHERE u.fastnum IN (SELECT fastnum FROM t) AND ($1::text[] IS NULL OR u.fastnum = ANY($1::text[]))
+     ORDER BY u.fastnum`,
+    [only ?? null],
+  );
+  // Only the postcode scope has a complete sales register (D14).
+  const scope = postcodeScope();
+  return r.rows.filter((u) => scope.has(u.postcode));
+}
+
+type Stored = {
+  available: boolean;
+  central: number | null;
+  low: number | null;
+  high: number | null;
+  ppm: number | null;
+  comparables: number;
+  effective: number | null;
+  confidence: string | null;
+  reason: string | null;
+};
+
+const stored = (e: Estimate): Stored =>
+  e.available
+    ? {
+        available: true,
+        central: Math.round(e.central),
+        low: Math.round(e.low),
+        high: Math.round(e.high),
+        ppm: Math.round(e.ppm),
+        comparables: e.count,
+        effective: Math.round(e.effective * 100) / 100,
+        confidence: e.confidence,
+        reason: null,
+      }
+    : {
+        available: false,
+        central: null,
+        low: null,
+        high: null,
+        ppm: null,
+        comparables: e.count,
+        effective: Math.round(e.effective * 100) / 100,
+        confidence: null,
+        reason: "Of fáar sambærilegar sölur",
+      };
+
+export async function refreshValuations(
+  ctx: Pick<JobContext, "db" | "runId" | "dryRun" | "throwIfAborted">,
+  opts: { today?: string; only?: string[]; sales?: Sale[] } = {},
+) {
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const units = await targets(ctx.db, opts.only);
+  const counts = {
+    units: units.length,
+    available: 0,
+    unavailable: 0,
+    kept: 0,
+    unchanged: 0,
+  };
+  if (!units.length) return counts;
+  const sales = opts.sales ?? (await loadSales(ctx.db, today));
+  const index = await timeIndexes(ctx.db);
+  const prev = await ctx.db.query<
+    Previous & { fastnum: string; model: string }
+  >(
+    `SELECT DISTINCT ON (fastnum, model) fastnum, model, valued_on::text, available, central::float8 AS central
+     FROM analytics.property_valuations WHERE fastnum = ANY($1::text[])
+     ORDER BY fastnum, model, valued_on DESC`,
+    [units.map((u) => u.fastnum)],
+  );
+  const previous = new Map(
+    prev.rows.map((p) => [`${p.fastnum}|${p.model}`, p]),
+  );
+  const thisYear = Number(today.slice(0, 4));
+  const rows: unknown[][] = [];
+  for (const u of units) {
+    ctx.throwIfAborted();
+    const s = subjectFor(u, thisYear);
+    let result: Stored, model: string, inputs: Record<string, unknown>;
+    if ("reason" in s) {
+      model = MODEL;
+      inputs = { postcode: u.postcode, type: u.property_type };
+      result = {
+        available: false,
+        central: null,
+        low: null,
+        high: null,
+        ppm: null,
+        comparables: 0,
+        effective: null,
+        confidence: null,
+        reason: s.reason,
+      };
+    } else {
+      const timeIndex = index[s.subject.type];
+      model = timeIndex ? MODEL_INDEXED : MODEL;
+      const { fastnum, ...subject } = s.subject;
+      inputs = subject;
+      result = stored(
+        estimate(sales, { ...subject, propertyId: fastnum }, today, {
+          timeIndex,
+        }),
+      );
+    }
+    if (result.available) counts.available++;
+    else counts.unavailable++;
+    if (!keepRow(previous.get(`${u.fastnum}|${model}`), result, today)) {
+      counts.unchanged++;
+      continue;
+    }
+    counts.kept++;
+    rows.push([
+      u.fastnum,
+      today,
+      model,
+      result.available,
+      result.central,
+      result.low,
+      result.high,
+      result.ppm,
+      result.comparables,
+      result.effective,
+      result.confidence,
+      JSON.stringify(inputs),
+      result.reason,
+      ctx.runId || null,
+    ]);
+  }
+  if (ctx.dryRun || !rows.length) return counts;
+  const client = await ctx.db.connect();
+  try {
+    await client.query("BEGIN");
+    // A same-day rerun replaces the day's row even if the model changed
+    // (e.g. the index arrived), so a day never has two estimates.
+    await client.query(
+      "DELETE FROM analytics.property_valuations WHERE valued_on = $1 AND fastnum = ANY($2::text[])",
+      [today, rows.map((r) => r[0])],
+    );
+    for (let i = 0; i < rows.length; i += 1000) {
+      const chunk = rows.slice(i, i + 1000);
+      const col = (k: number) => chunk.map((r) => r[k]);
+      await client.query(
+        `INSERT INTO analytics.property_valuations (fastnum, valued_on, model, available, central, low, high, ppm,
+           comparables, effective, confidence, inputs, reason, run_id)
+         SELECT * FROM unnest($1::text[], $2::date[], $3::text[], $4::boolean[], $5::bigint[], $6::bigint[], $7::bigint[],
+           $8::bigint[], $9::int[], $10::numeric[], $11::text[], $12::jsonb[], $13::text[], $14::bigint[])
+         ON CONFLICT (fastnum, valued_on, model) DO UPDATE SET available = excluded.available, central = excluded.central,
+           low = excluded.low, high = excluded.high, ppm = excluded.ppm, comparables = excluded.comparables,
+           effective = excluded.effective, confidence = excluded.confidence, inputs = excluded.inputs,
+           reason = excluded.reason, run_id = excluded.run_id, created_at = now()`,
+        Array.from({ length: 14 }, (_, k) => col(k)),
+      );
+    }
+    await client.query("COMMIT");
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
+  return counts;
+}
+
+export const valuationsJob: Job = {
+  name: "valuations_refresh",
+  description:
+    "Verðmat: reiknar samanburðarmat fyrir auglýstar, eigin og vaktaðar eignir úr kaupskrá og geymir breytingar í verðmatssögu.",
+  frequency: "daily",
+  runOrder: 45,
+  async run(ctx) {
+    const only =
+      typeof ctx.params.fastnum === "string"
+        ? String(ctx.params.fastnum)
+            .split(",")
+            .filter((f) => /^\d{7}$/u.test(f))
+        : undefined;
+    const counts = await refreshValuations(ctx, { only });
+    ctx.counts.extracted = counts.units;
+    ctx.counts.inserted = counts.kept;
+    ctx.counts.unchanged = counts.unchanged;
+    ctx.summary.valuations = counts;
+    if (!counts.units)
+      return { status: "skipped", message: "Engar eignir til að verðmeta" };
+  },
+};

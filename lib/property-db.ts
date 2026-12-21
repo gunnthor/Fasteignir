@@ -50,6 +50,17 @@ export type PropertyRecord = {
     from: string;
     to: string | null;
   }[];
+  // analytics.property_valuations (0013): estimate history, oldest first.
+  valuations: {
+    on: string;
+    model: string;
+    available: boolean;
+    central: number | null;
+    low: number | null;
+    high: number | null;
+    comparables: number;
+    reason: string | null;
+  }[];
 };
 
 export async function propertyRecord(
@@ -58,47 +69,60 @@ export async function propertyRecord(
   if (!databaseConfigured() || !/^\d{7}$/u.test(fastnum)) return null;
   try {
     const db = getPool();
-    const [listings, prices, events, renovations, assessments, collected] =
-      await Promise.all([
-        db.query(
-          `SELECT l.listing_id, s.name AS source, l.url, l.status, l.first_seen_at, l.last_seen_at, l.removed_at, l.sold_price,
+    const [
+      listings,
+      prices,
+      events,
+      renovations,
+      assessments,
+      collected,
+      valuations,
+    ] = await Promise.all([
+      db.query(
+        `SELECT l.listing_id, s.name AS source, l.url, l.status, l.first_seen_at, l.last_seen_at, l.removed_at, l.sold_price,
            l.sold_date::text, l.area_m2, l.agency
          FROM core.listings l JOIN ops.data_sources s USING (source_code)
          WHERE l.fastnum = $1 AND NOT l.fixture AND l.match_status IN ('auto_accepted', 'accepted')
          ORDER BY l.first_seen_at DESC LIMIT 20`,
-          [fastnum],
-        ),
-        db.query(
-          `SELECT h.listing_id, h.observed_at, h.price FROM core.listing_price_history h JOIN core.listings l USING (listing_id)
+        [fastnum],
+      ),
+      db.query(
+        `SELECT h.listing_id, h.observed_at, h.price FROM core.listing_price_history h JOIN core.listings l USING (listing_id)
          WHERE l.fastnum = $1 AND NOT l.fixture ORDER BY h.observed_at`,
-          [fastnum],
-        ),
-        db.query(
-          `SELECT h.listing_id, h.at, h.event, h.detail FROM core.listing_status_history h JOIN core.listings l USING (listing_id)
+        [fastnum],
+      ),
+      db.query(
+        `SELECT h.listing_id, h.at, h.event, h.detail FROM core.listing_status_history h JOIN core.listings l USING (listing_id)
          WHERE l.fastnum = $1 AND NOT l.fixture AND h.event NOT IN ('unavailable', 'seen_again', 'details_changed') ORDER BY h.at, h.event_id`,
-          [fastnum],
-        ),
-        db.query(
-          `SELECT r.component, r.action, r.scope, r.stage, r.extent, r.year_from, r.year_to, r.estimated, r.confidence, r.source_kind,
+        [fastnum],
+      ),
+      db.query(
+        `SELECT r.component, r.action, r.scope, r.stage, r.extent, r.year_from, r.year_to, r.estimated, r.confidence, r.source_kind,
            r.verification_status, r.published_at
          FROM core.renovation_events r
          WHERE (r.fastnum = $1 OR r.listing_id IN (SELECT listing_id FROM core.listings WHERE fastnum = $1 AND NOT fixture)
                 OR (r.scope = 'building' AND r.building_id = (SELECT building_id FROM core.property_units WHERE fastnum = $1)))
            AND r.verification_status <> 'rejected'
          ORDER BY coalesce(r.year_to, r.year_from) DESC NULLS LAST`,
-          [fastnum],
-        ),
-        db.query(
-          `SELECT a.kind, a.value_isk, b.retrieved_at AS from_at, e.retrieved_at AS to_at
+        [fastnum],
+      ),
+      db.query(
+        `SELECT a.kind, a.value_isk, b.retrieved_at AS from_at, e.retrieved_at AS to_at
          FROM core.property_assessments a JOIN ops.import_batches b ON b.batch_id = a.first_batch_id
          LEFT JOIN ops.import_batches e ON e.batch_id = a.ended_batch_id
          WHERE a.fastnum = $1 ORDER BY a.kind, b.retrieved_at`,
-          [fastnum],
-        ),
-        db.query(
-          "SELECT EXISTS (SELECT 1 FROM core.listings WHERE NOT fixture) AS any",
-        ),
-      ]);
+        [fastnum],
+      ),
+      db.query(
+        "SELECT EXISTS (SELECT 1 FROM core.listings WHERE NOT fixture) AS any",
+      ),
+      db.query(
+        `SELECT valued_on::text AS on, model, available, central::float8 AS central, low::float8 AS low,
+             high::float8 AS high, comparables, reason
+           FROM analytics.property_valuations WHERE fastnum = $1 ORDER BY valued_on, model LIMIT 500`,
+        [fastnum],
+      ),
+    ]);
     return {
       listingsCollected: Boolean(collected.rows[0]?.any),
       listings: listings.rows.map((l) => {
@@ -144,6 +168,7 @@ export async function propertyRecord(
         from: a.from_at,
         to: a.to_at,
       })),
+      valuations: valuations.rows,
     };
   } catch {
     return null;

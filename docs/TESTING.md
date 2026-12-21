@@ -2,9 +2,9 @@
 
 | Suite                | Command                                    | Needs                                                                                                       | Count (2026-12-20)  |
 | -------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------- |
-| Unit                 | `npm test`                                 | nothing                                                                                                     | 260 pass            |
-| Database integration | `npm run test:db`                          | `npm run db:up`; uses database `fasteign_test` (dropped and recreated; refuses names not ending in `_test`) | 39 pass             |
-| Browser              | `npx playwright test` with `TEST_BASE_URL` | a running build                                                                                             | 50 pass (see below) |
+| Unit                 | `npm test`                                 | nothing                                                                                                     | 266 pass            |
+| Database integration | `npm run test:db`                          | `npm run db:up`; uses database `fasteign_test` (dropped and recreated; refuses names not ending in `_test`) | 44 pass             |
+| Browser              | `npx playwright test` with `TEST_BASE_URL` | a running build                                                                                             | 52 pass (see below) |
 | Type check           | `npx tsc --noEmit`                         |                                                                                                             | clean               |
 | Build                | `npx next build`                           |                                                                                                             | passes              |
 
@@ -21,6 +21,10 @@ existing property (accounts.spec.ts); such tests create and delete only
 - `listings.test.ts`: first sync, matching and review queue, price history,
   failed/incomplete syncs change nothing, unavailable → removed after grace,
   sale confirmation window, relisting.
+- `saved-search.test.ts`: saved-search watches (canonical keys, chosen
+  events, certain matches only, owner only, stale keys skipped).
+- `valuations.test.ts`: valuation targets and scope, reasons without
+  estimate, bundle-contract areas, history rows kept only on change.
 - `accounts.test.ts`: invitations, password rules, sessions (hashed), disabled
   users, lockout, cross-user isolation, notifications to the right users only,
   idempotency, digests, outbox retry, live email refused unless enabled.
@@ -50,7 +54,17 @@ LISTINGS_FIXTURES=1 EIGNAVAKT_DEV_DIR=.eignavakt-test` (otherwise they fail or
 - admin: 3; listing-search: 3 (signed-out redirect, search, market section).
 - Specs create only `e2e-…-<stamp>@example.test` users and delete only their
   own, so specs can run in parallel.
-- Last full run 2026-12-20 evening: 47 pass against a local production build
+- session3: 4 (saved search from /auglysingar listed on Mínar eignir,
+  estimates in results, purchase details with validation, Verðmatssaga on
+  /eign, comparable exclusion and own assumptions on /verdmat). Needs a
+  `valuations_refresh` run in the database.
+- Run with `--workers=1` (or few workers): in parallel, sign-ups (password
+  hashing) slow the server and up to 6 tests time out at sign-in; serially
+  all pass.
+- Session 3 (2026-12-20 night): 52 pass with `--workers=1` against a local
+  production build (built without `DATABASE_URL`, run with `.env.local`),
+  Eignavakt excluded.
+- Earlier full run 2026-12-20 evening: 47 pass against a local production build
   with the dev DB (Eignavakt titles excluded), then maintenance-plans 3/3.
 
 ## Evaluations (not pass/fail)

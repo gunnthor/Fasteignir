@@ -13,9 +13,13 @@ import {
   activeFilterCount,
   buildConditions,
   DEFAULT_FILTERS,
+  describeSearch,
   MAX_PAGE,
   parseNumber,
+  parseSavedSearch,
   parseSearch,
+  savedSearchKey,
+  savedSearchMatchSql,
   searchQuery,
   searchSql,
 } from "../lib/listing-search";
@@ -235,4 +239,89 @@ test("search SQL is parameterized and capped", () => {
   assert.match(sql, /ORDER BY reduced_pct DESC NULLS LAST/u);
   const all = searchSql(DEFAULT_FILTERS, "all", 50, 0);
   assert.equal(all.params[0], null);
+});
+
+test("saved searches: canonical key without display options, strict validation", () => {
+  const { filters } = parseSearch({
+    pnr: "105, 101",
+    tegund: ["apartment", "house"],
+    verd_fra: "40",
+    verd_til: "69,9",
+    yfir90: "1",
+    rada: "verd_upp",
+    sida: "3",
+    synd: "kort",
+    stada: "allar",
+    othekkt: "1",
+  });
+  const key = savedSearchKey(filters);
+  assert.equal(
+    key,
+    "pnr=105%2C101&tegund=apartment&tegund=house&verd_fra=40&verd_til=69.9&yfir90=1",
+  );
+  const back = parseSavedSearch(key);
+  assert.ok(back);
+  assert.deepEqual(back.types, ["apartment", "house"]);
+  assert.equal(back.priceMax, 69_900_000);
+  assert.equal(savedSearchKey(back), key);
+  // No filters, junk, a non-canonical order or a display option: refused.
+  assert.equal(parseSavedSearch(""), null);
+  assert.equal(parseSavedSearch("rada=verd_upp"), null);
+  assert.equal(parseSavedSearch("pnr=1x5"), null);
+  assert.equal(parseSavedSearch("verd_fra=40&pnr=105"), null);
+  assert.equal(parseSavedSearch("pnr=105&sida=2"), null);
+  assert.equal(parseSavedSearch("pnr=105&" + "x".repeat(700)), null);
+  assert.equal(
+    describeSearch(back),
+    "105, 101 · fjölbýli, sérbýli · 40 m.kr.–69,9 m.kr. · yfir 90 daga á markaði",
+  );
+});
+
+test("saved searches: match SQL ignores status and numbers its parameters", () => {
+  const f = parseSavedSearch("pnr=105&verd_til=60")!;
+  const { where, values } = savedSearchMatchSql(f, "101-229,270-271", 3);
+  assert.match(where, /^\(\$4::int\[\] IS NULL/u);
+  assert.match(where, /status = ANY\(\$6::text\[\]\)/u);
+  assert.deepEqual(values.slice(0, 2), [
+    [101, 270],
+    [229, 271],
+  ]);
+  assert.deepEqual(values[2], [
+    "active",
+    "reserved",
+    "unavailable",
+    "removed",
+    "sold_reported",
+    "sold_confirmed",
+  ]);
+  assert.ok(values.includes(60_000_000));
+  // Every placeholder has a value and nothing user-given is inlined.
+  const used = [...where.matchAll(/\$(\d+)/gu)].map((m) => Number(m[1]));
+  assert.equal(Math.max(...used), 3 + values.length);
+  assert.doesNotMatch(where, /60000000|105/u);
+});
+
+test("estimate and assessment filters: unknown is not false, values are bound", () => {
+  const { filters, errors } = parseSearch({
+    mat_fra: "50",
+    mat_til: "40",
+    fmat_til: "70,5",
+    undir_mati: "1",
+  });
+  assert.equal(errors.length, 1); // swapped range is reported
+  assert.equal(filters.estMin, 40_000_000);
+  assert.equal(filters.estMax, 50_000_000);
+  assert.equal(filters.assessMax, 70_500_000);
+  assert.ok(filters.belowEstimate);
+  assert.equal(activeFilterCount(filters), 4);
+  const { conditions, values } = buildConditions(filters);
+  const below = conditions.find((c) => c.strict.includes("< est_central"))!;
+  assert.match(below.possible, /est_central IS NULL/u);
+  assert.ok(conditions.some((c) => /assessment <= \$\d+/u.test(c.strict)));
+  assert.ok(values.includes(70_500_000));
+  assert.equal(
+    savedSearchKey(filters),
+    "mat_fra=40&mat_til=50&fmat_til=70.5&undir_mati=1",
+  );
+  assert.ok(describeSearch(filters).includes("undir áætluðu verði"));
 });

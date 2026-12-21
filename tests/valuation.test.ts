@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { decodeCSV, normalizeSale } from "../lib/data";
 import {
+  comparableKey,
   estimate,
+  parseExclude,
   sensitivity,
   weightParts,
   comparableWeight,
@@ -197,4 +199,37 @@ test("a sale's comparison group link is bounded and valid", () => {
       .split("#")[0],
   );
   assert.ok(recent.get("to")! <= new Date().toISOString().slice(0, 10));
+});
+
+test("excluded comparables are left out entirely, and the original is unchanged", () => {
+  const all = estimate(rows, subject, asOf);
+  assert.ok(all.available);
+  assert.equal(all.excluded, 0);
+  const top = all.comparables.slice(0, 3).map((c) => comparableKey(c.sale));
+  // An older sale of an excluded property must not take its place.
+  const resale = { ...rows[0], id: "resale", date: shiftMonths(asOf, -28) };
+  const without = estimate([...rows, resale], subject, asOf, {
+    exclude: new Set(top),
+  });
+  assert.ok(without.available);
+  assert.ok(without.excluded >= 3);
+  const keys = without.comparables.map((c) => comparableKey(c.sale));
+  for (const k of top) assert.ok(!keys.includes(k));
+  assert.notEqual(without.central, all.central);
+  assert.deepEqual(estimate(rows, subject, asOf), all);
+  // Excluding everything: no estimate rather than a guess.
+  const none = estimate(rows, subject, asOf, {
+    exclude: new Set(rows.map(comparableKey)),
+  });
+  assert.equal(none.available, false);
+});
+
+test("the exclusion list is validated and bounded", () => {
+  assert.deepEqual([...parseExclude(null)!], []);
+  assert.deepEqual([...parseExclude("2000753,abc-1")!], ["2000753", "abc-1"]);
+  assert.equal(parseExclude("1;DROP"), null);
+  assert.equal(
+    parseExclude(Array.from({ length: 51 }, (_, i) => i).join(",")),
+    null,
+  );
 });

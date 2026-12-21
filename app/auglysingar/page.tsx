@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ListingSearchMap } from "@/components/listing-search-map";
+import { SaveSearch } from "@/components/save-search";
 import styles from "@/components/listing-market.module.css";
 import type { ListingPoint } from "@/components/listings-map";
 import { requireUser } from "@/lib/auth/session";
@@ -13,6 +14,7 @@ import { date, num, percent, year } from "@/lib/format";
 import { observationSpan, readOnly, TYPE_LABEL } from "@/lib/listing-analytics";
 import {
   activeFilterCount,
+  describeSearch,
   LARGE_CUT_PCT,
   LONG_LISTED_DAYS,
   MAP_LIMIT,
@@ -22,6 +24,7 @@ import {
   RECENT_DAYS,
   searchListings,
   listingWindow,
+  savedSearchKey,
   searchOptions,
   searchQuery,
   SORTS,
@@ -48,6 +51,7 @@ const STATUS_LABEL: Record<string, string> = {
   removed: "Ekki lengur auglýst",
   sold_reported: "Seld skv. auglýsanda",
   sold_confirmed: "Sala staðfest",
+  out_of_scope: "Utan vaktaðra póstnúmera",
 };
 
 // Form values in the form's units, with a decimal comma.
@@ -103,7 +107,12 @@ const advancedFilters = (f: SearchFilters) =>
     f.daysMax,
     f.bedroomsMin,
     f.reductionsMin,
+    f.estMin,
+    f.estMax,
+    f.assessMin,
+    f.assessMax,
   ].some((v) => v !== null) ||
+  f.belowEstimate ||
   f.longListed ||
   f.multipleReductions ||
   f.recentCut ||
@@ -215,6 +224,20 @@ function SearchForm({
             names={["ar_fra", "ar_til"]}
           />
           <Range
+            label="Áætlað markaðsverð (m.kr.)"
+            from={f.estMin}
+            to={f.estMax}
+            names={["mat_fra", "mat_til"]}
+            scale={1e6}
+          />
+          <Range
+            label="Fasteignamat (m.kr.)"
+            from={f.assessMin}
+            to={f.assessMax}
+            names={["fmat_fra", "fmat_til"]}
+            scale={1e6}
+          />
+          <Range
             label="Dagar á markaði"
             from={f.daysMin}
             to={f.daysMax}
@@ -269,6 +292,15 @@ function SearchForm({
               <label>
                 <input
                   type="checkbox"
+                  name="undir_mati"
+                  value="1"
+                  defaultChecked={f.belowEstimate}
+                />
+                Ásett verð undir áætluðu markaðsverði
+              </label>
+              <label>
+                <input
+                  type="checkbox"
                   name="othekkt"
                   value="1"
                   defaultChecked={f.includeUnknown}
@@ -287,6 +319,42 @@ function SearchForm({
         <Link href="/auglysingar">Hreinsa síur</Link>
       </div>
     </form>
+  );
+}
+
+// The unit's latest comparable-sales estimate (analytics.property_valuations)
+// next to the asking price; never shown as a bargain.
+function Estimate({ r }: { r: SearchRow }) {
+  if (r.estimate === null)
+    return (
+      <span
+        title={
+          r.fastnum
+            ? "Of fáar sambærilegar sölur eða upplýsingar vantar í skrá"
+            : "Auglýsingin er ekki tengd íbúð í fasteignaskrá"
+        }
+      >
+        —
+      </span>
+    );
+  return (
+    <>
+      <span
+        title={
+          r.estimateLow !== null && r.estimateHigh !== null
+            ? `Bil ${num(r.estimateLow)}–${num(r.estimateHigh)} kr.${r.estimateOn ? `, reiknað ${date(r.estimateOn)}` : ""}`
+            : undefined
+        }
+      >
+        {num(r.estimate)} kr.
+      </span>
+      {r.askVsEstimatePct !== null && (
+        <small>ásett verð {percent(r.askVsEstimatePct)} miðað við mat</small>
+      )}
+      {r.assessment !== null && (
+        <small>fasteignamat {num(r.assessment)} kr.</small>
+      )}
+    </>
   );
 }
 
@@ -312,6 +380,7 @@ function Results({ rows }: { rows: SearchRow[] }) {
               <th scope="col">Stærð</th>
               <th scope="col">Ásett verð</th>
               <th scope="col">Kr./m²</th>
+              <th scope="col">Áætlað verð</th>
               <th scope="col">Byggt</th>
               <th scope="col">Dagar</th>
               <th scope="col">Verðlækkanir</th>
@@ -366,6 +435,9 @@ function Results({ rows }: { rows: SearchRow[] }) {
                   {r.pricePerM2 === null ? "—" : `${num(r.pricePerM2)} kr.`}
                 </td>
                 <td>
+                  <Estimate r={r} />
+                </td>
+                <td>
                   {r.builtYear === null ? "—" : year(r.builtYear)}
                   {r.builtYearSource === "address" && <small>húsið</small>}
                 </td>
@@ -418,6 +490,7 @@ function points(rows: SearchRow[]): ListingPoint[] {
         ppm: r.pricePerM2,
         vsMedian: null,
         image: null,
+        href: r.fastnum ? `/eign/${r.fastnum}` : null,
       },
     }));
 }
@@ -550,6 +623,18 @@ export default async function ListingSearchPage({ searchParams }: Props) {
         </nav>
       </div>
 
+      {filtersOn > 0 ? (
+        <SaveSearch
+          searchKey={savedSearchKey(f)}
+          description={describeSearch(f)}
+        />
+      ) : (
+        <p className="micro">
+          Veldu síur til að geta vistað leitina og fengið tilkynningar um nýjar
+          auglýsingar sem passa við hana.
+        </p>
+      )}
+
       {f.view === "kort" ? (
         <>
           <div className={styles.map} data-testid="listing-map">
@@ -561,7 +646,8 @@ export default async function ListingSearchPage({ searchParams }: Props) {
             {result.total > MAP_LIMIT
               ? ` (fyrstu ${num(MAP_LIMIT)} í valinni röð)`
               : ""}
-            . Smelltu á punkt til að opna auglýsinguna.
+            . Smelltu á punkt til að opna síðu eignarinnar, eða auglýsinguna
+            þegar hún er ekki tengd íbúð í fasteignaskrá.
           </p>
         </>
       ) : result.rows.length ? (
@@ -605,11 +691,15 @@ export default async function ListingSearchPage({ searchParams }: Props) {
 
       <p className="micro">
         Ásett verð úr auglýsingum (fasteignir.visir.is), ekki kaupverð. Kaupverð
-        kemur aðeins úr kaupskrá HMS. Byggingarár úr fasteignaskrá: íbúðarinnar
-        ef auglýsingin er tengd henni, annars hússins (merkt „húsið“) ef allar
-        íbúðir þess eru jafngamlar. Svefnherbergi og stærð eru eins og
-        auglýsandi gefur upp. Eignir utan póstnúmera sem fylgst er með eru ekki
-        sýndar.
+        kemur aðeins úr kaupskrá HMS. Áætlað verð er nýjasta samanburðarmat
+        íbúðarinnar úr þinglýstum sölum (sama aðferð og í{" "}
+        <Link href="/verdmat">verðmati</Link>), aðeins fyrir auglýsingar sem eru
+        tengdar íbúð í fasteignaskrá. Það þekkir ekki ástand eða endurbætur, og
+        ásett verð undir mati er ekki vísbending um góð kaup, aðeins ástæða til
+        að skoða nánar. Byggingarár úr fasteignaskrá: íbúðarinnar ef auglýsingin
+        er tengd henni, annars hússins (merkt „húsið“) ef allar íbúðir þess eru
+        jafngamlar. Svefnherbergi og stærð eru eins og auglýsandi gefur upp.
+        Eignir utan póstnúmera sem fylgst er með eru ekki sýndar.
       </p>
     </main>
   );

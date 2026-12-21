@@ -10,6 +10,7 @@ import {
   quantile,
 } from "../lib/data";
 import { buildPropertyIndex } from "../lib/properties";
+import { flagDuplicates, flagExtremePpm } from "../lib/sale-cleaning";
 import { buildHistoryIndex, packHistory } from "../lib/history";
 import { buildHousing, type Housing } from "../lib/housing";
 import {
@@ -140,27 +141,7 @@ async function main() {
   }
   const today = new Date().toISOString().slice(0, 10);
   const rows = csv.records.map((r) => normalizeSale(r, today));
-  const ids = new Map<string, number>(),
-    documents = new Map<string, number>();
-  for (const r of csv.records) {
-    ids.set(r.faerslunumer, (ids.get(r.faerslunumer) ?? 0) + 1);
-    const key = r.emnr + "|" + r.skjalanumer;
-    documents.set(key, (documents.get(key) ?? 0) + 1);
-  }
-  // Same FASTNUM, contract date and price under a second document number: most
-  // likely one sale registered twice. Keep the earliest FAERSLUNUMER only.
-  const twins = new Set<number>(),
-    firstOf = new Map<string, string>();
-  [...rows.keys()]
-    .sort((a, b) => +rows[a].id - +rows[b].id)
-    .forEach((i) => {
-      const s = rows[i];
-      if (!s.date || s.price <= 0) return;
-      const key = `${s.propertyId}|${s.date}|${s.price}`,
-        first = firstOf.get(key);
-      if (first === undefined) firstOf.set(key, s.id);
-      else if (first !== s.id) twins.add(i);
-    });
+  flagDuplicates(rows, csv.records);
   const locationCache = new Map<
     string,
     Pick<
@@ -173,13 +154,7 @@ async function main() {
     >
   >();
   for (let i = 0; i < rows.length; i++) {
-    const s = rows[i],
-      raw = csv.records[i];
-    if ((ids.get(s.id) ?? 0) > 1) s.reasons.push("duplicate_id");
-    if ((documents.get(raw.emnr + "|" + raw.skjalanumer) ?? 0) > 1)
-      s.reasons.push("multiple_rows_per_document");
-    if (twins.has(i)) s.reasons.push("probable_duplicate_registration");
-    s.usable = !s.reasons.length;
+    const s = rows[i];
     if (!s.capital) continue;
     const key = s.heinum + "|" + s.municipality;
     if (!locationCache.has(key)) {
@@ -232,31 +207,7 @@ async function main() {
     Object.assign(s, locationCache.get(key));
   }
   // Flag distribution tails within municipality/year/type. No arbitrary global price cutoff.
-  const cohorts = new Map<string, Sale[]>();
-  for (const s of rows.filter((s) => s.usable)) {
-    const key = `${s.municipality}|${s.year}|${s.type}`;
-    const list = cohorts.get(key) ?? [];
-    list.push(s);
-    cohorts.set(key, list);
-  }
-  const fences: Record<string, { n: number; lower: number; upper: number }> =
-    {};
-  for (const [key, sales] of cohorts) {
-    if (sales.length < 30) continue;
-    const logs = sales.map((s) => Math.log(s.ppm)),
-      q1 = quantile(logs, 0.25)!,
-      q3 = quantile(logs, 0.75)!,
-      iqr = q3 - q1;
-    if (iqr === 0) continue;
-    const lower = Math.exp(q1 - 3 * iqr),
-      upper = Math.exp(q3 + 3 * iqr);
-    fences[key] = { n: sales.length, lower, upper };
-    for (const s of sales)
-      if (s.ppm < lower || s.ppm > upper) {
-        s.reasons.push("extreme_local_ppm");
-        s.usable = false;
-      }
-  }
+  const fences = flagExtremePpm(rows);
   const count = (key: (s: Sale) => string) =>
     Object.fromEntries(
       [...new Set(rows.map(key))].map((k) => [

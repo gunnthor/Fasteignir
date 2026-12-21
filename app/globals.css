@@ -2623,6 +2623,55 @@ input::placeholder {
 }
 .comparable-list > li {
   border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.comparable-exclude {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 0 0;
+  align-self: start;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+.comparable-excluded details {
+  opacity: 0.5;
+}
+.comparable-excluded .comparable-name strong {
+  text-decoration: line-through;
+}
+.comparable-rerun {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  margin-top: 12px;
+}
+.own-assumptions {
+  margin-top: 26px;
+}
+.own-assumptions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px 16px;
+  margin: 12px 0;
+}
+.own-assumptions-grid label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--font-small);
+  color: var(--muted);
+}
+.own-assumptions-grid input {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
 }
 .comparable-list summary {
   display: grid;

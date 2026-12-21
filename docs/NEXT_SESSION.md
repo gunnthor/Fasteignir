@@ -1,8 +1,10 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D18). All work is committed (177a074, pushed) except
-the local-only MASTER_PROMPT.md / CONTINUE_PROMPT.md (public repo). On
+docs/DECISIONS.md (D1–D22). Sessions 1–2 are committed (177a074, af90a2a,
+pushed); **session 3's work is in the working tree, not committed and not
+deployed** (see "Session 3" below). MASTER_PROMPT.md / CONTINUE_PROMPT.md
+stay local-only (public repo). On
 2026-12-20 the database and worker were installed on the Hetzner server
 (`/opt/fasteign-worker`, PostgreSQL 16 on localhost:55432; see
 docs/HETZNER_DEPLOYMENT.md). Later that day the website was deployed from the
@@ -16,6 +18,29 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## Session 3 (2026-12-20 night) — done locally, NOT committed or deployed
+
+- Saved advertisement searches as watches (D21): /auglysingar "Vista leit",
+  notifications_generate matches them; listed on Mínar eignir.
+- Migration 0012 + sync: listings outside the scope become `out_of_scope`
+  (D19). Local sync 22:14 UTC moved 5 623.
+- Migration 0013 + job `valuations_refresh` (daily, runOrder 45): valuation
+  history in `analytics.property_valuations` from raw Kaupskrá (D20);
+  lib/sale-cleaning.ts now shared with scripts/fetch-kaupskra.ts.
+- /auglysingar: estimated value, fasteignamat and "below estimate" filters,
+  sort, estimate column; map popups open /eign when matched.
+- /verdmat: exclude comparables and recalculate; own scenario assumptions (D22).
+- /eign: Verðmatssaga. Mínar eignir: estimate column, purchase price/date,
+  ownership % (migration 0014), notes, link to the property's plan.
+- Tests: npm test 266, test:db 44, browser 52 with `--workers=1` (parallel
+  runs time out at sign-in), new tests/browser/session3.spec.ts.
+- To deploy (needs the owner's approval): commit, push the worker
+  (`deploy/worker/push-worker.sh`; its installer applies 0012–0014 and syncs
+  job definitions), then the site (`deploy/push.sh`). On the server the first
+  listings sync — if Vísir runs there at all — will not move anything (the
+  server never stored out-of-scope listings); `valuations_refresh` has no
+  index there (Hagstofa blocked), so its model is `comparables-v1`.
 
 ## Local environment
 
@@ -51,24 +76,32 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 
 ## Highest-priority unfinished work
 
+0. Ask the owner to approve committing/pushing and deploying session 3, then
+   verify on the server: migrations 0012–0014, `valuations_refresh` run,
+   /auglysingar and /eign against the live database (read-only tests).
 1. Check the server's first unattended runs (`journalctl -u 'fasteign-worker@*'`, `ops.job_runs`;
    daily 04:40, backup 03:35 UTC) — the first daily Kaupskrá run with the
    postcode scope is 2026-12-21 04:41 UTC.
 2. Keep syncing listings locally (or decide where Vísir runs) so days on
    market, removals and reductions accumulate; re-check /markadur and
    /auglysingar after a week.
-3. Listing search gaps (§15): estimated value vs asking, assessment,
-   renovation/maintenance filters, custom map areas, saved searches and
-   search notifications over DB listings; map popups should link to /eign.
-4. Out-of-scope listings stored before D14 stay `active` forever in
-   core.listings (analytics filter them out). Decide: end them with an
-   `out_of_scope` status in a new migration, or leave them.
+3. Listing search gaps (§15) left: renovation and maintenance filters,
+   custom map-drawn areas, distance from a location, favourites/sharing.
+   Done in session 3: estimate/assessment filters, saved searches and
+   notifications, map popups to /eign.
+4. (Done in session 3: out-of-scope listings, D19.)
 5. (Done in session 2: Staðfangaskrá now resolves rejections that no longer
    occur; tests/db/stadfangaskra.test.ts.)
-6. Valuation (§8.4): comparable exclusion and assumption adjustments on the
-   DB path, valuation history table, scenario adjustments.
-7. Maintenance: document upload (inspection reports, quotes), Mínar eignir
-   link per owned property to its plan.
+6. Valuation (§8.4/§9): history chart (table now), "meaningful valuation
+   change" notifications from analytics.property_valuations, asking vs
+   estimate on /eign, saving own assumptions/exclusions. Done in session 3:
+   exclusion, own scenarios, history table and job.
+7. Mínar eignir / maintenance: document uploads (PDF, images, CSV, Excel;
+   needs a storage decision — database bytea with size caps is simplest and
+   is backed up), personal corrections of register facts, nearby recent sales
+   and active listings (§18). Done: plan link per property, purchase details.
+8. /verdmat property lookup still prefills bundle-contract areas from the
+   file snapshot (KNOWN_ISSUES); consider the same guard as D20.
 
 ## Open questions for the owner
 

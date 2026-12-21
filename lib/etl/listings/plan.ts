@@ -13,7 +13,8 @@ export type StoredListing = {
     | "unavailable"
     | "removed"
     | "sold_reported"
-    | "sold_confirmed";
+    | "sold_confirmed"
+    | "out_of_scope";
   payloadHash: string;
   currentPrice: number | null;
   lastSeenAt: string;
@@ -176,6 +177,9 @@ export function planSync(
         event: "seen_again",
         detail: { missingRuns: old.missingRuns },
       });
+    else if (old.status === "out_of_scope")
+      // Back inside a widened postcode scope: followed again from here.
+      events.push({ event: "seen_again", detail: { outOfScope: true } });
     if (next === "reserved" && old.status !== "reserved")
       events.push({ event: "reserved" });
     if (next === "sold_reported" && old.status !== "sold_reported")
@@ -219,7 +223,12 @@ export function planSync(
     (Date.parse(now) - Date.parse(t)) / 3_600_000;
   for (const s of stored) {
     if (present.has(s.providerListingId)) continue;
-    if (s.status === "removed" || s.status === "sold_confirmed") continue;
+    if (
+      s.status === "removed" ||
+      s.status === "sold_confirmed" ||
+      s.status === "out_of_scope"
+    )
+      continue;
     const missingRuns = s.missingRuns + 1;
     let status: StoredListing["status"] = s.status;
     let event: ListingEvent | null = null;

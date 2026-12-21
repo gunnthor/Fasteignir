@@ -2,12 +2,14 @@
 import { refresh } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { getPool } from "@/lib/db/pool";
+import { parseNumber } from "@/lib/listing-search";
 import {
   addProperty,
   addWatch,
   markRead,
   removeProperty,
   removeWatch,
+  updatePropertyDetails,
   type Relation,
   type WatchType,
 } from "@/lib/app/user-data";
@@ -104,4 +106,37 @@ export async function followProperty(form: FormData) {
   await addProperty(getPool(), user.userId, fastnum, "following", null);
   await addWatch(getPool(), user.userId, "property", fastnum, null, "daily");
   refresh();
+}
+
+// Purchase price, date, ownership share and private notes of one property.
+export async function updatePropertyDetailsAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const user = await requireUser("/minar-eignir");
+  const optional = (k: string, label: string) => {
+    const raw = text(form, k);
+    if (!raw) return null;
+    const n = parseNumber(raw);
+    if (n === null) throw Error(`Ógilt gildi í „${label}“.`);
+    return n;
+  };
+  try {
+    const price = optional("purchase_price", "Kaupverð");
+    await updatePropertyDetails(
+      getPool(),
+      user.userId,
+      Number(text(form, "id")),
+      {
+        purchasePrice: price === null ? null : Math.round(price),
+        purchaseDate: text(form, "purchase_date") || null,
+        ownershipPct: optional("ownership_pct", "Eignarhlutur"),
+        notes: text(form, "notes") || null,
+      },
+    );
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  refresh();
+  return { ok: "Vistað." };
 }

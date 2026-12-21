@@ -6,6 +6,7 @@ import type { Estimate } from "@/lib/analytics";
 import { date, money, num, ppm } from "@/lib/format";
 import { unitLabel } from "@/lib/units";
 import { PropertyLookup } from "./property-lookup";
+import { OwnAssumptions } from "./valuation-assumptions";
 import type { PropertyRecord } from "@/lib/properties";
 import {
   Comparables,
@@ -286,7 +287,16 @@ export function Estimator() {
                         scenarios={result.scenarios}
                       />
                     )}
-                    <Comparables result={result} subject={subject} />
+                    <Comparables
+                      key={`c${JSON.stringify(subject)}`}
+                      result={result}
+                      subject={subject}
+                    />
+                    <OwnAssumptions
+                      key={`a${JSON.stringify(subject)}`}
+                      central={result.central}
+                      propertyId={subject.propertyId}
+                    />
                     <nav className="context-links" aria-label="Skoða nánar">
                       <h3>Skoða markaðinn í kring</h3>
                       <Link

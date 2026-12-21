@@ -20,6 +20,9 @@ export type ListingPoint = GeoJSON.Feature<
     ppm: number | null;
     vsMedian: number | null;
     image: string | null;
+    // Our own page for the property (/eign/…) when the listing is matched to
+    // a registered unit; otherwise the popup links to the advertisement.
+    href?: string | null;
   }
 >;
 
@@ -306,9 +309,12 @@ function popupContent(items: ListingPoint["properties"][]) {
   root.className = "sale-popup listing-popup";
   for (const p of items.slice(0, 6)) {
     const a = document.createElement("a");
-    a.href = `${LISTING_SOURCE}/property/${p.id}`;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
+    if (p.href) a.href = p.href;
+    else {
+      a.href = `${LISTING_SOURCE}/property/${p.id}`;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+    }
     a.className = "listing-popup-item";
     if (p.image && items.length === 1) {
       const img = document.createElement("img");
@@ -342,7 +348,11 @@ function popupContent(items: ListingPoint["properties"][]) {
     root.append(more);
   }
   const link = document.createElement("small");
-  link.textContent = "Opnast á fasteignir.visir.is";
+  link.textContent = items.every((p) => p.href)
+    ? "Opnast á síðu eignarinnar"
+    : items.some((p) => p.href)
+      ? "Tengdar eignir opnast á síðu eignarinnar, aðrar á fasteignir.visir.is"
+      : "Opnast á fasteignir.visir.is";
   root.append(link);
   return root;
 }
