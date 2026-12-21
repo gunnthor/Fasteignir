@@ -125,3 +125,40 @@
 .wrap {
   flex-wrap: wrap;
 }
+/* Framkvæmdasaga review and entry (D29). */
+.form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+  align-items: end;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 28px;
+}
+.form > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.form label {
+  display: grid;
+  gap: 4px;
+  font-size: var(--font-small);
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 14px;
+  font-size: var(--font-small);
+}
+.filters a[aria-current="true"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.note {
+  width: 11em;
+}
+.section {
+  margin: 0 0 24px;
+}

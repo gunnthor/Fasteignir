@@ -91,7 +91,7 @@ export const runEvents = (runId: number) =>
 
 export const counts = async () =>
   (
-    await q<Record<string, number>>(`
+    await q<Record<string, unknown>>(`
     SELECT
       (SELECT count(*)::int FROM core.addresses WHERE removed_batch_id IS NULL) AS addresses,
       (SELECT count(*)::int FROM core.buildings) AS buildings,
@@ -106,8 +106,20 @@ export const counts = async () =>
       (SELECT count(*)::int FROM core.renovation_events) AS renovation_events,
       (SELECT count(*)::int FROM core.index_values) AS index_values,
       (SELECT count(*)::int FROM app.users WHERE status = 'active') AS users,
-      (SELECT count(*)::int FROM app.notification_outbox WHERE status IN ('pending', 'failed')) AS outbox_pending`)
-  )[0];
+      (SELECT count(*)::int FROM app.notification_outbox WHERE status IN ('pending', 'failed')) AS outbox_pending,
+      (SELECT count(*)::int FROM core.listings WHERE status IN ('removed', 'sold_reported', 'sold_confirmed') AND NOT fixture)
+        AS historical_listings,
+      (SELECT count(DISTINCT property_key)::int FROM core.listings WHERE match_status IN ('auto_accepted', 'accepted') AND NOT fixture)
+        AS matched_properties,
+      (SELECT count(*)::int FROM ops.job_runs WHERE status = 'failed' AND started_at > now() - interval '24 hours') AS failed_runs_24h,
+      (SELECT count(*)::int FROM ops.job_requests WHERE status IN ('pending', 'started')) AS pending_requests,
+      pg_database_size(current_database())::float8 AS database_bytes,
+      (SELECT max(contract_date)::text FROM core.transactions WHERE removed_batch_id IS NULL) AS latest_contract,
+      (SELECT max(last_seen_at) FROM core.listings WHERE NOT fixture) AS latest_listing_seen`)
+  )[0] as Record<string, number> & {
+    latest_contract: string | null;
+    latest_listing_seen: string | null;
+  };
 
 export const reconciliation = () =>
   q<{
@@ -320,3 +332,128 @@ export const assumptionOverrides = () =>
       u.email AS updated_by_email
     FROM core.maintenance_assumptions m LEFT JOIN app.users u ON u.user_id = m.updated_by
     ORDER BY m.component`);
+
+// Verðmatslíkön: the stored valuations (latest per unit) and how they
+// compared with sales registered afterwards.
+export const valuationSummary = async () =>
+  (
+    await q<{
+      units: number;
+      available: number;
+      moderate: number;
+      low: number;
+      latest: string | null;
+      rows: number;
+      rows_week: number;
+    }>(`
+      WITH latest AS (
+        SELECT DISTINCT ON (fastnum) * FROM analytics.property_valuations ORDER BY fastnum, valued_on DESC, valuation_id DESC)
+      SELECT count(*)::int AS units, count(*) FILTER (WHERE available)::int AS available,
+        count(*) FILTER (WHERE available AND confidence = 'moderate')::int AS moderate,
+        count(*) FILTER (WHERE available AND confidence = 'low')::int AS low,
+        max(valued_on)::text AS latest,
+        (SELECT count(*)::int FROM analytics.property_valuations) AS rows,
+        (SELECT count(*)::int FROM analytics.property_valuations WHERE created_at > now() - interval '7 days') AS rows_week
+      FROM latest`)
+  )[0];
+
+export const valuationModels = () =>
+  q<{ model: string; units: number; available: number; latest: string }>(`
+    SELECT model, count(DISTINCT fastnum)::int AS units, count(DISTINCT fastnum) FILTER (WHERE available)::int AS available,
+      max(valued_on)::text AS latest
+    FROM analytics.property_valuations GROUP BY model ORDER BY latest DESC, model`);
+
+export const valuationGaps = () =>
+  q<{ reason: string; units: number }>(`
+    SELECT reason, count(*)::int AS units FROM (
+      SELECT DISTINCT ON (fastnum) reason, available FROM analytics.property_valuations
+      ORDER BY fastnum, valued_on DESC, valuation_id DESC) v
+    WHERE NOT available GROUP BY reason ORDER BY units DESC, reason`);
+
+export type ValuationOutcome = {
+  fastnum: string;
+  address: string | null;
+  property_type: string | null;
+  postcode: string | null;
+  sold_on: string;
+  actual: number;
+  valued_on: string;
+  model: string;
+  central: number;
+  low: number | null;
+  high: number | null;
+};
+// Single-property sales suitable for valuation, each paired with the newest
+// available valuation of the unit made on or before the contract date (and
+// at most a year before): a valuation never saw the sale it is compared with.
+export const valuationOutcomes = (limit = 2000) =>
+  q<ValuationOutcome>(
+    `SELECT tp.fastnum, tp.address_text AS address, tp.property_type, tp.postcode, t.contract_date::text AS sold_on,
+       t.price_isk::float8 AS actual, v.valued_on::text AS valued_on, v.model, v.central::float8 AS central,
+       v.low::float8 AS low, v.high::float8 AS high
+     FROM core.transactions t
+     JOIN core.transaction_properties tp USING (faerslunumer)
+     JOIN LATERAL (
+       SELECT * FROM analytics.property_valuations v
+       WHERE v.fastnum = tp.fastnum AND v.available AND v.valued_on <= t.contract_date
+         AND v.valued_on > t.contract_date - 365
+       ORDER BY v.valued_on DESC, v.valuation_id DESC LIMIT 1) v ON true
+     WHERE t.removed_batch_id IS NULL AND t.property_count = 1 AND t.suitable_for_valuation AND t.price_isk > 0
+     ORDER BY t.contract_date DESC, t.faerslunumer DESC LIMIT $1`,
+    [limit],
+  );
+
+// Tilkynningar: watches, generated notifications and the e-mail outbox.
+export const notificationSummary = async () =>
+  (
+    await q<{
+      watches: number;
+      watchers: number;
+      week: number;
+      month: number;
+      unread: number;
+      email_enabled: boolean;
+    }>(`
+      SELECT (SELECT count(*)::int FROM app.watchlist_items WHERE active) AS watches,
+        (SELECT count(DISTINCT user_id)::int FROM app.watchlist_items WHERE active) AS watchers,
+        (SELECT count(*)::int FROM app.notifications WHERE created_at > now() - interval '7 days') AS week,
+        (SELECT count(*)::int FROM app.notifications WHERE created_at > now() - interval '30 days') AS month,
+        (SELECT count(*)::int FROM app.notifications WHERE read_at IS NULL) AS unread,
+        coalesce((SELECT value = 'true'::jsonb FROM ops.system_settings WHERE key = 'notifications.email_enabled'), false)
+          AS email_enabled`)
+  )[0];
+
+export const watchBreakdown = () =>
+  q<{ target_type: string; frequency: string; watches: number }>(`
+    SELECT target_type, frequency, count(*)::int AS watches FROM app.watchlist_items WHERE active
+    GROUP BY 1, 2 ORDER BY 1, 2`);
+
+export const notificationKinds = () =>
+  q<{ kind: string; week: number; month: number; latest: string }>(`
+    SELECT kind, count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS week, count(*)::int AS month,
+      max(created_at) AS latest
+    FROM app.notifications WHERE created_at > now() - interval '30 days' GROUP BY kind ORDER BY month DESC, kind`);
+
+export const outboxSummary = () =>
+  q<{ status: string; n: number; latest: string }>(`
+    SELECT status, count(*)::int AS n, max(created_at) AS latest FROM app.notification_outbox GROUP BY status
+    ORDER BY array_position(ARRAY['failed', 'sending', 'pending', 'sent', 'suppressed'], status)`);
+
+export type OutboxRow = {
+  outbox_id: number;
+  to_address: string;
+  subject: string;
+  kind: string;
+  status: string;
+  attempts: number;
+  last_error: string | null;
+  created_at: string;
+  next_attempt_at: string;
+  sent_at: string | null;
+};
+export const outbox = (status: string | null, limit = 100) =>
+  q<OutboxRow>(
+    `SELECT outbox_id, to_address, subject, kind, status, attempts, last_error, created_at, next_attempt_at, sent_at
+     FROM app.notification_outbox WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC, outbox_id DESC LIMIT $2`,
+    [status, limit],
+  );

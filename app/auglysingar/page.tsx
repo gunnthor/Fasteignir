@@ -14,6 +14,17 @@ import { databaseConfigured, getPool } from "@/lib/db/pool";
 import { date, num, percent, year } from "@/lib/format";
 import { observationSpan, readOnly, TYPE_LABEL } from "@/lib/listing-analytics";
 import { areaParam } from "@/lib/search-area";
+import { COMPONENT } from "@/lib/listing-renovations";
+import {
+  MAINTENANCE_LEVELS,
+  MAINTENANCE_PARTS,
+} from "@/lib/maintenance-filters";
+import {
+  MAJOR_WORKS_YEARS,
+  RENOVATION_GROUPS,
+  RENOVATION_YEARS,
+  type RenovationGroup,
+} from "@/lib/renovation-filters";
 import {
   activeFilterCount,
   describeSearch,
@@ -33,6 +44,12 @@ import {
   searchQuery,
   SORTS,
   STATUSES,
+  AREA_MISMATCH_PCT,
+  DUE_SOON_YEARS,
+  ESTIMATE_GAP_PCT,
+  investigationReasons,
+  NEARBY_SALE_DAYS,
+  type DuePart,
   type SearchFilters,
   type SearchRow,
 } from "@/lib/listing-search";
@@ -107,6 +124,8 @@ const advancedFilters = (f: SearchFilters) =>
     f.ppmMax,
     f.builtMin,
     f.builtMax,
+    f.floorMin,
+    f.floorMax,
     f.daysMin,
     f.daysMax,
     f.bedroomsMin,
@@ -117,10 +136,133 @@ const advancedFilters = (f: SearchFilters) =>
     f.assessMax,
   ].some((v) => v !== null) ||
   f.belowEstimate ||
+  f.nearbySale ||
+  f.investigate ||
   f.longListed ||
   f.multipleReductions ||
   f.recentCut ||
   f.includeUnknown;
+
+const renovationFilters = (f: SearchFilters) =>
+  f.renovation.works.length > 0 ||
+  f.renovation.major ||
+  f.renovation.unknownHistory ||
+  f.maintenance !== null;
+
+// Major parts at their typical service life by age (D30), compactly.
+function dueText(due: DuePart[]) {
+  const now = due.filter((d) => d.inYears <= 0);
+  const soon = due.filter((d) => d.inYears > 0);
+  const names = (list: DuePart[]) =>
+    list.map((d) => RENOVATION_GROUPS[d.group].short).join(", ");
+  const head =
+    now.length === MAINTENANCE_PARTS.length
+      ? "Allir helstu byggingarhlutar komnir á endingartíma skv. aldri"
+      : now.length
+        ? `Á endingartíma skv. aldri: ${names(now)}`
+        : "";
+  const tail = soon.length
+    ? `${head ? "; " : "Skv. aldri "}innan ${DUE_SOON_YEARS} ára: ${names(soon)}`
+    : "";
+  return head + tail;
+}
+
+// §12: one choice per kind of work; unknown history is never "not renovated".
+function RenovationFields({ f }: { f: SearchFilters }) {
+  const chosen = (g: RenovationGroup) =>
+    f.renovation.works.find((w) => w.group === g);
+  return (
+    <details
+      className={styles.more}
+      open={renovationFilters(f)}
+      data-testid="renovation-filters"
+    >
+      <summary>Framkvæmdasaga og viðhald</summary>
+      <p className="micro">
+        Framkvæmdir sem fundust í auglýsingum eða voru skráðar og staðfestar.
+        Eign án upplýsinga telst óþekkt, ekki óendurnýjuð; hakaðu við „Taka með
+        eignir þar sem gögn vantar“ til að sjá þær líka.
+      </p>
+      <div className={styles.moreGrid}>
+        {(Object.keys(RENOVATION_GROUPS) as RenovationGroup[]).map((g) => {
+          const c = chosen(g);
+          return (
+            <label key={g}>
+              {RENOVATION_GROUPS[g].label}
+              <select
+                name="framkv"
+                defaultValue={c ? `${g}:${c.years}` : ""}
+                aria-label={RENOVATION_GROUPS[g].label}
+              >
+                <option value="">Skiptir ekki máli</option>
+                {RENOVATION_YEARS.map((y) => (
+                  <option key={y} value={`${g}:${y}`}>
+                    {y ? `síðustu ${y} ár` : "einhvern tíma"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          );
+        })}
+        <label className={styles.wide}>
+          Áætluð viðhaldsþörf
+          <select name="vidhald" defaultValue={f.maintenance ?? ""}>
+            <option value="">Skiptir ekki máli</option>
+            {(
+              Object.entries(MAINTENANCE_LEVELS) as [
+                keyof typeof MAINTENANCE_LEVELS,
+                (typeof MAINTENANCE_LEVELS)[keyof typeof MAINTENANCE_LEVELS],
+              ][]
+            ).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}: {v.long.toLowerCase()}
+              </option>
+            ))}
+          </select>
+          <small className="micro">
+            Áætlað út frá byggingarári og skráðum framkvæmdum á móti almennum
+            forsendum um endingartíma, ekki kostnaði; helstu byggingarhlutar eru
+            þak, gluggar, lagnir, dren, ytra byrði, rafmagn og hitakerfi.
+            Framkvæmdir sem enginn hefur skráð gera þörfina minni en hér sýnist.
+          </small>
+        </label>
+        <fieldset className={styles.wide}>
+          <legend>Nánar</legend>
+          <div className={styles.checks}>
+            <label>
+              <input
+                type="checkbox"
+                name="framkv_helstu"
+                value="1"
+                defaultChecked={f.renovation.major}
+              />
+              Helstu framkvæmdir að baki (þak, gluggar og lagnir síðustu{" "}
+              {MAJOR_WORKS_YEARS} ár)
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                name="framkv_othekkt"
+                value="1"
+                defaultChecked={f.renovation.unknownHistory}
+              />
+              Óþekkt framkvæmdasaga
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                name="framkv_stadfest"
+                value="1"
+                defaultChecked={f.renovation.verifiedOnly}
+              />
+              Aðeins staðfestar upplýsingar
+            </label>
+          </div>
+        </fieldset>
+      </div>
+    </details>
+  );
+}
 
 function SearchForm({
   f,
@@ -262,6 +404,12 @@ function SearchForm({
             names={["ar_fra", "ar_til"]}
           />
           <Range
+            label="Hæð (0 = kjallari, 1 = 1. hæð)"
+            from={f.floorMin}
+            to={f.floorMax}
+            names={["haed_fra", "haed_til"]}
+          />
+          <Range
             label="Áætlað markaðsverð (m.kr.)"
             from={f.estMin}
             to={f.estMax}
@@ -339,6 +487,26 @@ function SearchForm({
               <label>
                 <input
                   type="checkbox"
+                  name="sala_husi"
+                  value="1"
+                  defaultChecked={f.nearbySale}
+                />
+                Önnur eign í sama húsi seld síðustu {NEARBY_SALE_DAYS} daga
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  name="athuga"
+                  value="1"
+                  defaultChecked={f.investigate}
+                />
+                Þarfnast nánari skoðunar (stærð víkur {AREA_MISMATCH_PCT} % eða
+                meira frá fasteignaskrá, eða ásett verð {ESTIMATE_GAP_PCT} % eða
+                meira frá áætluðu verði)
+              </label>
+              <label>
+                <input
+                  type="checkbox"
                   name="othekkt"
                   value="1"
                   defaultChecked={f.includeUnknown}
@@ -349,6 +517,7 @@ function SearchForm({
           </fieldset>
         </div>
       </details>
+      <RenovationFields f={f} />
       {f.view === "kort" && <input type="hidden" name="synd" value="kort" />}
       <div className={styles.actions}>
         <button className={styles.primary} type="submit">
@@ -441,6 +610,27 @@ function Results({ rows }: { rows: SearchRow[] }) {
                     >
                       {num(r.ads)} auglýsingar
                     </span>
+                  )}
+                  {investigationReasons(r).length > 0 && (
+                    <small data-testid="investigate">
+                      Athugið: {investigationReasons(r).join("; ")}
+                    </small>
+                  )}
+                  {r.maintenanceDue && r.maintenanceDue.length > 0 && (
+                    <small data-testid="maintenance-due">
+                      {dueText(r.maintenanceDue)}
+                    </small>
+                  )}
+                  {r.renovations.length > 0 && (
+                    <small data-testid="known-works">
+                      Framkvæmdir:{" "}
+                      {r.renovations
+                        .map(
+                          (w) =>
+                            `${COMPONENT[w.component as keyof typeof COMPONENT] ?? w.component}${w.year ? ` ${w.year}` : ""}${w.verified ? " (staðfest)" : ""}`,
+                        )
+                        .join(", ")}
+                    </small>
                   )}
                   <small>
                     {[r.postcode, r.municipality].filter(Boolean).join(" ")}

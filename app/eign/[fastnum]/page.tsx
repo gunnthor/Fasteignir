@@ -42,8 +42,24 @@ export default async function PropertyHistoryPage({ params }: Props) {
       propertyRecord(id),
     ]);
   if (!history) notFound();
+  // Sections in page order; only those that render (§19 navigation).
+  const sections: [string, string][] = [
+    ...(unit ? ([["unit-title", "Eining"]] as [string, string][]) : []),
+    ["kaupsaga", "Kaupsaga"],
+    ...(record
+      ? ([
+          ["auglysingar", "Auglýsingar"],
+          ["framkvaemdir", "Framkvæmdir"],
+          ...(record.valuations.length ? [["verdmatssaga", "Verðmat"]] : []),
+          ...(record.assessments.length
+            ? [["fasteignamat", "Fasteignamat"]]
+            : []),
+        ] as [string, string][])
+      : []),
+    ["building-history-title", "Saga hússins"],
+  ];
   return (
-    <SalesHistory history={history} unit={unit}>
+    <SalesHistory history={history} unit={unit} sections={sections}>
       {record && (
         <PropertyDbSections fastnum={history.propertyId} record={record} />
       )}

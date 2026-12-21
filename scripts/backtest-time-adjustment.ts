@@ -11,38 +11,24 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import { estimate, shiftMonths, type TimeIndex } from "../lib/analytics";
-import { median } from "../lib/data";
 import { closePool, getPool } from "../lib/db/pool";
+import { accuracy } from "../lib/valuation-accuracy";
 import type { Sale } from "../lib/types";
 
 type Result = {
   variant: string;
   type: string;
   quarter: string;
+  postcode: string;
   actual: number;
   central: number | null;
   low: number | null;
   high: number | null;
 };
 
-function metrics(results: Result[]) {
-  const ok = results.filter((r) => r.central !== null);
-  const ape = ok.map((r) => (Math.abs(r.central! - r.actual) / r.actual) * 100);
-  const signed = ok.map((r) => ((r.central! - r.actual) / r.actual) * 100);
-  return {
-    tested: results.length,
-    estimated: ok.length,
-    medianAbsolutePercentageError: median(ape),
-    within10Percent: ok.length
-      ? ape.filter((e) => e <= 10).length / ok.length
-      : null,
-    medianSignedPercentageError: median(signed),
-    bandCoverage: ok.length
-      ? ok.filter((r) => r.actual >= r.low! && r.actual <= r.high!).length /
-        ok.length
-      : null,
-  };
-}
+// MASTER_PROMPT §8.3 metrics (lib/valuation-accuracy.ts), grouped by type,
+// period and postcode below.
+const metrics = accuracy;
 
 async function loadIndex(series: string): Promise<TimeIndex> {
   const r = await getPool().query<{ period: string; value: number }>(
@@ -106,6 +92,7 @@ async function main() {
           variant,
           type: s.type,
           quarter: start.slice(0, 7),
+          postcode: s.postcode,
           actual: s.price,
           central: r.available ? r.central : null,
           low: r.available ? r.low : null,
@@ -115,15 +102,22 @@ async function main() {
     }
     console.error(`${start}: ${test.length} test sales`);
   }
-  const by = (variant: string, key?: "type" | "quarter") =>
+  const by = (variant: string, key?: "type" | "quarter" | "postcode") =>
     key
       ? Object.fromEntries(
-          [...new Set(results.map((r) => r[key]))].map((k) => [
-            k,
-            metrics(
-              results.filter((r) => r.variant === variant && r[key] === k),
+          [...new Set(results.map((r) => r[key]))]
+            .sort()
+            .map((k) => [
+              k,
+              metrics(
+                results.filter((r) => r.variant === variant && r[key] === k),
+              ),
+            ])
+            // Postcodes with fewer than 30 test sales say little.
+            .filter(
+              ([, m]) =>
+                key !== "postcode" || (m as { tested: number }).tested >= 30,
             ),
-          ]),
         )
       : metrics(results.filter((r) => r.variant === variant));
   const output = {
@@ -146,6 +140,10 @@ async function main() {
     byQuarter: {
       unadjusted: by("unadjusted", "quarter"),
       index_adjusted: by("index_adjusted", "quarter"),
+    },
+    byPostcode: {
+      unadjusted: by("unadjusted", "postcode"),
+      index_adjusted: by("index_adjusted", "postcode"),
     },
     limitations: [
       "Index values are today's revised series, not the vintages published at each origin.",

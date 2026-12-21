@@ -15,6 +15,7 @@ import {
 } from "@/lib/auth/accounts";
 import { requireAdmin } from "@/lib/auth/session";
 import { getPool } from "@/lib/db/pool";
+import { adminAddClaim, reviewClaim } from "@/lib/app/renovations";
 
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 
@@ -306,5 +307,97 @@ export async function saveAssumption(
 export async function resetAssumptionAction(form: FormData) {
   const admin = await requireAdmin();
   await resetAssumption(getPool(), admin.userId, text(form, "component"));
+  refresh();
+}
+
+// Framkvæmdasaga review (D29): verify, reject or flag a claim.
+export async function reviewRenovationAction(form: FormData) {
+  const admin = await requireAdmin();
+  const id = Number(text(form, "id"));
+  const status = text(form, "status");
+  const r = await reviewClaim(
+    getPool(),
+    admin.userId,
+    id,
+    status,
+    text(form, "note"),
+  );
+  if (!r.ok) return;
+  await audit(
+    getPool(),
+    admin.userId,
+    `renovation_${status}`,
+    "renovation",
+    String(id),
+  );
+  refresh();
+}
+
+// A fact from a building permit or other record, or a correction of a claim.
+export async function addRenovationAdminAction(
+  _: SaveState,
+  form: FormData,
+): Promise<SaveState> {
+  const admin = await requireAdmin();
+  const supersedes = Number(text(form, "supersedes"));
+  const r = await adminAddClaim(
+    getPool(),
+    admin.userId,
+    text(form, "fastnum"),
+    {
+      component: text(form, "component"),
+      action: text(form, "action"),
+      stage: text(form, "stage"),
+      extent: text(form, "extent"),
+      scope: text(form, "scope"),
+      yearFrom: text(form, "yearFrom"),
+      yearTo: text(form, "yearTo"),
+      sourceDate: text(form, "date"),
+      source: text(form, "source"),
+      label: text(form, "label"),
+      supersedes:
+        Number.isInteger(supersedes) && supersedes > 0 ? supersedes : null,
+    },
+  );
+  if (!r.ok) return { error: r.error };
+  await audit(
+    getPool(),
+    admin.userId,
+    "renovation_added",
+    "renovation",
+    String(r.value),
+    {
+      supersedes:
+        Number.isInteger(supersedes) && supersedes > 0 ? supersedes : null,
+    },
+  );
+  refresh();
+  return { ok: `Færsla #${r.value} skráð og staðfest.` };
+}
+
+// Tilkynningar: send a failed e-mail again on the next notifications_send run,
+// or stop trying. Only failed or pending messages can change; a sent one never.
+export async function outboxAction(form: FormData) {
+  const admin = await requireAdmin();
+  const id = Number(text(form, "id"));
+  const op = text(form, "op");
+  if (!Number.isSafeInteger(id) || (op !== "retry" && op !== "suppress"))
+    return;
+  const r = await getPool().query(
+    op === "retry"
+      ? `UPDATE app.notification_outbox SET status = 'pending', next_attempt_at = now()
+         WHERE outbox_id = $1 AND status = 'failed'`
+      : `UPDATE app.notification_outbox SET status = 'suppressed'
+         WHERE outbox_id = $1 AND status IN ('failed', 'pending')`,
+    [id],
+  );
+  if (!r.rowCount) return;
+  await audit(
+    getPool(),
+    admin.userId,
+    op === "retry" ? "outbox_retry" : "outbox_suppressed",
+    "outbox",
+    String(id),
+  );
   refresh();
 }

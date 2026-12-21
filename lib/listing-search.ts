@@ -17,6 +17,25 @@ export { areaParam, MAX_SEARCH_VERTICES, parseAreaParam } from "./search-area";
 import { postcodeScope } from "./etl/scope";
 import { parseAddress } from "./matching/address";
 import { scopeRanges, TYPE_LABEL } from "./listing-analytics";
+import {
+  describeRenovationFilters,
+  NO_RENOVATION_FILTERS,
+  parseRenovationParams,
+  renovationConditions,
+  renovationFilterCount,
+  renovationParams,
+  type RenovationFilters,
+  type RenovationGroup,
+} from "./renovation-filters";
+import {
+  maintenanceCondition,
+  MAINTENANCE_LEVELS,
+  MAINTENANCE_PARTS,
+  maintenanceParts,
+  parseMaintenanceLevel,
+  partAges,
+  type MaintenanceLevel,
+} from "./maintenance-filters";
 
 export const PAGE_SIZE = 50;
 export const MAX_PAGE = 40; // at most 2 000 results reachable by paging
@@ -24,6 +43,12 @@ export const MAP_LIMIT = 3000;
 export const LARGE_CUT_PCT = 5; // "large recent price reduction"
 export const RECENT_DAYS = 30;
 export const LONG_LISTED_DAYS = 90;
+// "Recently sold nearby": another unit at the same staðfang sold (§15; D30).
+export const NEARBY_SALE_DAYS = 365;
+// "Requires further investigation": the advertisement disagrees with the
+// register or the estimate by at least this much.
+export const AREA_MISMATCH_PCT = 10;
+export const ESTIMATE_GAP_PCT = 25;
 
 export const PROPERTY_TYPES = [
   "apartment",
@@ -99,6 +124,8 @@ export type SearchFilters = {
   bedroomsMin: number | null;
   builtMin: number | null;
   builtMax: number | null;
+  floorMin: number | null; // registry floor (FEPILOG), 0 = basement
+  floorMax: number | null;
   ppmMin: number | null; // kr./m²
   ppmMax: number | null;
   estMin: number | null; // kr., latest comparable-sales estimate (0013)
@@ -112,6 +139,12 @@ export type SearchFilters = {
   multipleReductions: boolean; // ≥ 2
   recentCut: boolean; // ≥ 5 % within 30 days
   belowEstimate: boolean; // asking price below the estimated value
+  nearbySale: boolean; // another unit at the same staðfang sold recently
+  investigate: boolean; // ad disagrees with the register or the estimate
+  // Renovation history (§12, lib/renovation-filters.ts).
+  renovation: RenovationFilters;
+  // Estimated maintenance need (§15, lib/maintenance-filters.ts; D30).
+  maintenance: MaintenanceLevel | null;
   status: StatusKey;
   includeUnknown: boolean;
   sort: SortKey;
@@ -133,6 +166,8 @@ export const DEFAULT_FILTERS: SearchFilters = {
   bedroomsMin: null,
   builtMin: null,
   builtMax: null,
+  floorMin: null,
+  floorMax: null,
   ppmMin: null,
   ppmMax: null,
   estMin: null,
@@ -146,6 +181,10 @@ export const DEFAULT_FILTERS: SearchFilters = {
   multipleReductions: false,
   recentCut: false,
   belowEstimate: false,
+  nearbySale: false,
+  investigate: false,
+  renovation: NO_RENOVATION_FILTERS,
+  maintenance: null,
   status: "virk",
   includeUnknown: false,
   sort: "nyjast",
@@ -206,6 +245,20 @@ const NUMERIC = {
     scale: 1,
     min: 1700,
     max: 2100,
+  },
+  floorMin: {
+    key: "haed_fra",
+    label: "Hæð frá",
+    scale: 1,
+    min: 0,
+    max: 99,
+  },
+  floorMax: {
+    key: "haed_til",
+    label: "Hæð til",
+    scale: 1,
+    min: 0,
+    max: 99,
   },
   ppmMin: {
     key: "fmverd_fra",
@@ -276,6 +329,7 @@ const RANGES: [NumericKey, NumericKey][] = [
   ["priceMin", "priceMax"],
   ["areaMin", "areaMax"],
   ["builtMin", "builtMax"],
+  ["floorMin", "floorMax"],
   ["ppmMin", "ppmMax"],
   ["estMin", "estMax"],
   ["assessMin", "assessMax"],
@@ -377,7 +431,21 @@ export function parseSearch(p: Params): {
   f.multipleReductions = first(p, "margar") === "1";
   f.recentCut = first(p, "nyleg") === "1";
   f.belowEstimate = first(p, "undir_mati") === "1";
+  f.nearbySale = first(p, "sala_husi") === "1";
+  f.investigate = first(p, "athuga") === "1";
   f.includeUnknown = first(p, "othekkt") === "1";
+  const renovation = parseRenovationParams(all(p, "framkv"), {
+    major: first(p, "framkv_helstu"),
+    unknown: first(p, "framkv_othekkt"),
+    verified: first(p, "framkv_stadfest"),
+  });
+  f.renovation = renovation.filters;
+  errors.push(...renovation.errors);
+  const maintenance = first(p, "vidhald");
+  if (maintenance) {
+    f.maintenance = parseMaintenanceLevel(maintenance);
+    if (!f.maintenance) errors.push("Óþekkt viðhaldsþörf var hunsuð.");
+  }
 
   const status = first(p, "stada");
   if (status) {
@@ -419,6 +487,10 @@ export function searchQuery(
   if (v.multipleReductions) q.set("margar", "1");
   if (v.recentCut) q.set("nyleg", "1");
   if (v.belowEstimate) q.set("undir_mati", "1");
+  if (v.nearbySale) q.set("sala_husi", "1");
+  if (v.investigate) q.set("athuga", "1");
+  for (const [k, x] of renovationParams(v.renovation)) q.append(k, x);
+  if (v.maintenance) q.set("vidhald", v.maintenance);
   if (v.status !== DEFAULT_FILTERS.status) q.set("stada", v.status);
   if (v.includeUnknown) q.set("othekkt", "1");
   if (v.sort !== DEFAULT_FILTERS.sort) q.set("rada", v.sort);
@@ -437,9 +509,16 @@ export function activeFilterCount(f: SearchFilters) {
   for (const k of Object.keys(NUMERIC) as NumericKey[]) if (f[k] !== null) n++;
   return (
     n +
-    [f.longListed, f.multipleReductions, f.recentCut, f.belowEstimate].filter(
-      Boolean,
-    ).length
+    [
+      f.longListed,
+      f.multipleReductions,
+      f.recentCut,
+      f.belowEstimate,
+      f.nearbySale,
+      f.investigate,
+    ].filter(Boolean).length +
+    renovationFilterCount(f.renovation) +
+    (f.maintenance ? 1 : 0)
   );
 }
 
@@ -512,6 +591,7 @@ export function describeSearch(f: SearchFilters) {
     span(f.areaMin, f.areaMax, (n) => `${n} m²`),
     f.bedroomsMin !== null ? `${f.bedroomsMin}+ svefnherb.` : null,
     span(f.builtMin, f.builtMax, String),
+    span(f.floorMin, f.floorMax, (n) => (n === 0 ? "kjallari" : `${n}. hæð`)),
     span(f.ppmMin, f.ppmMax, (n) => `${Math.round(n / 1000)} þús. kr./m²`),
     span(f.daysMin, f.daysMax, (n) => `${n} daga`),
     f.reductionsMin !== null ? `${f.reductionsMin}+ verðlækkanir` : null,
@@ -521,6 +601,10 @@ export function describeSearch(f: SearchFilters) {
     span(f.estMin, f.estMax, (n) => `mat ${mkr(n)}`),
     span(f.assessMin, f.assessMax, (n) => `fasteignamat ${mkr(n)}`),
     f.belowEstimate ? "undir áætluðu verði" : null,
+    f.nearbySale ? "nýleg sala í sama húsi" : null,
+    f.investigate ? "þarfnast nánari skoðunar" : null,
+    ...describeRenovationFilters(f.renovation),
+    f.maintenance ? MAINTENANCE_LEVELS[f.maintenance].describe : null,
   ].filter(Boolean);
   return parts.join(" · ").slice(0, 80) || "Allar auglýsingar";
 }
@@ -551,7 +635,10 @@ export function savedSearchMatchSql(
 // 0013) and current fasteignamat. Both exist only for advertisements matched
 // to a registered unit; an estimate that was not available counts as unknown.
 // loc_lon/loc_lat: the advertisement's own point, else its matched staðfang's.
-export const SEARCH_FROM = `(SELECT x.*, v.est_central, v.est_low, v.est_high, v.est_on, a.value_isk AS assessment,
+export const SEARCH_FROM = `(SELECT x.*, v.est_central, v.est_low, v.est_high, v.est_on, a.value_isk AS assessment, pu.building_id,
+    pu.area_m2 AS registry_area,
+    CASE WHEN pu.fepilog ~ '^[0-9]{6}$' THEN substr(pu.fepilog, 3, 2)::int
+         WHEN pu.floor_code ~ '^[0-9]{2}$' THEN pu.floor_code::int END AS floor_no,
     coalesce(x.lon, ST_X(ad.geom)) AS loc_lon, coalesce(x.lat, ST_Y(ad.geom)) AS loc_lat,
     CASE WHEN v.est_central > 0 AND x.current_price > 0
          THEN 100.0 * (x.current_price - v.est_central) / v.est_central END AS ask_vs_estimate_pct
@@ -564,6 +651,7 @@ export const SEARCH_FROM = `(SELECT x.*, v.est_central, v.est_low, v.est_high, v
   LEFT JOIN core.property_assessments a
     ON a.fastnum = x.fastnum AND a.kind = 'fasteignamat' AND a.ended_batch_id IS NULL
   LEFT JOIN core.addresses ad ON ad.heinum = x.heinum
+  LEFT JOIN core.property_units pu ON pu.fastnum = x.fastnum
 ) x`;
 
 export type Condition = { strict: string; possible: string };
@@ -621,6 +709,7 @@ export function buildConditions(
   range("area_m2", f.areaMin, f.areaMax);
   range("bedrooms", f.bedroomsMin, null);
   range("built_year", f.builtMin, f.builtMax);
+  range("floor_no", f.floorMin, f.floorMax);
   range("price_per_m2", f.ppmMin, f.ppmMax);
   range("est_central", f.estMin, f.estMax);
   range("assessment", f.assessMin, f.assessMax);
@@ -631,6 +720,23 @@ export function buildConditions(
       possible:
         "(est_central IS NULL OR current_price IS NULL OR current_price < est_central)",
     });
+
+  // Another unit at the same staðfang with a sale registered in the last
+  // NEARBY_SALE_DAYS. Unknown without a matched staðfang.
+  if (f.nearbySale)
+    nullable(
+      "heinum",
+      `EXISTS (SELECT 1 FROM core.transaction_properties tp JOIN core.transactions t USING (faerslunumer)
+         WHERE tp.heinum = x.heinum AND tp.fastnum IS DISTINCT FROM x.fastnum AND t.removed_batch_id IS NULL
+           AND t.contract_date >= current_date - ${$(NEARBY_SALE_DAYS)}::int)`,
+    );
+  // The advertised area disagrees with the register, or the asking price is
+  // far from the estimate. Only what is known can disagree.
+  if (f.investigate)
+    known(
+      `((registry_area > 0 AND area_m2 > 0 AND abs(area_m2 - registry_area) >= ${$(AREA_MISMATCH_PCT / 100)}::float8 * registry_area)
+        OR abs(ask_vs_estimate_pct) >= ${$(ESTIMATE_GAP_PCT)}::float8)`,
+    );
 
   // Days on market: exact when we saw the start, otherwise a lower bound.
   const daysMin =
@@ -666,6 +772,19 @@ export function buildConditions(
       possible: `(max_cut_pct_30d >= ${pct} OR (NOT days_known AND first_seen_at > now() - make_interval(days => ${days}::int)))`,
     });
   }
+  // Renovation history: unknown unless a claim says otherwise.
+  conditions.push(
+    ...renovationConditions(f.renovation, $, "extract(year FROM now())::int"),
+    ...(f.maintenance
+      ? [
+          maintenanceCondition(
+            f.maintenance,
+            $,
+            "extract(year FROM now())::int",
+          ),
+        ]
+      : []),
+  );
   return { conditions, values };
 }
 
@@ -708,7 +827,15 @@ export type SearchRow = {
   estimateHigh: number | null;
   estimateOn: string | null;
   askVsEstimatePct: number | null;
+  registryArea: number | null; // m², the matched unit in the register
   assessment: number | null;
+  // Completed work known from renovation evidence (component keys of
+  // lib/listing-renovations.ts COMPONENT), newest first.
+  renovations: KnownWork[];
+  // Major parts at or near their typical life by the construction year and
+  // documented work (lib/maintenance-filters.ts); null = construction year
+  // unknown.
+  maintenanceDue: DuePart[] | null;
 };
 
 export type SearchResult = {
@@ -838,8 +965,24 @@ export async function searchListings(
     estimateHigh: num(x.est_high),
     estimateOn: x.est_on,
     askVsEstimatePct: num(x.ask_vs_estimate_pct),
+    registryArea: num(x.registry_area),
     assessment: num(x.assessment),
+    renovations: [],
+    maintenanceDue: x.built_year == null ? null : [],
   }));
+  if (!map && rows.length) {
+    const known = await renovationSummaries(
+      db,
+      rows.map((x) => x.listingId),
+    );
+    for (const x of rows) x.renovations = known.get(x.listingId) ?? [];
+    const due = await maintenanceSummaries(
+      db,
+      rows.map((x) => x.listingId),
+    );
+    for (const x of rows)
+      if (x.maintenanceDue) x.maintenanceDue = due.get(x.listingId) ?? [];
+  }
   return {
     total,
     unknown: possible - certain,
@@ -853,6 +996,51 @@ export async function searchListings(
     page,
     pages: Math.max(1, Math.min(MAX_PAGE, Math.ceil(total / PAGE_SIZE))),
   };
+}
+
+// Completed, non-partial work known for each listing (the same evidence and
+// relevance as the renovation filters), newest first, for the result list.
+export type KnownWork = {
+  component: string;
+  year: number | null;
+  verified: boolean;
+};
+export async function renovationSummaries(
+  db: Queryable,
+  listingIds: number[],
+): Promise<Map<number, KnownWork[]>> {
+  const r = await db.query<{
+    listing_id: number;
+    component: string;
+    action: string;
+    work_year: number | null;
+    verified: boolean;
+  }>(
+    `SELECT DISTINCT x.listing_id, r.component, r.action, r.work_year, r.verified
+     FROM (SELECT l.listing_id, l.property_key,
+             CASE WHEN l.match_status IN ('auto_accepted', 'accepted') THEN l.fastnum END AS fastnum,
+             CASE WHEN l.match_status IN ('auto_accepted', 'accepted') THEN l.heinum END AS heinum
+           FROM core.listings l WHERE l.listing_id = ANY($1::bigint[])) x0
+     CROSS JOIN LATERAL (SELECT x0.*, (SELECT building_id FROM core.property_units WHERE fastnum = x0.fastnum) AS building_id) x
+     JOIN analytics.renovation_evidence r ON (r.fastnum = x.fastnum OR r.property_key = x.property_key
+       OR (r.scope = 'building' AND (r.heinum = x.heinum OR r.building_id = x.building_id)))
+     WHERE r.stage = 'completed' AND r.extent <> 'partial' AND r.action <> 'painting'
+     ORDER BY x.listing_id, r.work_year DESC NULLS LAST`,
+    [listingIds],
+  );
+  const out = new Map<number, KnownWork[]>();
+  for (const x of r.rows) {
+    const list = out.get(x.listing_id) ?? [];
+    // One entry per component: the newest year (rows come newest first).
+    if (!list.some((w) => w.component === x.component) && list.length < 8)
+      list.push({
+        component: x.component,
+        year: x.work_year,
+        verified: x.verified,
+      });
+    out.set(x.listing_id, list);
+  }
+  return out;
 }
 
 // Choices for the form: municipalities seen in collected listings in scope.
@@ -931,4 +1119,72 @@ export async function resolvePlace(
     center: [Number(x.x), Number(x.y)],
     label: `${x.label}, ${x.postcode}`,
   };
+}
+
+// `inYears` until the part reaches its typical life: 0 or less = now.
+export type DuePart = {
+  group: RenovationGroup;
+  since: number;
+  life: number;
+  inYears: number;
+};
+export const DUE_SOON_YEARS = 5;
+
+// Major parts of each listing whose age reaches the typical service life
+// within DUE_SOON_YEARS (the same rule as the maintenance filter), in
+// MAINTENANCE_PARTS order.
+export async function maintenanceSummaries(
+  db: Queryable,
+  listingIds: number[],
+): Promise<Map<number, DuePart[]>> {
+  const r = await db.query<{
+    listing_id: number;
+    g: RenovationGroup;
+    last: number;
+    life: number;
+  }>(
+    `SELECT x.listing_id, a.g, a.last, a.life FROM ${SEARCH_FROM}
+     CROSS JOIN LATERAL (${partAges("$2")}) a
+     WHERE x.listing_id = ANY($1::bigint[]) AND x.built_year IS NOT NULL
+       AND extract(year FROM now())::int + $3::int - a.last >= a.life`,
+    [listingIds, JSON.stringify(maintenanceParts()), DUE_SOON_YEARS],
+  );
+  const order = MAINTENANCE_PARTS.map(([g]) => g);
+  const out = new Map<number, DuePart[]>();
+  for (const x of r.rows)
+    out.set(x.listing_id, [
+      ...(out.get(x.listing_id) ?? []),
+      {
+        group: x.g,
+        since: Number(x.last),
+        life: Number(x.life),
+        inYears: Number(x.last) + Number(x.life) - new Date().getUTCFullYear(),
+      },
+    ]);
+  for (const list of out.values())
+    list.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
+  return out;
+}
+
+// Why an advertisement "requires further investigation" (the same rule as
+// the filter), in Icelandic, for the result list.
+export function investigationReasons(r: SearchRow): string[] {
+  const out: string[] = [];
+  if (
+    r.areaM2 &&
+    r.registryArea &&
+    Math.abs(r.areaM2 - r.registryArea) >=
+      (AREA_MISMATCH_PCT / 100) * r.registryArea
+  )
+    out.push(
+      `stærð í auglýsingu ${Math.round(r.areaM2)} m², í fasteignaskrá ${Math.round(r.registryArea)} m²`,
+    );
+  if (
+    r.askVsEstimatePct !== null &&
+    Math.abs(r.askVsEstimatePct) >= ESTIMATE_GAP_PCT
+  )
+    out.push(
+      `ásett verð ${Math.round(Math.abs(r.askVsEstimatePct))} % ${r.askVsEstimatePct > 0 ? "yfir" : "undir"} áætluðu verði`,
+    );
+  return out;
 }

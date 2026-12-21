@@ -13,7 +13,7 @@ import {
   savedSearchMatchSql,
   SEARCH_FROM,
 } from "../listing-search";
-import { listingText, saleText, valuationText } from "./text";
+import { listingText, renovationText, saleText, valuationText } from "./text";
 
 const SOURCE = "internal_notifications";
 const LISTING_EVENTS: Record<string, string> = {
@@ -58,7 +58,12 @@ const WATCH_MATCH = `
 
 export async function generateNotifications(
   client: pg.ClientBase,
-  since: { eventId: number; batchId: number; valuationAt?: string | null },
+  since: {
+    eventId: number;
+    batchId: number;
+    valuationAt?: string | null;
+    renovationAt?: string | null;
+  },
 ) {
   const listing = await client.query<
     Pending & {
@@ -114,6 +119,9 @@ export async function generateNotifications(
   const valued = since.valuationAt
     ? await valuationEvents(client, since.valuationAt)
     : { rows: [], latest: null };
+  const renovated = since.renovationAt
+    ? await renovationEvents(client, since.renovationAt)
+    : { rows: [], latest: null };
   const limit = await maxPerWatch(client);
   const perWatch = new Map<number, number>();
   const rows: Pending[] = [];
@@ -158,6 +166,19 @@ export async function generateNotifications(
     push({
       ...r,
       ...saleText(r.address, r.price_isk, r.contract_date, r.property_count),
+    });
+  for (const r of renovated.rows)
+    push({
+      ...r,
+      ...renovationText({
+        address: r.address,
+        component: r.component,
+        action: r.action,
+        scope: r.scope,
+        stage: r.stage,
+        year: r.work_year,
+        sourceKind: r.source_kind,
+      }),
     });
   let inserted = 0;
   const instant: number[] = [];
@@ -225,7 +246,64 @@ export async function generateNotifications(
       Number(lastBatch.rows[0].m ?? since.batchId),
     ),
     valuationAt: valued.latest ?? since.valuationAt ?? null,
+    renovationAt: renovated.latest ?? since.renovationAt ?? null,
   };
+}
+
+// When a renovation claim becomes news: an advertisement's claim when it is
+// found, any other claim when an administrator verifies it (unverified
+// website entries never notify; analytics.renovation_evidence leaves them out).
+const RENOVATION_NOTICED = `CASE WHEN r.source_kind = 'listing' THEN r.discovered_at ELSE coalesce(r.verified_at, r.discovered_at) END`;
+
+export async function latestRenovationAt(db: pg.ClientBase | pg.Pool) {
+  const r = await db.query<{ m: string | null }>(
+    `SELECT max(${RENOVATION_NOTICED})::text AS m FROM analytics.renovation_evidence e
+     JOIN core.renovation_events r USING (renovation_id)`,
+  );
+  return r.rows[0].m;
+}
+
+// "Newly discovered renovation" (§9) for property and staðfang watches that
+// include the event; building-level work reaches every unit of the building.
+async function renovationEvents(client: pg.ClientBase, since: string) {
+  const r = await client.query<
+    Pending & {
+      component: string;
+      action: string;
+      scope: string;
+      stage: string;
+      work_year: number | null;
+      source_kind: string;
+      address: string;
+    }
+  >(
+    `WITH x AS (
+       SELECT e.renovation_id, e.component, e.action, e.scope, e.stage, e.work_year, e.fastnum, e.heinum, e.building_id,
+         r.source_kind, ${RENOVATION_NOTICED} AS event_at
+       FROM analytics.renovation_evidence e JOIN core.renovation_events r USING (renovation_id)
+       WHERE e.stage IN ('completed', 'underway', 'planned', 'required') AND (e.verified OR e.confidence <> 'low')
+         AND ${RENOVATION_NOTICED} > $1::timestamptz
+     ), m AS (
+       SELECT DISTINCT ON (w.user_id, x.renovation_id) w.user_id, w.watch_id, w.frequency, w.label, x.*,
+         CASE WHEN w.target_type = 'property' THEN w.target_key ELSE x.fastnum END AS unit
+       FROM x JOIN app.watchlist_items w ON w.active AND w.events @> ARRAY['renovation_found'] AND w.created_at <= x.event_at
+         AND ((w.target_type = 'property' AND (w.target_key = x.fastnum
+                OR (x.scope = 'building' AND x.building_id IS NOT NULL
+                    AND x.building_id = (SELECT pu.building_id FROM core.property_units pu WHERE pu.fastnum = w.target_key))))
+           OR (w.target_type = 'address' AND (w.target_key = x.heinum
+                OR (x.scope = 'building' AND x.building_id IS NOT NULL
+                    AND EXISTS (SELECT 1 FROM core.property_units pu WHERE pu.heinum = w.target_key AND pu.building_id = x.building_id)))))
+       ORDER BY w.user_id, x.renovation_id, w.target_type = 'property' DESC
+     )
+     SELECT m.user_id, m.watch_id, m.frequency, m.component, m.action, m.scope, m.stage, m.work_year, m.source_kind,
+       m.event_at, coalesce(u.address_text, m.label, 'Vöktuð eign') AS address,
+       CASE WHEN m.unit IS NOT NULL THEN '/eign/' || m.unit END AS url,
+       'renovation' AS entity_type, m.renovation_id::text AS entity_key, 'ren:' || m.renovation_id AS dedupe_key
+     FROM m LEFT JOIN core.property_units u ON u.fastnum = m.unit
+     ORDER BY m.event_at, m.renovation_id`,
+    [since],
+  );
+  return { rows: r.rows, latest: await latestRenovationAt(client) };
 }
 
 // The newest change time in the valuation history: the watermark for
@@ -501,6 +579,11 @@ async function generateJob(ctx: JobContext) {
       (await ctx.getWatermark("valuation_created_at")) ??
       (await latestValuationAt(client)) ??
       "-infinity";
+    // Renovation notifications likewise start from what exists (0017).
+    const renovationAt =
+      (await ctx.getWatermark("renovation_at")) ??
+      (await latestRenovationAt(client)) ??
+      "-infinity";
     const r = first
       ? {
           inserted: 0,
@@ -519,6 +602,7 @@ async function generateJob(ctx: JobContext) {
           eventId,
           batchId,
           valuationAt,
+          renovationAt,
         });
     await ctx.setWatermark(client, "listing_event_id", String(r.eventId));
     await ctx.setWatermark(client, "transaction_batch_id", String(r.batchId));
@@ -527,6 +611,11 @@ async function generateJob(ctx: JobContext) {
       (await latestValuationAt(client));
     if (nextValuationAt)
       await ctx.setWatermark(client, "valuation_created_at", nextValuationAt);
+    const nextRenovationAt =
+      ("renovationAt" in r ? r.renovationAt : null) ??
+      (await latestRenovationAt(client));
+    if (nextRenovationAt)
+      await ctx.setWatermark(client, "renovation_at", nextRenovationAt);
     const day = new Date().toISOString().slice(0, 10);
     const daily = await queueDigests(client, "daily", day);
     // Weekly digests on Mondays (Icelandic time = UTC).

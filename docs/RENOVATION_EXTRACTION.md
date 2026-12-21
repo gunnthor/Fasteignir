@@ -206,6 +206,25 @@ manual imports) reach the extractor.
   Only contact details are redacted.
 - No coreference across sentences and no tables or images.
 
+## Text entered on the website (D29)
+
+Signed-in users paste a text on /eign/[fastnum] ("Skrá framkvæmdir"). The
+server runs `extractRenovations(text, sourceDate)` (lib/app/renovations.ts
+`previewClaims`, which drops `unconfirmed` and `cancelled` claims), shows the
+claims with their evidence and stores the ones the user picks, extracting the
+text again on save. The date of the text anchors relative dates; without one
+they stay unknown. Claims are stored unverified as `source_kind = 'user'`
+with the evidence excerpt only; administrators verify them on
+/kerfisstjorn/framkvaemdir before they count as evidence
+(`analytics.renovation_evidence`). Hand entry and administrator entries skip
+the extractor and have `confidence = 'high'`.
+
+Search (/auglysingar, `lib/renovation-filters.ts`) groups components:
+roof + covering ("þak"), windows (never glass), supply, sewer (replacement or
+relining), drainage, exterior + rendering (replacement or repair), wiring,
+kitchen, bathroom, radiators + heating, balconies. Painting and partial work
+never count.
+
 ## Adding patterns
 
 1. Write a failing case in `tests/listing-renovations.test.ts`. Include the

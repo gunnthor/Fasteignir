@@ -190,8 +190,12 @@ export const WATCH_EVENTS = [
   "sold_confirmed",
   "registered_sale",
   "valuation_changed", // property watches only (0015)
+  "renovation_found", // property and staðfang watches (0017)
 ];
-const DEFAULT_EVENTS = WATCH_EVENTS.filter((e) => e !== "valuation_changed");
+const DEFAULT_EVENTS = WATCH_EVENTS.filter(
+  (e) => e !== "valuation_changed" && e !== "renovation_found",
+);
+const ADDRESS_EVENTS = WATCH_EVENTS.filter((e) => e !== "valuation_changed");
 
 export type Watch = {
   watch_id: number;
@@ -249,7 +253,11 @@ export async function addWatch(
       label?.slice(0, 80) || null,
       frequency,
       events ?? null,
-      type === "property" ? WATCH_EVENTS : DEFAULT_EVENTS,
+      type === "property"
+        ? WATCH_EVENTS
+        : type === "address"
+          ? ADDRESS_EVENTS
+          : DEFAULT_EVENTS,
     ],
   );
 }

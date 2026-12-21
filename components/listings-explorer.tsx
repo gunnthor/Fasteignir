@@ -41,6 +41,8 @@ type Row = {
   image: string | null;
   coordinates: [number, number] | null;
   firstSeen: string;
+  // Only from the database (D28): the matched registered unit.
+  fastnum?: string | null;
 };
 type Payload = {
   scrapedAt: string | null;
@@ -139,6 +141,7 @@ export function ListingsExplorer({ initial }: { initial: ListingFilters }) {
             ppm: l.ppm,
             vsMedian: l.vsMedian,
             image: l.image,
+            href: l.fastnum ? `/eign/${l.fastnum}` : null,
           },
         })),
     [matching],
@@ -374,8 +377,8 @@ export function ListingsExplorer({ initial }: { initial: ListingFilters }) {
         </div>
         {data && !data.listings.length && (
           <p className="notice">
-            Engar eignir sóttar enn. Keyrðu <code>npm run listings</code> til að
-            sækja eignir til sölu.
+            Engar eignir sóttar enn. Keyrðu <code>npm run listings</code> (eða
+            samstillingu auglýsinga í gagnagrunni) til að sækja eignir til sölu.
           </p>
         )}
         {data?.partial && (

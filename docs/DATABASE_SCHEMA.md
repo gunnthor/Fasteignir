@@ -97,6 +97,16 @@ of property watches.
 jsonb ≤ 8 kB with the user's offer, immediate renovation and five/ten-year
 maintenance per property). `valuations_refresh` also values their units.
 
+**0017 renovation review** (D29): `core.renovation_events` gains
+`submitted_by` (app user), `source_label` (≤ 120), `supersedes` (the claim a
+correction replaces) and `review_note` (≤ 300); view
+`analytics.renovation_evidence` (claims usable as evidence: not rejected,
+user claims only when verified, resolved to fastnum, heinum, building and
+advertised property, with `work_year` and `stated_year`); event
+`renovation_found` for property and staðfang watches. `fasteign_web` may
+INSERT claims (not `listing_id`/`discovered_at`) and UPDATE only the review
+columns.
+
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.
 

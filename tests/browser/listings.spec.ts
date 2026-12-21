@@ -1,12 +1,58 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import pg from "pg";
+import { createInvitation } from "../../lib/auth/accounts";
 
-// Listings are collected manually (npm run listings), so CI may have none:
-// the page must render either way.
+// Without a database the listings come from the snapshot file (npm run
+// listings) and the page is public; with one they come from listings_sync and
+// need sign-in (D28). CI may have no listings: the page must render either way.
+const url = process.env.DATABASE_URL;
+const stamp = Date.now();
+let db: pg.Pool | null = null;
+let n = 0;
+test.beforeAll(() => {
+  if (url) db = new pg.Pool({ connectionString: url, max: 2 });
+});
+test.afterAll(async () => {
+  if (!db) return;
+  const own = `e2e-eignaleit-%-${stamp}@example.test`;
+  await db.query("DELETE FROM app.invitations WHERE email LIKE $1", [own]);
+  await db.query("DELETE FROM app.users WHERE email LIKE $1", [own]);
+  await db.end();
+});
+
+async function signInIfNeeded(page: Page) {
+  if (!db) return;
+  const token = await createInvitation(
+    db,
+    `e2e-eignaleit-${n++}-${stamp}@example.test`,
+    "user",
+    null,
+  );
+  await page.goto(`/innskraning/bod/${token}`);
+  await page
+    .getByLabel("Lykilorð (minnst 10 stafir)")
+    .fill("prófunar-lykilorð-1");
+  await page.getByLabel("Lykilorð aftur").fill("prófunar-lykilorð-1");
+  await page.getByRole("button", { name: "Stofna aðgang" }).click();
+  await expect(page).toHaveURL(/\/minar-eignir$/u);
+}
+
+test("eignaleit from the database needs sign-in", async ({ page }) => {
+  test.skip(!url, "DATABASE_URL not set");
+  await page.goto("/eignaleit?maxPrice=60");
+  await expect(page).toHaveURL(
+    /\/innskraning\?next=%2Feignaleit%3FmaxPrice%3D60/u,
+  );
+  const response = await page.request.get("/api/listings");
+  expect(response.status()).toBe(401);
+});
+
 test("eignaleit renders, filters and keeps state in the URL", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await signInIfNeeded(page);
   await page.goto("/eignaleit");
   await expect(page.getByRole("heading", { name: "Eignaleit" })).toBeVisible();
   // Eignaleit sits in the "Til sölu" menu, which is marked as current.
@@ -45,6 +91,7 @@ test("eignaleit renders, filters and keeps state in the URL", async ({
 test("eignaleit fits a phone in dark mode", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem("theme", "dark"));
+  await signInIfNeeded(page);
   await page.goto("/eignaleit");
   await page.waitForLoadState("networkidle");
   expect(

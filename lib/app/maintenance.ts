@@ -242,6 +242,7 @@ export async function registerFacts(
     `SELECT r.component, r.action, coalesce(r.year_to, r.year_from) AS year, r.source_kind, r.verification_status
      FROM core.renovation_events r
      WHERE r.stage = 'completed' AND r.extent <> 'partial' AND r.verification_status <> 'rejected'
+       AND (r.source_kind <> 'user' OR r.verification_status = 'verified')
        AND coalesce(r.year_to, r.year_from) IS NOT NULL
        AND ((r.scope <> 'building' AND (r.fastnum = $1 OR r.listing_id IN (
                SELECT listing_id FROM core.listings WHERE fastnum = $1 AND NOT fixture)))

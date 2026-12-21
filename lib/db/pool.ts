@@ -31,6 +31,10 @@ export function getPool(): pg.Pool {
     application_name: process.env.DATABASE_APP_NAME || "fasteign",
     // A runaway query must not hold the small shared server.
     statement_timeout: Number(process.env.DATABASE_STATEMENT_TIMEOUT_MS) || 0,
+    // JIT compilation cost seconds on the search's correlated subqueries
+    // (their estimates are inflated) and saved nothing measurable (D30).
+    // DATABASE_JIT=on restores the server default.
+    ...(process.env.DATABASE_JIT === "on" ? {} : { options: "-c jit=off" }),
   });
   pool.on("error", (e) =>
     console.error(

@@ -75,6 +75,10 @@ test("timeline: construction, contracts, advertisements and renovation claims, n
       ],
       renovations: [
         {
+          id: 1,
+          submittedBy: null,
+          sourceLabel: null,
+          reviewNote: null,
           component: "windows",
           action: "replacement",
           scope: "whole",

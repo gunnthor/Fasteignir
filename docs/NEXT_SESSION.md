@@ -24,6 +24,66 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
+## Session 6 (2026-12-21 evening) — NOT committed, NOT deployed
+
+Also uncommitted: the D27/D28 work below (/eignaleit from the database).
+
+- Migration 0017 (D29): `core.renovation_events` gains `submitted_by`,
+  `source_label`, `supersedes`, `review_note`; view
+  `analytics.renovation_evidence`; `renovation_found` watch event;
+  column-level grants for `fasteign_web`. Applied locally only.
+- /eign: "Skrá framkvæmdir" (paste a text → extracted claims to pick, or
+  hand entry), unverified until reviewed; authors can withdraw.
+- /kerfisstjorn/framkvaemdir: review queue, conflicts, corrections
+  (superseding claims), facts from permits. Data-quality check
+  `renovation_conflict`.
+- /auglysingar "Framkvæmdasaga" filters (§12), known work in results, saved
+  searches carry them. Notifications `renovation_found` (watermark
+  `renovation_at`).
+- /kerfisstjorn/verdmat (Verðmatslíkön): §8.3 metrics, backtests by type,
+  quarter, postcode and lookback, follow-up against later sales;
+  /kerfisstjorn/tilkynningar: outbox retry/suppress, watches, kinds.
+  Overview: database size, freshness, failed runs, queued requests.
+- /auglysingar: "Áætluð viðhaldsþörf" (lítil/mikil), "Hæð", "Önnur eign í
+  sama húsi seld" and "Þarfnast nánari skoðunar" filters, parts due by age
+  and reasons to look closer in the list (D30). The pool sets `jit=off`: searches with
+  renovation filters were 6 s because of JIT compilation.
+- /eign: in-page section navigation (§19).
+- `scripts/backtest-time-adjustment.ts` reports all §8.3 metrics
+  (lib/valuation-accuracy.ts); data/evaluation/time-adjustment.json
+  regenerated (same numbers, more fields).
+- Tests: npm test 290, test:db 66, browser 65 passed + 6 skipped
+  (Eignavakt) serial against a build without `DATABASE_URL`; new
+  tests/browser/session6.spec.ts (6), tests/db/renovations.test.ts (7),
+  tests/db/maintenance-filter.test.ts (4),
+  tests/renovation-filters.test.ts (6), tests/valuation-accuracy.test.ts (2).
+- To ship (needs the owner's approval): commit (never MASTER_PROMPT.md /
+  CONTINUE_PROMPT.md), push, `deploy/worker/push-worker.sh
+root@2.29.204.202`, `ssh … bash
+/opt/fasteign-worker/deploy/worker/install-worker.sh` (applies 0017), then
+  `deploy/push.sh root@2.29.204.202`. No new jobs; the new data-quality
+  check registers itself on the next `data_quality_checks` run. Smoke:
+  /kerfisstjorn/framkvaemdir, /kerfisstjorn/verdmat and
+  /kerfisstjorn/tilkynningar 404 signed out; /eign/<fastnum> shows the
+  sign-in link under Framkvæmdasaga; /auglysingar?framkv=thak%3A10 signed in.
+
+## Vísir listings on the server (2026-12-21 ~14:51 UTC, D27)
+
+- Owner asked for advertisements on the server from Vísir. Added
+  `LISTINGS_VISIR=1` and `LISTINGS_VISIR_PRODUCTION=1` to
+  `/opt/fasteign-worker/.env.worker`; ran `listings_sync` once (run 49, 60 s):
+  7 604 in-scope listings loaded (5 621 out of scope, 3 939 matched to units,
+  3 288 for review, 377 unmatched, 1 rejected). `valuations_refresh` rerun
+  (run 50): 493 units. Live /markadur shows 6 715 properties (7 604 ads);
+  /auglysingar is sign-in only. The every_3h timer keeps it going.
+- Only the worker calls Vísir: the snapshot timer `fasteign-listings`
+  (/eignaleit, /til-solu) stays off.
+- /eignaleit now reads `core.listings` when `DATABASE_URL` is set (D28,
+  lib/listing-map-feed.ts) and then needs sign-in; without a database it
+  uses the snapshot file as before. Tests: npm test 282, test:db 55 (new feed
+  test), browser 59 + 6 skipped (Eignavakt) serial against a build made
+  without `DATABASE_URL`. Local feed: 6 699 properties, 6 273 located.
+
 ## Session 5 (2026-12-21 afternoon) — committed (94dfc97), deployed 14:50 UTC
 
 - Migration 0016 `app.property_comparisons` (D26).
@@ -38,8 +98,8 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
   tests/property-compare.test.ts, tests/db/property-compare.test.ts,
   tests/browser/session5.spec.ts.
 - Deploy (needs the owner's approval): `deploy/worker/push-worker.sh
-  root@2.29.204.202`, `ssh … bash
-  /opt/fasteign-worker/deploy/worker/install-worker.sh` (applies 0016), then
+root@2.29.204.202`, `ssh … bash
+/opt/fasteign-worker/deploy/worker/install-worker.sh` (applies 0016), then
   `deploy/push.sh root@2.29.204.202`. No new jobs. Smoke: /samanburdur/eignir
   redirects to sign-in; signed in, `?f=<two fastnum>` renders the table.
 - Deployed with the owner's approval 2026-12-21 ~14:50 UTC: push-worker.sh,
@@ -160,8 +220,9 @@ root@2.29.204.202`, then `ssh … bash
 2. Keep syncing listings locally (or decide where Vísir runs) so days on
    market, removals and reductions accumulate; re-check /markadur and
    /auglysingar after a week.
-3. Listing search gaps (§15) left: renovation and maintenance filters (no
-   real renovation claims to filter on yet). Favourites/sharing: D26
+3. Listing search (§15): elevator/garage/balcony/garden/parking have no
+   source data. Done in session 6: renovation (D29), maintenance need,
+   floor, "sold in the same building" and "needs a closer look" (D30). Favourites/sharing: D26
    (session 5). Done in
    session 4: map areas and distance (D24).
    Done in session 3: estimate/assessment filters, saved searches and
@@ -185,7 +246,8 @@ root@2.29.204.202`, then `ssh … bash
 ## Open questions for the owner
 
 - Both the snapshot pipeline (fasteign-listings timer) and `listings_sync`
-  can call the Vísir search; only one should run on the server.
+  can call the Vísir search; on the server only `listings_sync` runs (D27).
+  /eignaleit reads the database instead (D28).
 - The Vísir search returns ~13 000 entries including old ids that look stale
   (e.g. the same terraced house 8×); review before relying on "days on market".
 - Off-site backups need a destination (none configured).

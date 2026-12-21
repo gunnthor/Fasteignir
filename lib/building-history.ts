@@ -145,7 +145,9 @@ export function buildTimeline(
       });
   }
   for (const r of record?.renovations ?? []) {
-    if (!r.yearFrom) continue;
+    // Completed work only; website entries count once verified (D29).
+    if (!r.yearFrom || r.stage !== "completed") continue;
+    if (r.sourceKind === "user" && r.verification !== "verified") continue;
     events.push({
       date: `${r.yearFrom}-01-01`,
       yearOnly: true,

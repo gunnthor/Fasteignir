@@ -449,3 +449,126 @@ notes, watches and the comparison picker. Contractor quotes are Mínar eignir
 records of kind `quote`; the property page compares quotes for the same
 component (or title) from the cheapest open one, declined quotes never
 counting as cheapest.
+
+## D27 — Vísir listings collected on the server (2026-12-21)
+
+Context: the server collected no advertisements, so /auglysingar, the
+listing section of /markadur, listing matching and listing valuations were
+empty there. The Vísir public search is unlicensed (D6, docs/EIGNAVAKT.md
+§1a); on 2026-10-18 the owner accepted that risk for local use.
+
+Decision: on 2026-12-21 the owner asked for advertisements on the server
+from Vísir. `listings_sync` (worker, every 3 h, ~27 paced requests) is the
+only pipeline that calls Vísir there; the snapshot timer `fasteign-listings`
+stays off. /auglysingar remains sign-in only (D18); images and descriptions
+are still not stored.
+
+Consequences: days on market, removals and reductions accumulate on the
+server from 2026-12-21. Turning it off means removing the two switches from
+`.env.worker`.
+
+## D28 — /eignaleit reads the database when there is one (2026-12-21)
+
+Context: /eignaleit read only the snapshot file from the `fasteign-listings`
+scrape, which stays off on the server (D27), so the page was empty there
+although `listings_sync` keeps ~7 600 Vísir advertisements in
+`core.listings`.
+
+Decision: with `DATABASE_URL` set, /api/listings serves active and reserved
+`listings_visir` advertisements in the postcode scope from `core.listings`
+(lib/listing-map-feed.ts), one per `property_key`, in the snapshot's row
+shape, cached ten minutes. Location is the advertisement's point, else the
+staðfang of its exact address match (also while the unit is under review;
+rejected matches are ignored). Terraced houses count as "Sérbýli". Map popups
+of matched listings open /eign. Like /auglysingar (D18) the page and the API
+need sign-in, because the source is unlicensed. Without a database the
+snapshot file is used and the page stays public, as before.
+
+Consequences: no images on /eignaleit from the database (never stored).
+The area medians still come from the site's snapshot.
+
+## D29 — Renovation history entered on the website, reviewed by administrators (2026-12-21, session 6)
+
+Context: §11 asks for manual correction and verification and §12 for
+renovation search filters, but the only automatic source (Vísir) gives no
+descriptions, so `core.renovation_events` was empty. §5 suggests
+user-provided listing descriptions as the alternative.
+
+Decision (migration 0017):
+
+- Signed-in users add claims on /eign/[fastnum] ("Skrá framkvæmdir"): paste
+  a text (advertisement, inspection report, residents' meeting) and pick the
+  claims the deterministic extractor finds, or enter one by hand. They are
+  stored as `source_kind = 'user'`, unverified, with `submitted_by`, a source
+  label and the ≤ 120-character evidence excerpt; the pasted text is never
+  stored. The server re-extracts the text on save, so the browser's copy of
+  the claims is never trusted. 200 claims per user per 24 hours.
+- Unverified user claims are visible (marked) to signed-in users only and
+  count nowhere: search filters, maintenance prefill, the building timeline
+  and notifications read `analytics.renovation_evidence`, which leaves them
+  and rejected claims out. The author can withdraw an unverified claim.
+- Administrators review on /kerfisstjorn/framkvaemdir (verify, reject,
+  conflicting, back to pending, with a note), add facts from permits or
+  other records directly (verified, `source_kind` manual/permit/inspection/
+  historical) and correct a claim by adding a new one with `supersedes`; the
+  old one stays, rejected, with "Leiðrétt með færslu #n". Nothing is updated
+  in place except the review columns.
+- Conflicts (a "never done" statement dated after the year another claim
+  gives, or completed claims 3–7 years apart) are listed on the review page
+  and by the `renovation_conflict` data-quality check.
+- Search (§12): one filter per group of components and window (any time, 5,
+  10, 15, 20, 25 years), "helstu framkvæmdir að baki" (roof, windows and
+  supply or sewer pipes within 25 years), "óþekkt framkvæmdasaga" and
+  "aðeins staðfestar". A listing is a certain match only with a trusted
+  completed claim in the window; it is excluded only by a statement that the
+  work was never done with nothing completed after it; otherwise unknown.
+  Painting and partial work never count; low-confidence extractions count
+  only when verified. Building-level work applies to every unit of the
+  building and to advertisements matched to its staðfang.
+- "Newly discovered renovation" (§9) notifies property and staðfang watches
+  (default on for them; existing ones updated by 0017) when an advertisement
+  claim is found or another claim is verified; watermark `renovation_at`.
+- The website role gets column-level INSERT on `core.renovation_events` and
+  UPDATE only on the review columns; it cannot change or delete a claim.
+
+Consequences: the renovation filters work today only for properties someone
+has documented; advertisement text from a licensed source would fill them
+automatically. Trust rests on administrator review, not on the submitter.
+
+## D30 — Estimated maintenance need and floor in the advertisement search; JIT off (2026-12-21, session 6)
+
+Context: §15 asks for maintenance-liability filters ("low estimated
+maintenance costs", "significant upcoming maintenance") and floor. D17 rules
+out assumed costs: the planner only uses prices the user enters.
+
+Decision:
+
+- "Áætluð viðhaldsþörf" on /auglysingar (`vidhald=litil|mikil`,
+  lib/maintenance-filters.ts) counts major building parts — roof, windows,
+  supply pipes, sewer, drainage, exterior, wiring, heating — whose age has
+  reached the planner's typical service life (defaults or the overrides on
+  /kerfisstjorn/vidhald). Age runs from the construction year or the latest
+  trusted completed replacement in `analytics.renovation_evidence` (the same
+  trust rule as the renovation filters). "Lítil": none within 10 years;
+  "Mikil": three or more within 5 years. It is an estimate, like the
+  estimated value filters: certain when the construction year is known,
+  unknown otherwise. Undocumented work only makes the true need smaller; the
+  form says so. No krónur are shown.
+- The result list names the parts at or within five years of their life.
+- Floor ("Hæð", `haed_fra`/`haed_til`) is the register floor from FEPILOG
+  (00 = basement); advertisements without a matched unit are unknown.
+- "Recently sold nearby" (`sala_husi`): another unit of the same staðfang
+  has a sale in Kaupskrá within 365 days (the unit's own sale does not
+  count). Same street was tried first and matched 70 % of advertisements
+  locally, so it said nothing. Unknown without a matched staðfang.
+- "Requires further investigation" (`athuga`): the advertised area differs
+  from the register by 10 % or more, or the asking price is 25 % or more
+  above or below the estimate; the result list says which. Only known values
+  can disagree, so there is no "unknown" share.
+- Elevator, garage, balcony, garden and parking stay out: no source gives
+  them (Vísir has no descriptions or attributes).
+- The connection pool turns PostgreSQL JIT off (`-c jit=off`;
+  `DATABASE_JIT=on` restores it). The search's correlated subqueries have
+  inflated cost estimates, so JIT compiled ~300 functions per query: a
+  renovation filter took 6,3 s locally, 0,4 s without JIT. Nothing measured
+  got slower.

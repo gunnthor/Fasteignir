@@ -22,9 +22,12 @@ Updated 2026-12-21 (session 4).
   (`address_location_ambiguous`), 908 units have no address
   (`unit_without_address`), 3 309 invalid floor areas — all listed in
   /kerfisstjorn/gagnagaedi.
-- **Renovation claims.** Vísir provides no descriptions, so no real
-  renovation events exist yet; the extractor is tested on synthetic text only.
-  Its own limitations: docs/RENOVATION_EXTRACTION.md.
+- **Renovation claims.** Vísir provides no descriptions, so no advertisement
+  claims exist; since session 6 (D29) users can paste texts or enter work by
+  hand and administrators verify them, so the renovation filters cover only
+  documented properties. The extractor is tested on synthetic text only.
+  Its own limitations: docs/RENOVATION_EXTRACTION.md. Conflict detection is
+  a heuristic (negation after the work year; completed years 3–7 apart).
 - **Bundle contracts in the register.** When a unit's latest Kaupskrá row is
   a contract covering several units, EINFLM is the whole contract's area (e.g.
   294 m² for each flat of a new building sold to one buyer), and
@@ -48,8 +51,10 @@ Updated 2026-12-21 (session 4).
 - Admin: rejected-record reprocessing is not offered (one batch per file, D15).
 - Listing statistics and search: history began 2026-12-20, so days on
   market, removals and reductions are mostly empty; Vísir gives no
-  publication date or construction year; search lacks renovation,
-  maintenance filters (no real renovation claims exist to filter on). Map
+  publication date or construction year. Renovation filters (D29) find only
+  documented properties; the maintenance-need filter (D30) is an age
+  estimate against general service-life assumptions, not a cost, and floor
+  is known only for advertisements matched to a unit. Map
   areas and distance from a place (D24) were added in session 4; about 1 050
   listings have neither their own point nor a matched staðfang and count as
   unknown for an area. Estimates exist only for

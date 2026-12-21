@@ -215,6 +215,34 @@ test("first sync stores listings, observations and price history and matches uni
   );
 });
 
+test("/eignaleit feed gives active listings in the explorer's shape (D28)", async (t) => {
+  if (!db) return t.skip("no database");
+  const { databaseListings } = await import("../../lib/listing-map-feed");
+  const { listings, scrapedAt } = await databaseListings(db, {
+    source: "listings_fixture",
+  });
+  assert.equal(scrapedAt, "2026-12-01T00:00:00.000Z");
+  const byId = Object.fromEntries(listings.map((l) => [l.id, l]));
+  assert.deepEqual(Object.keys(byId).sort(), ["A", "B"]);
+  assert.equal(byId.A.price, 109_900_000);
+  assert.equal(byId.A.size, 82.4);
+  assert.equal(byId.A.type, "apartment");
+  assert.equal(byId.A.category, "Fjölbýli");
+  assert.equal(byId.A.postcode, "108");
+  assert.match(byId.A.address, /^Prófunargata 5/u);
+  assert.doesNotMatch(byId.A.address, /108/u); // the place has its own fields
+  assert.equal(byId.A.town, "Reykjavík");
+  assert.equal(byId.A.fastnum, "9100001");
+  assert.equal(byId.B.fastnum, null); // only a suggestion, not accepted
+  assert.deepEqual(byId.A.coordinates, [-21.86, 64.13]);
+  // Outside the postcode scope: nothing.
+  const none = await databaseListings(db, {
+    source: "listings_fixture",
+    scope: "200-210",
+  });
+  assert.equal(none.listings.length, 0);
+});
+
 test("price reductions are logged with dates and amounts", async (t) => {
   if (!db) return t.skip("no database");
   const unitA = {

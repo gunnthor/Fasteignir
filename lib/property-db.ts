@@ -26,6 +26,7 @@ export type ListingHistory = {
   summary: ReturnType<typeof priceSummary>;
 };
 export type RenovationRow = {
+  id: number;
   component: string;
   action: string;
   scope: string;
@@ -38,6 +39,10 @@ export type RenovationRow = {
   sourceKind: string;
   verification: string;
   publishedAt: string | null;
+  // Website entries (0017): who added it, what it came from, review notes.
+  submittedBy: number | null;
+  sourceLabel: string | null;
+  reviewNote: string | null;
 };
 export type PropertyRecord = {
   // False until a listings source has loaded anything on this installation.
@@ -97,13 +102,17 @@ export async function propertyRecord(
         [fastnum],
       ),
       db.query(
-        `SELECT r.component, r.action, r.scope, r.stage, r.extent, r.year_from, r.year_to, r.estimated, r.confidence, r.source_kind,
-           r.verification_status, r.published_at
+        `SELECT r.renovation_id, r.component, r.action, r.scope, r.stage, r.extent, r.year_from, r.year_to, r.estimated,
+           r.confidence, r.source_kind, r.verification_status, r.published_at, r.submitted_by, r.source_label, r.review_note
          FROM core.renovation_events r
-         WHERE (r.fastnum = $1 OR r.listing_id IN (SELECT listing_id FROM core.listings WHERE fastnum = $1 AND NOT fixture)
-                OR (r.scope = 'building' AND r.building_id = (SELECT building_id FROM core.property_units WHERE fastnum = $1)))
-           AND r.verification_status <> 'rejected'
-         ORDER BY coalesce(r.year_to, r.year_from) DESC NULLS LAST`,
+         LEFT JOIN core.listings l ON l.listing_id = r.listing_id
+           AND l.match_status IN ('auto_accepted', 'accepted') AND NOT l.fixture
+         LEFT JOIN core.property_units u ON u.fastnum = $1
+         WHERE r.verification_status <> 'rejected'
+           AND (r.fastnum = $1 OR l.fastnum = $1
+                OR (r.scope = 'building' AND (r.building_id = u.building_id OR l.heinum = u.heinum)))
+         ORDER BY coalesce(r.year_to, r.year_from) DESC NULLS LAST, r.renovation_id DESC
+         LIMIT 200`,
         [fastnum],
       ),
       db.query(
@@ -149,6 +158,7 @@ export async function propertyRecord(
         };
       }),
       renovations: renovations.rows.map((r) => ({
+        id: Number(r.renovation_id),
         component: r.component,
         action: r.action,
         scope: r.scope,
@@ -161,6 +171,9 @@ export async function propertyRecord(
         sourceKind: r.source_kind,
         verification: r.verification_status,
         publishedAt: r.published_at,
+        submittedBy: r.submitted_by === null ? null : Number(r.submitted_by),
+        sourceLabel: r.source_label,
+        reviewNote: r.review_note,
       })),
       assessments: assessments.rows.map((a) => ({
         kind: a.kind,

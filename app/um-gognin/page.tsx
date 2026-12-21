@@ -282,8 +282,10 @@ export default function About() {
       <p>
         Eignaleit sýnir eignir sem eru auglýstar til sölu á{" "}
         <a href="https://fasteignir.visir.is">fasteignir.visir.is</a>. Listinn
-        er sóttur handvirkt og getur verið nokkurra daga gamall; eignir kunna að
-        hafa selst eða verið teknar úr sölu. Verðin eru ásett verð, ekki
+        er uppfærður á þriggja klukkustunda fresti og er aðeins sýndur
+        innskráðum notendum, eins og auglýsingasafnið; eignir kunna að hafa
+        selst eða verið teknar úr sölu síðan. Eign sem fleiri en ein
+        fasteignasala auglýsir birtist einu sinni. Verðin eru ásett verð, ekki
         kaupverð, og eru aldrei notuð í verðtölur, dreifingar eða verðmat
         vefsins. Staðsetning er fundin með nákvæmri samsvörun götu, húsnúmers og
         póstnúmers í Staðfangaskrá HMS, annars úr auglýsingunni sjálfri.

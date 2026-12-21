@@ -8,7 +8,7 @@ import {
   STATUS_LABEL,
 } from "@/lib/admin/format";
 import { counts, jobs, reconciliation, sources } from "@/lib/admin/queries";
-import { num } from "@/lib/format";
+import { date, num, numberIS } from "@/lib/format";
 import { requireAdmin } from "@/lib/auth/session";
 import { requestJob, setJobEnabled } from "./actions";
 
@@ -43,7 +43,15 @@ export default async function AdminOverview() {
     ["Framkvæmdafærslur", c.renovation_events],
     ["Vísitölugildi", c.index_values],
     ["Notendur", c.users, "/kerfisstjorn/notendur"],
-    ["Póstar í biðröð", c.outbox_pending],
+    ["Póstar í biðröð", c.outbox_pending, "/kerfisstjorn/tilkynningar"],
+    ["Eldri auglýsingar", c.historical_listings],
+    ["Tengdar eignir í auglýsingum", c.matched_properties],
+    [
+      "Misheppnaðar keyrslur (24 klst.)",
+      c.failed_runs_24h,
+      "/kerfisstjorn/keyrslur",
+    ],
+    ["Verk í biðröð", c.pending_requests],
   ];
   const failing = js.filter((j) => j.last_status === "failed");
   return (
@@ -58,6 +66,25 @@ export default async function AdminOverview() {
         </p>
       )}
       <div className={styles.tiles}>
+        <div className={styles.tile}>
+          <strong>{numberIS(c.database_bytes / 1024 ** 3, 2)} GB</strong>
+          <span>Stærð gagnagrunns</span>
+        </div>
+        <div className={styles.tile}>
+          <strong>{c.latest_contract ? date(c.latest_contract) : "—"}</strong>
+          <span>Nýjasti kaupsamningur</span>
+        </div>
+        <div className={styles.tile}>
+          <strong>
+            {c.latest_listing_seen ? date(c.latest_listing_seen) : "—"}
+          </strong>
+          <span>
+            Auglýsingar síðast sóttar
+            {c.latest_listing_seen
+              ? ` (${dateTime(c.latest_listing_seen).split(" kl. ")[1]})`
+              : ""}
+          </span>
+        </div>
         {tiles.map(([label, value, href]) => (
           <div key={label} className={styles.tile}>
             <strong>{num(value)}</strong>

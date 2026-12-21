@@ -136,8 +136,10 @@ it current.
 - PostgreSQL listens on localhost only; the firewall (ufw: 22, 80, 443) is unchanged.
 - The owner role `fasteign` and the website role `fasteign_web` are not
   superusers and cannot create databases; extensions were created by `postgres`.
-- Vísir stays off unless `LISTINGS_VISIR=1` and `LISTINGS_VISIR_PRODUCTION=1`
-  are added to `.env.worker`; `listings_sync` reports "skipped" meanwhile.
+- Vísir is on since 2026-12-21 14:51 UTC (owner's decision, D27):
+  `LISTINGS_VISIR=1` and `LISTINGS_VISIR_PRODUCTION=1` in `.env.worker`
+  (backup `.env.worker.bak-*`). Remove both lines to stop it; `listings_sync`
+  then reports "skipped". The snapshot timer `fasteign-listings` stays off.
 - No email is sent: no users exist, and live email needs `NOTIFY_EMAIL_LIVE=1`,
   a Resend key, `NOTIFY_FROM` and the admin setting.
 

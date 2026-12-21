@@ -248,11 +248,14 @@ export function SalesHistory({
   history,
   unit,
   children,
+  sections,
 }: {
   history: DescribedHistory;
   unit?: Unit | null;
   // Sections from the database (advertisements, renovations, follow).
   children?: React.ReactNode;
+  // In-page navigation (§19): [anchor id, label] of the sections shown.
+  sections?: [string, string][];
 }) {
   const status = STATUS[history.status],
     Icon = status.icon,
@@ -276,6 +279,19 @@ export function SalesHistory({
           <p>{status.text(history.sales.length)}</p>
         </div>
       </div>
+      {sections && sections.length > 1 && (
+        <nav
+          className="section-nav"
+          aria-label="Efni síðunnar"
+          data-testid="section-nav"
+        >
+          {sections.map(([id, label]) => (
+            <a key={id} href={`#${id}`}>
+              {label}
+            </a>
+          ))}
+        </nav>
+      )}
       {unit && <UnitPanel unit={unit} latest={latest.unitCode} />}
       <div className="history-actions">
         <Link
@@ -310,7 +326,7 @@ export function SalesHistory({
           opinber verðvísitala.
         </span>
       </p>
-      <h2 className="history-heading">
+      <h2 className="history-heading" id="kaupsaga">
         Skráðir kaupsamningar <small>nýjast fyrst</small>
       </h2>
       <ol className="history-list">

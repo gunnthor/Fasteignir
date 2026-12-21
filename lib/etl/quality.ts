@@ -3,6 +3,7 @@
 // issues a check no longer finds are resolved. Results feed the admin
 // dashboard (Gagnagæði). Checks never modify the data they inspect.
 import type { Job } from "./runner";
+import { CONFLICT_SQL } from "../renovation-filters";
 
 type Check = {
   code: string;
@@ -140,6 +141,18 @@ export const CHECKS: Check[] = [
             WHEN 'every_3h' THEN interval '12 hours' WHEN 'daily' THEN interval '3 days'
             WHEN 'weekly' THEN interval '15 days' ELSE interval '45 days' END
             AND EXISTS (SELECT 1 FROM ops.job_runs x WHERE x.job_name = d.job_name AND x.finished_at IS NOT NULL)`,
+  },
+  {
+    code: "renovation_conflict",
+    description:
+      "Misvísandi upplýsingar um framkvæmdir á sama byggingarhluta (neitun eftir verk, eða ártöl 3–7 árum á skjön)",
+    severity: "warning",
+    entityType: "renovation",
+    sql: `SELECT target || '|' || component AS key,
+            CASE WHEN denied THEN 'Verk sagt unnið en neitað síðar' ELSE 'Sama verk dagsett á mismunandi árum' END
+              || ' (' || component || ', færslur ' || array_to_string(ids, ', ') || ')' AS message,
+            jsonb_build_object('ids', ids, 'fastnum', fastnum, 'component', component) AS detail
+          FROM (${CONFLICT_SQL}) c`,
   },
 ];
 

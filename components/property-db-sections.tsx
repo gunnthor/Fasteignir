@@ -8,6 +8,9 @@ import { currentUser } from "@/lib/auth/session";
 import { getPool } from "@/lib/db/pool";
 import { date, num, numberIS } from "@/lib/format";
 import { ACTION, COMPONENT, SCOPE, STAGE } from "@/lib/listing-renovations";
+import { USER_SOURCES } from "@/lib/app/renovations";
+import { withdrawRenovationAction } from "@/app/eign/actions";
+import { RenovationEntry } from "./renovation-entry";
 import type { PropertyRecord } from "@/lib/property-db";
 import { ValuationChart } from "./valuation-chart";
 
@@ -48,6 +51,15 @@ const SOURCE_KIND: Record<string, string> = {
   user: "notandi",
   historical: "heimild",
 };
+// Stages a person can enter by hand (lib/app/renovations.ts parseManualClaim).
+const ENTRY_STAGES = {
+  completed: "Lokið",
+  underway: "Í vinnslu",
+  planned: "Fyrirhugað",
+  required: "Nauðsynlegt",
+  recommended: "Mælt með",
+  negated: "Aldrei gert (upprunalegt)",
+};
 const days = (a: string, b: string) =>
   Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000));
 const label = <T extends Record<string, string>>(m: T, k: string) =>
@@ -64,6 +76,11 @@ export async function PropertyDbSections({
   const following = user
     ? await isFollowing(getPool(), user.userId, fastnum)
     : false;
+  // Unverified website entries are shown to signed-in users only, marked.
+  const renovations = record.renovations.filter(
+    (r) => user || r.sourceKind !== "user" || r.verification === "verified",
+  );
+
   return (
     <>
       <div className="history-actions">
@@ -96,7 +113,7 @@ export async function PropertyDbSections({
         )}
       </div>
 
-      <h2 className="history-heading">
+      <h2 className="history-heading" id="auglysingar">
         Auglýsingasaga <small>ásett verð, ekki kaupverð</small>
       </h2>
       {!record.listingsCollected ? (
@@ -174,29 +191,73 @@ export async function PropertyDbSections({
         </ol>
       )}
 
-      <h2 className="history-heading">
+      <h2 className="history-heading" id="framkvaemdir">
         Framkvæmdasaga <small>úr auglýsingum og öðrum heimildum</small>
       </h2>
-      {record.renovations.length === 0 ? (
+      {renovations.length === 0 ? (
         <p className="micro">
           Engar upplýsingar um framkvæmdir hafa fundist. Það þýðir ekki að
           ekkert hafi verið gert.
         </p>
       ) : (
-        <ul className="micro">
-          {record.renovations.map((r, i) => (
-            <li key={i}>
-              <strong>{label(COMPONENT, r.component)}</strong>:{" "}
-              {label(ACTION, r.action)} ({label(SCOPE, r.scope)}) ·{" "}
-              {label(STAGE, r.stage)}
-              {r.yearFrom
-                ? ` · ${r.yearTo && r.yearTo !== r.yearFrom ? `${r.yearFrom}–${r.yearTo}` : r.yearFrom}${r.estimated ? " (áætlað)" : ""}`
-                : ""}
-              {" · "}heimild: {label(SOURCE_KIND, r.sourceKind)}
-              {r.verification === "verified" ? ", staðfest" : ", óstaðfest"}
+        <ul className="micro renovation-list" data-testid="renovations">
+          {renovations.map((r) => (
+            <li
+              key={r.id}
+              className={
+                r.verification === "verified" || r.sourceKind !== "user"
+                  ? undefined
+                  : "renovation-pending"
+              }
+            >
+              <span>
+                <strong>{label(COMPONENT, r.component)}</strong>:{" "}
+                {label(ACTION, r.action)}
+                {r.extent === "partial" ? " að hluta" : ""} (
+                {label(SCOPE, r.scope)}) · {label(STAGE, r.stage)}
+                {r.yearFrom
+                  ? ` · ${r.yearTo && r.yearTo !== r.yearFrom ? `${r.yearFrom}–${r.yearTo}` : r.yearFrom}${r.estimated ? " (áætlað)" : ""}`
+                  : ""}
+                {" · "}heimild:{" "}
+                {r.sourceLabel ?? label(SOURCE_KIND, r.sourceKind)}
+                {r.verification === "verified"
+                  ? ", staðfest"
+                  : r.verification === "conflicting"
+                    ? ", stangast á við aðrar upplýsingar"
+                    : r.sourceKind === "user"
+                      ? ", bíður staðfestingar"
+                      : ", óstaðfest"}
+              </span>
+              {user &&
+                r.submittedBy === user.userId &&
+                r.sourceKind === "user" &&
+                r.verification === "unverified" && (
+                  <form action={withdrawRenovationAction}>
+                    <input type="hidden" name="fastnum" value={fastnum} />
+                    <input type="hidden" name="id" value={r.id} />
+                    <button className="text-button">Draga til baka</button>
+                  </form>
+                )}
             </li>
           ))}
         </ul>
+      )}
+      {user ? (
+        <RenovationEntry
+          fastnum={fastnum}
+          sources={USER_SOURCES}
+          components={COMPONENT}
+          actions={ACTION}
+          stages={ENTRY_STAGES}
+          scopes={SCOPE}
+        />
+      ) : (
+        <p className="micro">
+          <Link href={`/innskraning?next=/eign/${fastnum}`}>
+            Skráðu þig inn
+          </Link>{" "}
+          til að skrá framkvæmdir sem þú veist um.
+        </p>
       )}
 
       <ValuationHistory
@@ -207,7 +268,7 @@ export async function PropertyDbSections({
 
       {record.assessments.length > 0 && (
         <>
-          <h2 className="history-heading">
+          <h2 className="history-heading" id="fasteignamat">
             Fasteignamat og brunabótamat <small>frá HMS</small>
           </h2>
           <ul className="micro">
@@ -274,7 +335,7 @@ function ValuationHistory({
     }));
   return (
     <>
-      <h2 className="history-heading">
+      <h2 className="history-heading" id="verdmatssaga">
         Verðmatssaga <small>samanburðarmat úr þinglýstum sölum</small>
       </h2>
       <p className="micro">
