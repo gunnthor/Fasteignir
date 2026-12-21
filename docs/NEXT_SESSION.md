@@ -24,7 +24,7 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
-## Session 5 (2026-12-21 afternoon) — committed, NOT deployed
+## Session 5 (2026-12-21 afternoon) — committed (94dfc97), deployed 14:50 UTC
 
 - Migration 0016 `app.property_comparisons` (D26).
 - /samanburdur/eignir: up to five properties side by side (§16), ownership
@@ -42,6 +42,12 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
   /opt/fasteign-worker/deploy/worker/install-worker.sh` (applies 0016), then
   `deploy/push.sh root@2.29.204.202`. No new jobs. Smoke: /samanburdur/eignir
   redirects to sign-in; signed in, `?f=<two fastnum>` renders the table.
+- Deployed with the owner's approval 2026-12-21 ~14:50 UTC: push-worker.sh,
+  install-worker.sh (applied 0016; `fasteign_web` has INSERT on the table),
+  push.sh (site on .next-b). Smoke: /samanburdur/eignir and /minar-eignir/1
+  redirect to sign-in; /samanburdur, /eign/2034544 (prices in today's money),
+  /verdmat 200. The signed-in comparison page was not checked on the live
+  site (no test account there; browser tests ran locally).
 
 ## 2026-12-21 afternoon
 

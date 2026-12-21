@@ -4,7 +4,7 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-21 (session 4 of the MASTER_PROMPT programme).
 
-**Session 5 (2026-12-21 afternoon, local, not deployed):** property
+**Session 5 (2026-12-21 afternoon, 94dfc97, deployed with the owner's approval ~14:50 UTC: migration 0016, then the site):** property
 comparison /samanburdur/eignir with ownership costs and saved comparisons
 (migration 0016, D26), contractor quote comparison on /minar-eignir/[id],
 "Bera saman" links on /eign and Mínar eignir; valuations_refresh also values
