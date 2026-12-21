@@ -1,9 +1,13 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D22). Sessions 1–2 are committed (177a074, af90a2a,
-pushed); **session 3's work is in the working tree, not committed and not
-deployed** (see "Session 3" below). MASTER_PROMPT.md / CONTINUE_PROMPT.md
+docs/DECISIONS.md (D1–D22). Sessions 1–3 are committed and pushed (177a074,
+af90a2a, 98d6a30). Session 3 was deployed with approval on 2026-12-21
+00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
+registered 10 jobs, `valuations_refresh` run once (1 unit: the server has no
+listings, so only Mínar eignir/watched units are valued), site deployed
+(.next-a); smoke checks passed (/verdmat, /api/estimate incl. a rejected
+`exclude`, /eign Verðmatssaga, sign-in redirects). MASTER_PROMPT.md / CONTINUE_PROMPT.md
 stay local-only (public repo). On
 2026-12-20 the database and worker were installed on the Hetzner server
 (`/opt/fasteign-worker`, PostgreSQL 16 on localhost:55432; see
@@ -19,7 +23,7 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
-## Session 3 (2026-12-20 night) — done locally, NOT committed or deployed
+## Session 3 (2026-12-20 night) — committed (98d6a30) and deployed
 
 - Saved advertisement searches as watches (D21): /auglysingar "Vista leit",
   notifications_generate matches them; listed on Mínar eignir.
@@ -35,12 +39,12 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
   ownership % (migration 0014), notes, link to the property's plan.
 - Tests: npm test 266, test:db 44, browser 52 with `--workers=1` (parallel
   runs time out at sign-in), new tests/browser/session3.spec.ts.
-- To deploy (needs the owner's approval): commit, push the worker
-  (`deploy/worker/push-worker.sh`; its installer applies 0012–0014 and syncs
-  job definitions), then the site (`deploy/push.sh`). On the server the first
-  listings sync — if Vísir runs there at all — will not move anything (the
-  server never stored out-of-scope listings); `valuations_refresh` has no
-  index there (Hagstofa blocked), so its model is `comparables-v1`.
+- Deploy order used: `deploy/worker/push-worker.sh`, then
+  `ssh … bash /opt/fasteign-worker/deploy/worker/install-worker.sh`
+  (migrations), then `worker.ts sync-jobs` as user fasteign (the installer
+  does not register new jobs), then `deploy/push.sh`. On the server
+  `valuations_refresh` has no index (Hagstofa blocked): model
+  `comparables-v1`.
 
 ## Local environment
 
@@ -76,9 +80,8 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 
 ## Highest-priority unfinished work
 
-0. Ask the owner to approve committing/pushing and deploying session 3, then
-   verify on the server: migrations 0012–0014, `valuations_refresh` run,
-   /auglysingar and /eign against the live database (read-only tests).
+0. (Done 2026-12-21: session 3 deployed.) Check that the daily timer ran
+   `valuations_refresh` (04:46 UTC) together with Kaupskrá.
 1. Check the server's first unattended runs (`journalctl -u 'fasteign-worker@*'`, `ops.job_runs`;
    daily 04:40, backup 03:35 UTC) — the first daily Kaupskrá run with the
    postcode scope is 2026-12-21 04:41 UTC.

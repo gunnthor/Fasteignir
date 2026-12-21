@@ -4,7 +4,7 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-20 night (session 3 of the MASTER_PROMPT programme).
 
-**Session 3 (uncommitted, not deployed):** saved advertisement searches with
+**Session 3 (98d6a30, deployed 2026-12-21 00:20 UTC):** saved advertisement searches with
 notifications (D21), listings outside the scope ended as `out_of_scope` (D19,
 0012), valuation history job and table (D20, 0013), estimate/assessment
 filters on /auglysingar, comparable exclusion and own assumptions on /verdmat
