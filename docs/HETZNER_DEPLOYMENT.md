@@ -76,9 +76,10 @@ deploy/push.sh root@2.29.204.202   # working tree 0cd53d0 + uncommitted changes
 The first push failed at the build (D13), and the live site stayed on its old
 build. The second push built and switched to `.next-a`.
 
-Without Hagstofa indices on the server, valuations are not time-adjusted and
-"Saga hússins" shows nominal prices only; no listings are collected, so the
-property page says so instead of showing an advertisement history.
+Since 2026-12-21 the server has Hagstofa indices (see below), so valuations
+are time-adjusted and "Saga hússins" shows prices in today's money. No
+listings are collected, so the property page says so instead of showing an
+advertisement history.
 
 On 2026-12-20 an administrator invitation for the owner was created this way
 (valid until 2026-12-27; no account exists until it is accepted). To invite
@@ -119,11 +120,16 @@ Removing it entirely (`apt purge postgresql-16 postgresql-16-postgis-3`,
 deleting `/var/lib/postgresql` and `/opt/fasteign-worker`) destroys the
 collected history; take a backup copy first.
 
-## Known limitation on this server
+## Hagstofa
 
-Hagstofa (`*.hagstofa.is`) does not accept connections from the server (TCP
-443 times out; it works from Iceland). The `hagstofa_indices` job is disabled
-there. Not worked around: see docs/KNOWN_ISSUES.md.
+On 2026-12-20 Hagstofa (`*.hagstofa.is`) timed out from the server and
+`hagstofa_indices` was disabled. On 2026-12-21 14:20 UTC it answered over IPv4
+(IPv6 has no route), so the job was enabled
+(`UPDATE ops.job_definitions SET enabled = true WHERE job_name =
+'hagstofa_indices'`) and run once: 2 222 values in six series (CPI and house
+prices to 2026-11, construction cost to 2026-12). `valuations_refresh` then
+produced model `comparables-v1-index`. The monthly timer (1st and 15th) keeps
+it current.
 
 ## Security
 

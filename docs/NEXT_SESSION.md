@@ -14,7 +14,7 @@ stay local-only (public repo). On
 (`/opt/fasteign-worker`, PostgreSQL 16 on localhost:55432; see
 docs/HETZNER_DEPLOYMENT.md). Later that day the website was deployed from the
 working tree and connected to that database (role `fasteign_web`); the
-owner has an admin invitation (valid until 2026-12-27), no account yet. Site updates: `deploy/push.sh
+owner accepted the admin invitation. Site updates: `deploy/push.sh
 root@2.29.204.202` (sends new files too); worker updates:
 `deploy/worker/push-worker.sh root@2.29.204.202`. The site's build runs
 without `DATABASE_URL`: database pages must render per request (D13).
@@ -23,6 +23,14 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## 2026-12-21 afternoon
+
+- The owner accepted the admin invitation (account exists, one Mínar eignir
+  property).
+- Hagstofa answers the server again over IPv4: `hagstofa_indices` enabled and
+  run there (2 222 values), `valuations_refresh` rerun → `comparables-v1-index`;
+  live /eign shows prices in today's money. The monthly timer keeps it fresh.
 
 ## Session 4 (2026-12-21) — deployed 07:45 UTC
 
@@ -82,7 +90,7 @@ root@2.29.204.202`, then `ssh … bash
   `ssh … bash /opt/fasteign-worker/deploy/worker/install-worker.sh`
   (migrations), then `worker.ts sync-jobs` as user fasteign (the installer
   does not register new jobs), then `deploy/push.sh`. On the server
-  `valuations_refresh` has no index (Hagstofa blocked): model
+  `valuations_refresh` had no index until 2026-12-21 (Hagstofa blocked): model
   `comparables-v1`.
 
 ## Local environment
@@ -150,10 +158,6 @@ root@2.29.204.202`, then `ssh … bash
 
 ## Open questions for the owner
 
-- Accept the admin invitation created on 2026-12-20 before 2026-12-27
-  (otherwise create a new one: docs/HETZNER_DEPLOYMENT.md "Website connection").
-- Hagstofa does not answer the server: ask them to allow its address, or
-  approve loading the index values from a machine in Iceland?
 - Both the snapshot pipeline (fasteign-listings timer) and `listings_sync`
   can call the Vísir search; only one should run on the server.
 - The Vísir search returns ~13 000 entries including old ids that look stale

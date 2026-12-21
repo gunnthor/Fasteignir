@@ -73,13 +73,11 @@ Updated 2026-12-21 (session 4).
 
 ## Server
 
-- **Hagstofa is unreachable from the Hetzner server** (all `*.hagstofa.is`
-  addresses time out on TCP 443 since at least 2026-12-20; they answer from
-  Iceland). `hagstofa_indices` is disabled on the server, so its database has
-  no index values: time-adjusted valuation and prices in today's money will
-  not appear there until this is solved. Options for the owner: ask Hagstofa
-  whether the server's address can be allowed, or approve loading the index
-  values (open data) from a machine in Iceland. Not worked around.
+- (Solved 2026-12-21.) Hagstofa timed out from the Hetzner server on
+  2026-12-20; on 2026-12-21 14:20 UTC it answered over IPv4 (IPv6 still has
+  no route). `hagstofa_indices` was enabled and loaded 2 222 values. If it
+  times out again, the monthly run fails and the stored values stay; the
+  fallback is to load the series from a machine in Iceland.
 - The first Kaupskrá load needs ~730 MB of heap (the unit allows 1 GB); a
   much larger file would need more.
 

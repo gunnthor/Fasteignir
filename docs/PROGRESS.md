@@ -4,6 +4,11 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-21 (session 4 of the MASTER_PROMPT programme).
 
+**2026-12-21 14:20 UTC:** Hagstofa answers the server again (IPv4).
+`hagstofa_indices` enabled on the server and run: 2 222 index values;
+`valuations_refresh` rerun (model `comparables-v1-index`); live /eign shows
+prices in today's money. The owner accepted the admin invitation.
+
 **Session 4 (2026-12-21, commit 00404b8, pushed and deployed with the
 owner's approval at 07:45 UTC: worker + migration 0015, then the site):** migration 0015;
 Mínar eignir property page /minar-eignir/[id] (records, documents, personal
@@ -86,7 +91,7 @@ Verified at session start: `tsc --noEmit` clean, `npm test` 183/183 pass.
 | Renovation text extraction                                                               | VERIFIED    | lib/listing-renovations.ts, docs/RENOVATION_EXTRACTION.md                                                    | 35 tests (negation, planned, relative dates, glass ≠ windows, scope); evidence kept out of public snapshot                                                                                                                                                                                                                       | Vísir gives no descriptions, so no real claims yet                    |
 | core.renovation_events                                                                   | IMPLEMENTED | 0003                                                                                                         | written by listings sync when a source supplies claims                                                                                                                                                                                                                                                                           | Manual/permit/user sources                                            |
 | Index series (CPI, building cost, house price)                                           | VERIFIED    | 0004, 0005, lib/etl/sources/hagstofa.ts                                                                      | 2 unit tests; real import 2 221 values, CPI 2026-11 = 696,6; rerun skipped as unchanged                                                                                                                                                                                                                                          | Use in valuation                                                      |
-| Hetzner background processing (systemd timers, backups)                                  | VERIFIED    | deploy/worker/* (units, timers, run.sh, db-backup.sh, db-restore-test.sh, install-worker.sh, push-worker.sh) | Installed on the server 2026-12-20 (PostgreSQL 16, /opt/fasteign-worker); weekly, daily, every_3h groups ran through systemd: 140 140 staðföng, 235 412 Kaupskrá rows, 0 failed reconciliations; backup 79 MB + restore test passed on the server                                                                                | Hagstofa unreachable from the server (job disabled); off-site backups |
+| Hetzner background processing (systemd timers, backups)                                  | VERIFIED    | deploy/worker/* (units, timers, run.sh, db-backup.sh, db-restore-test.sh, install-worker.sh, push-worker.sh) | Installed on the server 2026-12-20 (PostgreSQL 16, /opt/fasteign-worker); weekly, daily, every_3h groups ran through systemd: 140 140 staðföng, 235 412 Kaupskrá rows, 0 failed reconciliations; backup 79 MB + restore test passed on the server                                                                                | off-site backups (Hagstofa reachable again 2026-12-21; indices loaded) |
 
 ## Phases 3–10
 
