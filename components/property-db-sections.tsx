@@ -9,6 +9,7 @@ import { getPool } from "@/lib/db/pool";
 import { date, num, numberIS } from "@/lib/format";
 import { ACTION, COMPONENT, SCOPE, STAGE } from "@/lib/listing-renovations";
 import type { PropertyRecord } from "@/lib/property-db";
+import { ValuationChart } from "./valuation-chart";
 
 const kr = (n: number | null) =>
   n == null ? "verð ekki gefið" : `${num(n)} kr.`;
@@ -190,7 +191,11 @@ export async function PropertyDbSections({
         </ul>
       )}
 
-      <ValuationHistory valuations={record.valuations} fastnum={fastnum} />
+      <ValuationHistory
+        valuations={record.valuations}
+        fastnum={fastnum}
+        asking={askingPrice(record)}
+      />
 
       {record.assessments.length > 0 && (
         <>
@@ -218,19 +223,47 @@ export async function PropertyDbSections({
   );
 }
 
+// The current asking price of an advertisement still on the market.
+export function askingPrice(record: PropertyRecord) {
+  const l = record.listings.find(
+    (x) => x.status === "active" || x.status === "reserved",
+  );
+  return l?.summary.current ?? null;
+}
+
+// "Frávik frá ásettu verði" (§8.4): how far the asking price lies from the
+// estimate, as a share of the estimate.
+export function askingGap(asking: number, estimate: number) {
+  const pct = ((asking - estimate) / estimate) * 100;
+  return Math.abs(pct) < 0.05
+    ? "jafnt áætluðu markaðsverði"
+    : `${numberIS(Math.abs(pct), 1)}% ${pct > 0 ? "yfir" : "undir"} áætluðu markaðsverði`;
+}
+
 // Verðmatssaga: the stored comparable-sales estimates (changes only), newest
 // first. Asking prices are never part of them.
 function ValuationHistory({
   valuations,
   fastnum,
+  asking,
 }: {
   valuations: PropertyRecord["valuations"];
   fastnum: string;
+  asking: number | null;
 }) {
   if (!valuations.length) return null;
   const rows = [...valuations].reverse();
   const latest = rows[0];
   const first = valuations.find((v) => v.available);
+  // One model per chart: the latest row's (D9 index vs plain).
+  const points = valuations
+    .filter((v) => v.available && v.model === latest.model)
+    .map((v) => ({
+      on: v.on,
+      central: v.central!,
+      low: v.low!,
+      high: v.high!,
+    }));
   return (
     <>
       <h2 className="history-heading">
@@ -263,6 +296,14 @@ function ValuationHistory({
           Skoða verðmatið nánar →
         </Link>
       </p>
+      {asking !== null && latest.available && latest.central !== null && (
+        <p className="micro" data-testid="asking-gap">
+          Ásett verð í auglýsingu: <strong>{kr(asking)}</strong>,{" "}
+          {askingGap(asking, latest.central)}. Ásett verð er ekki notað í
+          matinu.
+        </p>
+      )}
+      {points.length > 0 && <ValuationChart points={points} asking={asking} />}
       {rows.length > 1 && (
         <div className="table-wrap">
           <table className="data-table" data-testid="valuation-history">

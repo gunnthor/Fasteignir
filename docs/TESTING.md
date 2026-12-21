@@ -1,10 +1,10 @@
 # Testing
 
-| Suite                | Command                                    | Needs                                                                                                       | Count (2026-12-20)  |
+| Suite                | Command                                    | Needs                                                                                                       | Count (2026-12-21)  |
 | -------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------- |
-| Unit                 | `npm test`                                 | nothing                                                                                                     | 266 pass            |
-| Database integration | `npm run test:db`                          | `npm run db:up`; uses database `fasteign_test` (dropped and recreated; refuses names not ending in `_test`) | 44 pass             |
-| Browser              | `npx playwright test` with `TEST_BASE_URL` | a running build                                                                                             | 52 pass (see below) |
+| Unit                 | `npm test`                                 | nothing                                                                                                     | 275 pass            |
+| Database integration | `npm run test:db`                          | `npm run db:up`; uses database `fasteign_test` (dropped and recreated; refuses names not ending in `_test`) | 51 pass             |
+| Browser              | `npx playwright test` with `TEST_BASE_URL` | a running build                                                                                             | 58 pass (see below) |
 | Type check           | `npx tsc --noEmit`                         |                                                                                                             | clean               |
 | Build                | `npx next build`                           |                                                                                                             | passes              |
 
@@ -58,9 +58,19 @@ LISTINGS_FIXTURES=1 EIGNAVAKT_DEV_DIR=.eignavakt-test` (otherwise they fail or
   estimates in results, purchase details with validation, Verðmatssaga on
   /eign, comparable exclusion and own assumptions on /verdmat). Needs a
   `valuations_refresh` run in the database.
+- session4: 3 (Mínar eignir property page: record, PDF upload and
+  download headers, HTML refused, correction, another user gets 404 for the
+  page and the document, signed-out download 401; /eign valuation chart and
+  asking-price gap; /auglysingar place + distance, ambiguous street, drawing
+  a polygon on the map and clearing it).
 - Run with `--workers=1` (or few workers): in parallel, sign-ups (password
   hashing) slow the server and up to 6 tests time out at sign-in; serially
   all pass.
+- Session 4 (2026-12-21): 55 pass with `--workers=1` against a local
+  production build; the one Eignavakt test that needs the fixture server
+  fails without it (expected), and eignavakt.spec passes 6/6 against a
+  server started with `LISTINGS_VISIR=0 EIGNAVAKT_DEV=1 LISTINGS_FIXTURES=1
+EIGNAVAKT_DEV_DIR=.eignavakt-test`.
 - Session 3 (2026-12-20 night): 52 pass with `--workers=1` against a local
   production build (built without `DATABASE_URL`, run with `.env.local`),
   Eignavakt excluded.

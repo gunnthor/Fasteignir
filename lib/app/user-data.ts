@@ -25,6 +25,7 @@ export type MyProperty = {
   postcode: string | null;
   property_type: string | null;
   area_m2: number | null;
+  rooms: number | null;
   built_year: number | null;
   last_sale_date: string | null;
   last_sale_price: number | null;
@@ -36,6 +37,8 @@ export type MyProperty = {
   purchase_date: string | null;
   ownership_pct: number | null;
   notes: string | null;
+  // Personal corrections of register facts (0015, lib/app/records.ts).
+  corrections: import("./records").Corrections;
   // Latest and first available comparable-sales estimate (0013).
   estimate: number | null;
   estimate_on: string | null;
@@ -47,11 +50,11 @@ export async function myProperties(db: pg.Pool, userId: number) {
   const r = await db.query<MyProperty>(
     `SELECT up.user_property_id, up.fastnum, up.heinum, up.relation, up.label,
        coalesce(u.address_text, a.street || ' ' || a.house_number || coalesce(a.house_letter, '')) AS address,
-       coalesce(a.postcode, a2.postcode) AS postcode, u.property_type, u.area_m2, u.built_year,
+       coalesce(a.postcode, a2.postcode) AS postcode, u.property_type, u.area_m2, u.rooms, u.built_year,
        s.contract_date AS last_sale_date, s.price_isk AS last_sale_price,
        (SELECT value_isk FROM core.property_assessments pa WHERE pa.fastnum = up.fastnum AND pa.kind = 'fasteignamat' AND pa.ended_batch_id IS NULL LIMIT 1) AS assessment,
        l.status AS listing_status, l.current_price AS listing_price, l.url AS listing_url,
-       up.purchase_price::float8 AS purchase_price, up.purchase_date::text, up.ownership_pct::float8 AS ownership_pct, up.notes,
+       up.purchase_price::float8 AS purchase_price, up.purchase_date::text, up.ownership_pct::float8 AS ownership_pct, up.notes, up.corrections,
        v.central::float8 AS estimate, v.valued_on::text AS estimate_on,
        v0.central::float8 AS first_estimate, v0.valued_on::text AS first_estimate_on
      FROM app.user_properties up
@@ -186,7 +189,9 @@ export const WATCH_EVENTS = [
   "sold_reported",
   "sold_confirmed",
   "registered_sale",
+  "valuation_changed", // property watches only (0015)
 ];
+const DEFAULT_EVENTS = WATCH_EVENTS.filter((e) => e !== "valuation_changed");
 
 export type Watch = {
   watch_id: number;
@@ -234,10 +239,18 @@ export async function addWatch(
   if (count.rows[0].n >= 100) throw Error("Hámark 100 vaktanir á aðgang.");
   await db.query(
     `INSERT INTO app.watchlist_items (user_id, target_type, target_key, label, frequency, events)
-     VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], ARRAY['listed', 'price_changed', 'removed', 'relisted', 'sold_reported', 'sold_confirmed', 'registered_sale']))
+     VALUES ($1, $2, $3, $4, $5, coalesce($6::text[], $7::text[]))
      ON CONFLICT (user_id, target_type, target_key) DO UPDATE SET active = true, frequency = excluded.frequency,
        label = coalesce(excluded.label, app.watchlist_items.label), events = CASE WHEN $6::text[] IS NULL THEN app.watchlist_items.events ELSE excluded.events END`,
-    [userId, type, key, label?.slice(0, 80) || null, frequency, events ?? null],
+    [
+      userId,
+      type,
+      key,
+      label?.slice(0, 80) || null,
+      frequency,
+      events ?? null,
+      type === "property" ? WATCH_EVENTS : DEFAULT_EVENTS,
+    ],
   );
 }
 

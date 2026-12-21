@@ -82,6 +82,16 @@ valued_on, model, available, central/low/high/ppm, comparables, effective,
 confidence, inputs, reason, run_id; unique per unit, day and model; changes
 only) (D20).
 
+**0015 Mínar eignir records and documents** (D23, D25):
+`app.user_property_records` (renovation, expense, inspection, quote, project;
+title, component, date, amount, status, contractor, notes),
+`app.user_documents` (bytea content with type, size ≤ 10 MB, sha256, optional
+record link; cascades with the property), `app.user_properties.corrections`
+(jsonb, ≤ 2 kB: area, rooms, built year, type, note — never written to core),
+settings `notifications.valuation_change_pct` and
+`documents.max_bytes_per_user`, and `valuation_changed` in the default events
+of property watches.
+
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.
 

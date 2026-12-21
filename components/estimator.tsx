@@ -30,12 +30,24 @@ export function Estimator() {
     for (const key of ["postcode", "type", "area", "rooms", "built"] as const) {
       const input = form.current?.elements.namedItem(key) as
         HTMLInputElement | HTMLSelectElement | null;
-      if (input) input.value = String(p[key] ?? "");
+      // A bundle contract's area is the whole contract's: leave it blank.
+      if (input)
+        input.value = key === "area" && p.bundle ? "" : String(p[key] ?? "");
     }
   }, []);
   useEffect(() => {
-    const id = new URLSearchParams(window.location.search).get("property");
+    const search = new URLSearchParams(window.location.search);
+    const id = search.get("property");
     if (!id) return;
+    // Personal corrections from Mínar eignir replace register values
+    // (area, rooms, built, type) for this estimate only.
+    const overrides: Record<string, string | number> = {};
+    for (const key of ["area", "rooms", "built"] as const) {
+      const v = Number(search.get(key));
+      if (search.get(key) && Number.isFinite(v) && v > 0) overrides[key] = v;
+    }
+    const type = search.get("type");
+    if (type === "apartment" || type === "house") overrides.type = type;
     const abort = new AbortController();
     fetch(`/api/properties?id=${encodeURIComponent(id)}`, {
       signal: abort.signal,
@@ -43,7 +55,7 @@ export function Estimator() {
       .then(async (r) => {
         const d = await r.json();
         if (!r.ok) throw Error(d.error);
-        selectProperty(d.property);
+        selectProperty({ ...d.property, ...overrides });
         setAutoRun(true);
       })
       .catch((e) => {
@@ -144,6 +156,13 @@ export function Estimator() {
                 stærð, herbergi og byggingarár. Fyrri sölur þessarar eignar eru
                 undanskildar matinu.
               </p>
+              {property.bundle && (
+                <p data-testid="bundle-note">
+                  Síðasti kaupsamningur náði yfir fleiri en eina eign, svo
+                  stærðin í honum er stærð allra eignanna saman. Sláðu inn stærð
+                  þessarar eignar.
+                </p>
+              )}
               <p>
                 <Link
                   className="text-link"

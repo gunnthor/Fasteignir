@@ -1,8 +1,9 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D22). Sessions 1–3 are committed and pushed (177a074,
-af90a2a, 98d6a30). Session 3 was deployed with approval on 2026-12-21
+docs/DECISIONS.md (D1–D25). Sessions 1–3 are committed and pushed (177a074,
+af90a2a, 98d6a30). Session 4 (2026-12-21) is committed locally only: not
+pushed, not deployed (see "Session 4" below for the deploy order). Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
 registered 10 jobs, `valuations_refresh` run once (1 unit: the server has no
 listings, so only Mínar eignir/watched units are valued), site deployed
@@ -22,6 +23,39 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## Session 4 (2026-12-21) — committed locally, awaiting approval to push/deploy
+
+- Migration 0015 (D23, D25): `app.user_property_records`,
+  `app.user_documents` (bytea), `app.user_properties.corrections`, settings
+  `notifications.valuation_change_pct` (5) and `documents.max_bytes_per_user`
+  (50 MB), `valuation_changed` added to property watches.
+- /minar-eignir/[id]: overview with asking-price gap and own totals,
+  valuation chart, linked plan forecast, records, documents (upload route
+  /api/minar-eignir/skjol, download /api/minar-eignir/skjol/[id]),
+  corrections (passed to /verdmat as overrides), nearby sales and listings.
+  Linked from each row on /minar-eignir ("Skrár, skjöl og nágrenni →").
+- notifications_generate: valuation changes (watermark
+  `valuation_created_at`, starts from the current history on first run).
+- /eign: valuation chart and asking price vs estimate.
+- /auglysingar: `svaedi` (circle/polygon) filter, "Fjarlægð frá stað" form
+  field (Staðfangaskrá lookup, redirect to canonical URL), polygon drawing on
+  the map, staðfang point fallback; saved searches carry the area (D24).
+  The map had been 0 px high (MapLibre CSS); fixed.
+- /verdmat leaves bundle-contract areas blank (`bundle` in the property
+  index; needs the next snapshot build).
+- Tests: npm test 275, test:db 51, browser 55 serial (+ Eignavakt 6/6 with
+  its fixture env); new tests/browser/session4.spec.ts, tests/records.test.ts,
+  tests/db/records.test.ts, tests/db/valuation-notify.test.ts.
+- Deploy (needs the owner's approval): `deploy/worker/push-worker.sh
+root@2.29.204.202`, then `ssh … bash
+/opt/fasteign-worker/deploy/worker/install-worker.sh` (applies 0015), then
+  `deploy/push.sh root@2.29.204.202`; smoke: /minar-eignir/<id> 404 for a
+  foreign id, /auglysingar?stadur=…&fjarlaegd=500 redirects, /eign chart.
+  No new job definitions, so no `sync-jobs` needed.
+- Server check at 00:23 UTC 2026-12-21: timers healthy, every_3h ran after
+  the deploy; the first daily run (Kaupskrá scope, valuations_refresh) is at
+  04:47 UTC — still to be checked.
 
 ## Session 3 (2026-12-20 night) — committed (98d6a30) and deployed
 
@@ -80,6 +114,8 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 
 ## Highest-priority unfinished work
 
+Ask the owner to approve pushing and deploying session 4 first.
+
 0. (Done 2026-12-21: session 3 deployed.) Check that the daily timer ran
    `valuations_refresh` (04:46 UTC) together with Kaupskrá.
 1. Check the server's first unattended runs (`journalctl -u 'fasteign-worker@*'`, `ops.job_runs`;
@@ -88,23 +124,26 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2. Keep syncing listings locally (or decide where Vísir runs) so days on
    market, removals and reductions accumulate; re-check /markadur and
    /auglysingar after a week.
-3. Listing search gaps (§15) left: renovation and maintenance filters,
-   custom map-drawn areas, distance from a location, favourites/sharing.
+3. Listing search gaps (§15) left: renovation and maintenance filters (no
+   real renovation claims to filter on yet), favourites/sharing. Done in
+   session 4: map areas and distance (D24).
    Done in session 3: estimate/assessment filters, saved searches and
    notifications, map popups to /eign.
 4. (Done in session 3: out-of-scope listings, D19.)
 5. (Done in session 2: Staðfangaskrá now resolves rejections that no longer
    occur; tests/db/stadfangaskra.test.ts.)
-6. Valuation (§8.4/§9): history chart (table now), "meaningful valuation
-   change" notifications from analytics.property_valuations, asking vs
-   estimate on /eign, saving own assumptions/exclusions. Done in session 3:
+6. Valuation (§8.4/§9): saving own /verdmat assumptions and exclusions;
+   applying personal corrections in the daily valuation job. Done in session
+   4: chart, valuation-change notifications, asking vs estimate. Done in session 3:
    exclusion, own scenarios, history table and job.
-7. Mínar eignir / maintenance: document uploads (PDF, images, CSV, Excel;
-   needs a storage decision — database bytea with size caps is simplest and
-   is backed up), personal corrections of register facts, nearby recent sales
-   and active listings (§18). Done: plan link per property, purchase details.
-8. /verdmat property lookup still prefills bundle-contract areas from the
-   file snapshot (KNOWN_ISSUES); consider the same guard as D20.
+7. Mínar eignir: done in session 4 (records, documents D23, corrections,
+   nearby). Left: contractor-quote comparison and payment calculator (§26
+   phase 6) on top of the records; own renovations into core.renovation_events
+   as `source_kind = 'user'` (private, so probably not). Done: plan link per property, purchase details.
+8. (Done in session 4: /verdmat bundle-contract guard.)
+9. §9 monitoring of neighbourhoods/municipalities as watch types: a saved
+   search with `sveitarfelag` or an area already covers it; a dedicated
+   watch type is optional.
 
 ## Open questions for the owner
 

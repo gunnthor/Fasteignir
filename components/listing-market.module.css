@@ -259,6 +259,12 @@
   overflow: hidden;
   border: 1px solid var(--line);
 }
+/* MapLibre's own .maplibregl-map rule (position: relative) would otherwise
+   win over .map-canvas and leave the map 0 px high. */
+.map :global(.map-canvas) {
+  position: absolute;
+  inset: 0;
+}
 .map :global(.maplibregl-ctrl-bottom-right) {
   right: 0 !important;
   bottom: 0 !important;

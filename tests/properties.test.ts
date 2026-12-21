@@ -125,3 +125,20 @@ test("explicit house-number suffixes distinguish buildings", () => {
     "2000002",
   );
 });
+
+test("a latest contract covering several units is flagged, so its area is not prefilled", () => {
+  const rows = buildPropertyIndex(
+    [
+      { ...sale, reasons: [] },
+      {
+        ...sale,
+        propertyId: "2000002",
+        area: 294,
+        reasons: ["duplicate_id"],
+      },
+    ],
+    [{ fepilog: "010101" }, { fepilog: "010102" }],
+  );
+  assert.equal(rows.find((r) => r.propertyId === "2000001")?.bundle, undefined);
+  assert.equal(rows.find((r) => r.propertyId === "2000002")?.bundle, true);
+});

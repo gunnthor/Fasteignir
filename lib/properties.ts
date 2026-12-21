@@ -15,6 +15,9 @@ export type PropertyRecord = Pick<
   recordedAt: string;
   // Staðfang (HEINUM) of the latest contract; absent in older snapshots.
   heinum?: string;
+  // The latest contract covered several units (one FAERSLUNUMER, several
+  // rows): its EINFLM is the whole contract's area, not this unit's (D20).
+  bundle?: boolean;
 };
 export function buildPropertyIndex(
   rows: Sale[],
@@ -47,6 +50,7 @@ export function buildPropertyIndex(
       unitCode: raw[i]?.fepilog ?? "",
       recordedAt: s.date,
       heinum: s.heinum,
+      ...(s.reasons.includes("duplicate_id") ? { bundle: true } : {}),
     });
   });
   return [...index.values()].sort(

@@ -925,6 +925,38 @@ label {
   top: auto;
   bottom: 170px;
 }
+/* Search-area tools over the /auglysingar map */
+.map-tools {
+  position: absolute;
+  z-index: 2;
+  top: 10px;
+  left: 10px;
+  right: 60px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  pointer-events: none;
+}
+.map-tools > * {
+  pointer-events: auto;
+}
+.map-tools button,
+.map-tools span {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: var(--font-small);
+  box-shadow: var(--shadow);
+}
+.map-tools button:disabled {
+  opacity: 0.5;
+}
+.map-tools .map-tools-error {
+  color: #b3261e;
+}
 .map-loading {
   position: absolute;
   inset: 0;

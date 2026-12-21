@@ -4,6 +4,13 @@ import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { money, num, ppm, percent } from "@/lib/format";
+import {
+  bbox as areaBbox,
+  circleRing,
+  closedRing,
+  type AreaGeometry,
+  type LngLat,
+} from "@/lib/geo";
 import { LISTING_SOURCE } from "@/lib/listings";
 
 export type Bounds = [west: number, south: number, east: number, north: number];
@@ -39,18 +46,28 @@ export default function ListingsMap({
   highlighted,
   fitKey,
   onBounds,
+  area = null,
+  draft = null,
+  onMapClick,
 }: {
   points: ListingPoint[];
   highlighted: string;
   fitKey: string;
   onBounds: (b: Bounds) => void;
+  // A search area to outline (/auglysingar), and a polygon being drawn:
+  // while onMapClick is set, clicks add corners instead of opening popups.
+  area?: AreaGeometry | null;
+  draft?: LngLat[] | null;
+  onMapClick?: (p: LngLat) => void;
 }) {
   const container = useRef<HTMLDivElement>(null),
     map = useRef<maplibregl.Map | null>(null),
     [ready, setReady] = useState(false),
     [error, setError] = useState(""),
-    boundsCb = useRef(onBounds);
+    boundsCb = useRef(onBounds),
+    clickCb = useRef(onMapClick);
   boundsCb.current = onBounds;
+  clickCb.current = onMapClick;
 
   useEffect(() => {
     if (!container.current) return;
@@ -108,7 +125,51 @@ export default function ListingsMap({
         ]);
       };
       m.on("moveend", emitBounds);
+      // Drawing a search area (before "load", which waits for tiles).
+      m.on("click", (e) => {
+        clickCb.current?.([e.lngLat.lng, e.lngLat.lat]);
+      });
       m.on("load", () => {
+        const empty = {
+          type: "FeatureCollection" as const,
+          features: [],
+        };
+        m.addSource("search-area", { type: "geojson", data: empty });
+        m.addLayer({
+          id: "search-area-fill",
+          type: "fill",
+          source: "search-area",
+          paint: { "fill-color": "#2e715c", "fill-opacity": 0.08 },
+        });
+        m.addLayer({
+          id: "search-area-line",
+          type: "line",
+          source: "search-area",
+          paint: { "line-color": "#2e715c", "line-width": 2 },
+        });
+        m.addSource("draft-area", { type: "geojson", data: empty });
+        m.addLayer({
+          id: "draft-line",
+          type: "line",
+          source: "draft-area",
+          paint: {
+            "line-color": "#c9560c",
+            "line-width": 2,
+            "line-dasharray": [2, 1],
+          },
+        });
+        m.addLayer({
+          id: "draft-points",
+          type: "circle",
+          source: "draft-area",
+          filter: ["==", ["geometry-type"], "Point"],
+          paint: {
+            "circle-radius": 5,
+            "circle-color": "#c9560c",
+            "circle-stroke-width": 2,
+            "circle-stroke-color": "#fff",
+          },
+        });
         m.addSource("listings", {
           type: "geojson",
           data: { type: "FeatureCollection", features: [] },
@@ -180,7 +241,7 @@ export default function ListingsMap({
         }
         m.on("click", "clusters", async (e) => {
           const f = e.features?.[0];
-          if (!f) return;
+          if (!f || clickCb.current) return;
           const zoom = await (
             m.getSource("listings") as GeoJSONSource
           ).getClusterExpansionZoom(Number(f.properties?.cluster_id));
@@ -194,7 +255,7 @@ export default function ListingsMap({
         });
         m.on("click", "listing-points", (e) => {
           const f = e.features?.[0];
-          if (!f) return;
+          if (!f || clickCb.current) return;
           // Several listings in one building share a point: list them all.
           const here = m
             .queryRenderedFeatures(e.point, { layers: ["listing-points"] })
@@ -266,6 +327,70 @@ export default function ListingsMap({
     if (!ready || !m) return;
     m.setFilter("listing-highlight", ["==", ["get", "id"], highlighted]);
   }, [ready, highlighted]);
+
+  // The search area: outlined, and the map fitted to it once per area.
+  const areaKey = area ? JSON.stringify(area) : "";
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const ring = !area
+      ? null
+      : area.kind === "circle"
+        ? circleRing(area.center, area.radius)
+        : closedRing(area.ring);
+    (m.getSource("search-area") as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: ring
+        ? [
+            {
+              type: "Feature",
+              properties: {},
+              geometry: { type: "Polygon", coordinates: [ring] },
+            },
+          ]
+        : [],
+    });
+    if (area) {
+      const [w, s, e, n] = areaBbox(area);
+      m.fitBounds(
+        [
+          [w, s],
+          [e, n],
+        ],
+        { padding: 40, maxZoom: 16, duration: 0 },
+      );
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, areaKey]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m) return;
+    const pts = draft ?? [];
+    (m.getSource("draft-area") as GeoJSONSource).setData({
+      type: "FeatureCollection",
+      features: [
+        ...(pts.length > 1
+          ? [
+              {
+                type: "Feature" as const,
+                properties: {},
+                geometry: {
+                  type: "LineString" as const,
+                  coordinates: pts.length > 2 ? [...pts, pts[0]] : pts,
+                },
+              },
+            ]
+          : []),
+        ...pts.map((p) => ({
+          type: "Feature" as const,
+          properties: {},
+          geometry: { type: "Point" as const, coordinates: p },
+        })),
+      ],
+    });
+    m.getCanvas().style.cursor = onMapClick ? "crosshair" : "";
+  }, [ready, draft, onMapClick]);
 
   // Fit to the results when the search text or area changes (not on every filter).
   useEffect(() => {

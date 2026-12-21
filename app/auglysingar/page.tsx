@@ -3,6 +3,7 @@
 // server (lib/listing-search.ts), so every search is a shareable URL.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { ListingSearchMap } from "@/components/listing-search-map";
 import { SaveSearch } from "@/components/save-search";
@@ -12,9 +13,12 @@ import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured, getPool } from "@/lib/db/pool";
 import { date, num, percent, year } from "@/lib/format";
 import { observationSpan, readOnly, TYPE_LABEL } from "@/lib/listing-analytics";
+import { areaParam } from "@/lib/search-area";
 import {
   activeFilterCount,
   describeSearch,
+  PLACE_RADII,
+  resolvePlace,
   LARGE_CUT_PCT,
   LONG_LISTED_DAYS,
   MAP_LIMIT,
@@ -158,6 +162,40 @@ function SearchForm({
           placeholder="upphaf götuheitis"
         />
       </label>
+      <fieldset className={styles.wide} data-testid="place-filter">
+        <legend>Fjarlægð frá stað</legend>
+        <div className={styles.pair}>
+          <input
+            name="stadur"
+            defaultValue={f.area?.kind === "circle" ? (f.place ?? "") : ""}
+            placeholder="heimilisfang eða gata, t.d. Búðagerði 7"
+            aria-label="Staður"
+          />
+          <select
+            name="fjarlaegd"
+            aria-label="Fjarlægð"
+            defaultValue={String(
+              f.area?.kind === "circle" ? f.area.radius : 500,
+            )}
+          >
+            {(f.area?.kind === "circle" && !PLACE_RADII.includes(f.area.radius)
+              ? [f.area.radius, ...PLACE_RADII]
+              : PLACE_RADII
+            ).map((r) => (
+              <option key={r} value={r}>
+                innan {r < 1000 ? `${r} m` : `${r / 1000} km`}
+              </option>
+            ))}
+          </select>
+        </div>
+        {f.area?.kind === "polygon" && (
+          <small>
+            Teiknað svæði á korti er virkt
+            <input type="hidden" name="svaedi" value={areaParam(f.area)} />{" "}
+            (staður hér kemur í stað þess).
+          </small>
+        )}
+      </fieldset>
       <label>
         Staða
         <select name="stada" defaultValue={f.status}>
@@ -497,7 +535,10 @@ function points(rows: SearchRow[]): ListingPoint[] {
 
 export default async function ListingSearchPage({ searchParams }: Props) {
   await connection(); // per request, also in a build without DATABASE_URL
-  const params = await searchParams;
+  // A copy: the place lookup below rewrites it.
+  const params: Record<string, string | string[] | undefined> = {
+    ...(await searchParams),
+  };
   if (!databaseConfigured())
     return (
       <main id="main" className="insight-page">
@@ -512,7 +553,45 @@ export default async function ListingSearchPage({ searchParams }: Props) {
   // The advertisement archive comes from an unlicensed source (Vísir public
   // search, docs/DATA_SOURCES.md), so it is shown to signed-in users only.
   await requireUser("/auglysingar");
-  const { filters: f, errors } = parseSearch(params);
+  // A submitted form carries `fjarlaegd`: resolve the typed place to a circle
+  // (links and saved searches carry the circle itself in `svaedi`).
+  let placeError: string | null = null;
+  if (params.fjarlaegd !== undefined) {
+    const one = (v: string | string[] | undefined) =>
+      (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
+    const text = one(params.stadur);
+    const radius = Number(one(params.fjarlaegd));
+    const { fjarlaegd: _, ...rest } = params;
+    void _;
+    if (text) {
+      const r = await resolvePlace(getPool(), text).catch(() => ({
+        ok: false as const,
+        error: "Ekki tókst að fletta upp staðnum.",
+      }));
+      if (r.ok) {
+        rest.svaedi = areaParam({
+          kind: "circle",
+          center: r.center,
+          radius: PLACE_RADII.includes(radius) ? radius : 500,
+        });
+        rest.stadur = r.label;
+      } else {
+        placeError = r.error;
+        delete rest.stadur;
+      }
+    } else {
+      delete rest.stadur;
+      if (one(rest.svaedi).startsWith("c:")) delete rest.svaedi;
+    }
+    // Resolved (or cleared): continue at the canonical, shareable URL.
+    if (!placeError)
+      redirect(`/auglysingar?${searchQuery(parseSearch(rest).filters)}`);
+    Object.keys(params).forEach((k) => delete params[k]);
+    Object.assign(params, rest);
+  }
+  const parsed = parseSearch(params);
+  const f = parsed.filters;
+  const errors = placeError ? [placeError, ...parsed.errors] : parsed.errors;
   let data;
   try {
     data = await readOnly(getPool(), async (c) => ({
@@ -638,7 +717,16 @@ export default async function ListingSearchPage({ searchParams }: Props) {
       {f.view === "kort" ? (
         <>
           <div className={styles.map} data-testid="listing-map">
-            <ListingSearchMap points={mapPoints} />
+            <ListingSearchMap
+              points={mapPoints}
+              area={f.area}
+              baseQuery={searchQuery(f, {
+                area: null,
+                place: null,
+                page: 1,
+                view: "listi",
+              })}
+            />
           </div>
           <p className="micro">
             Kortið sýnir {num(mapPoints.length)} af {num(result.total)} eignum;

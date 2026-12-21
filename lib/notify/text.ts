@@ -62,6 +62,22 @@ export function listingText(
   }
 }
 
+// Meaningful change of the comparable-sales estimate (§9), against the value
+// the user was last told about or the one when they started watching.
+export function valuationText(
+  address: string,
+  from: number,
+  to: number,
+  valuedOn: string,
+) {
+  const pct = ((to - from) / from) * 100;
+  return {
+    kind: "valuation_changed",
+    title: `${to > from ? "Verðmat hækkaði" : "Verðmat lækkaði"}: ${address}`,
+    body: `Áætlað markaðsverð ${to > from ? "hækkaði" : "lækkaði"} úr ${kr(from)} í ${kr(to)} (${pct > 0 ? "+" : "−"}${numberIS(Math.abs(pct), 1)}%) í mati ${icelandicDate(valuedOn)}. Samanburðarmat úr þinglýstum sölum, ekki löggilt verðmat.`,
+  };
+}
+
 export function saleText(
   address: string,
   price: number | null,

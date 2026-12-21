@@ -126,6 +126,13 @@ export default async function MyPropertiesPage() {
                       {p.address}
                       {p.postcode ? `, ${p.postcode}` : ""} · {p.fastnum}
                     </small>
+                    <br />
+                    <Link
+                      href={`/minar-eignir/${p.user_property_id}`}
+                      data-testid="my-property-link"
+                    >
+                      Skrár, skjöl og nágrenni →
+                    </Link>
                   </td>
                   <td>{RELATION_LABEL[p.relation]}</td>
                   <td className="num">{sqm(p.area_m2)}</td>

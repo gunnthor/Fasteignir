@@ -1,0 +1,10 @@
+/* Section rhythm for one property in Mínar eignir. */
+.sections h2 {
+  margin: 36px 0 10px;
+}
+.sections h3 {
+  margin: 20px 0 8px;
+}
+.sections h1 + p {
+  margin-bottom: 8px;
+}

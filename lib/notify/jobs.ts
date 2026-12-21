@@ -13,7 +13,7 @@ import {
   savedSearchMatchSql,
   SEARCH_FROM,
 } from "../listing-search";
-import { listingText, saleText } from "./text";
+import { listingText, saleText, valuationText } from "./text";
 
 const SOURCE = "internal_notifications";
 const LISTING_EVENTS: Record<string, string> = {
@@ -58,7 +58,7 @@ const WATCH_MATCH = `
 
 export async function generateNotifications(
   client: pg.ClientBase,
-  since: { eventId: number; batchId: number },
+  since: { eventId: number; batchId: number; valuationAt?: string | null },
 ) {
   const listing = await client.query<
     Pending & {
@@ -111,6 +111,9 @@ export async function generateNotifications(
     [since.batchId],
   );
   const searched = await searchWatchEvents(client, since.eventId);
+  const valued = since.valuationAt
+    ? await valuationEvents(client, since.valuationAt)
+    : { rows: [], latest: null };
   const limit = await maxPerWatch(client);
   const perWatch = new Map<number, number>();
   const rows: Pending[] = [];
@@ -146,6 +149,11 @@ export async function generateNotifications(
     });
     if (t) push({ ...r, ...t, body: `${t.body} Leit: ${r.search}.` });
   }
+  for (const r of valued.rows)
+    push({
+      ...r,
+      ...valuationText(r.address, r.baseline, r.central, r.valued_on),
+    });
   for (const r of sales.rows)
     push({
       ...r,
@@ -216,7 +224,76 @@ export async function generateNotifications(
       since.batchId,
       Number(lastBatch.rows[0].m ?? since.batchId),
     ),
+    valuationAt: valued.latest ?? since.valuationAt ?? null,
   };
+}
+
+// The newest change time in the valuation history: the watermark for
+// valuation notifications (a same-day rerun updates its row and created_at).
+export async function latestValuationAt(db: pg.ClientBase | pg.Pool) {
+  const r = await db.query<{ m: string | null }>(
+    "SELECT max(created_at)::text AS m FROM analytics.property_valuations",
+  );
+  return r.rows[0].m;
+}
+
+async function valuationChangePct(db: pg.ClientBase) {
+  const r = await db.query<{ v: number }>(
+    "SELECT value::text::numeric AS v FROM ops.system_settings WHERE key = 'notifications.valuation_change_pct'",
+  );
+  const v = Number(r.rows[0]?.v);
+  return Number.isFinite(v) && v > 0 ? v : 5;
+}
+
+// Meaningful valuation changes (§9) for property watches that include the
+// event. Each user's baseline is the estimate in their last valuation
+// notification for the unit, else the estimate in force when they started
+// watching, else the first estimate after that; only the same model is
+// compared, so a switch between the plain and index-adjusted model never
+// looks like a price change. Rows changed since `since` are considered.
+async function valuationEvents(client: pg.ClientBase, since: string) {
+  const pct = await valuationChangePct(client);
+  const r = await client.query<
+    Pending & {
+      central: number;
+      baseline: number;
+      valued_on: string;
+      address: string;
+      changed_at: string;
+    }
+  >(
+    `WITH x AS (
+       SELECT v.fastnum, v.valued_on, v.model, v.central, v.created_at
+       FROM analytics.property_valuations v
+       WHERE v.created_at > $1::timestamptz AND v.available
+     ), b AS (
+       SELECT w.user_id, w.watch_id, w.frequency, x.*, coalesce(
+         (SELECT pv.central FROM app.notifications nn
+            JOIN analytics.property_valuations pv ON pv.fastnum = x.fastnum AND pv.model = x.model
+              AND pv.valued_on = split_part(nn.dedupe_key, ':', 3)::date
+          WHERE nn.user_id = w.user_id AND nn.kind = 'valuation_changed' AND nn.entity_key = x.fastnum
+            AND split_part(nn.dedupe_key, ':', 4) = x.model AND pv.valued_on < x.valued_on
+          ORDER BY pv.valued_on DESC LIMIT 1),
+         (SELECT p.central FROM analytics.property_valuations p
+          WHERE p.fastnum = x.fastnum AND p.model = x.model AND p.available AND p.valued_on < x.valued_on
+            AND p.valued_on <= w.created_at::date ORDER BY p.valued_on DESC LIMIT 1),
+         (SELECT p.central FROM analytics.property_valuations p
+          WHERE p.fastnum = x.fastnum AND p.model = x.model AND p.available AND p.valued_on < x.valued_on
+          ORDER BY p.valued_on LIMIT 1)) AS baseline
+       FROM x JOIN app.watchlist_items w ON w.active AND w.target_type = 'property' AND w.target_key = x.fastnum
+         AND w.events @> ARRAY['valuation_changed']
+     )
+     SELECT b.user_id, b.watch_id, b.frequency, b.central::float8 AS central, b.baseline::float8 AS baseline,
+       b.valued_on::text AS valued_on, b.created_at::text AS changed_at, b.created_at AS event_at,
+       coalesce(u.address_text, a.street || ' ' || a.house_number, b.fastnum) AS address,
+       '/eign/' || b.fastnum AS url, 'property' AS entity_type, b.fastnum AS entity_key,
+       'val:' || b.fastnum || ':' || b.valued_on || ':' || b.model AS dedupe_key
+     FROM b LEFT JOIN core.property_units u ON u.fastnum = b.fastnum LEFT JOIN core.addresses a ON a.heinum = u.heinum
+     WHERE b.baseline > 0 AND abs(b.central - b.baseline) >= b.baseline * $2::numeric / 100
+     ORDER BY b.valued_on, b.fastnum`,
+    [since, pct],
+  );
+  return { rows: r.rows, latest: await latestValuationAt(client) };
 }
 
 // Saved searches (target_type 'search'): each watch's filters run against the
@@ -418,6 +495,12 @@ async function generateJob(ctx: JobContext) {
     await client.query("BEGIN");
     // First run: start from now instead of notifying the whole history.
     const first = eventId === 0 && batchId === 0;
+    // Valuation notifications start from the current history the first time
+    // this watermark is missing (also on installations older than 0015).
+    const valuationAt =
+      (await ctx.getWatermark("valuation_created_at")) ??
+      (await latestValuationAt(client)) ??
+      "-infinity";
     const r = first
       ? {
           inserted: 0,
@@ -432,9 +515,18 @@ async function generateJob(ctx: JobContext) {
               batchId: Number(x.rows[0].b),
             }))),
         }
-      : await generateNotifications(client, { eventId, batchId });
+      : await generateNotifications(client, {
+          eventId,
+          batchId,
+          valuationAt,
+        });
     await ctx.setWatermark(client, "listing_event_id", String(r.eventId));
     await ctx.setWatermark(client, "transaction_batch_id", String(r.batchId));
+    const nextValuationAt =
+      ("valuationAt" in r ? r.valuationAt : null) ??
+      (await latestValuationAt(client));
+    if (nextValuationAt)
+      await ctx.setWatermark(client, "valuation_created_at", nextValuationAt);
     const day = new Date().toISOString().slice(0, 10);
     const daily = await queueDigests(client, "daily", day);
     // Weekly digests on Mondays (Icelandic time = UTC).

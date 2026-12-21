@@ -11,6 +11,7 @@ import {
 } from "../lib/listing-analytics";
 import {
   activeFilterCount,
+  areaParam,
   buildConditions,
   DEFAULT_FILTERS,
   describeSearch,
@@ -324,4 +325,78 @@ test("estimate and assessment filters: unknown is not false, values are bound", 
     "mat_fra=40&mat_til=50&fmat_til=70.5&undir_mati=1",
   );
   assert.ok(describeSearch(filters).includes("undir áætluðu verði"));
+});
+
+test("search areas: circle and polygon round-trip; invalid areas are reported", () => {
+  const circle = parseSearch({
+    svaedi: "c:-21.85412,64.12345,800",
+    stadur: "Búðagerði 7, 108",
+  }).filters;
+  assert.deepEqual(circle.area, {
+    kind: "circle",
+    center: [-21.85412, 64.12345],
+    radius: 800,
+  });
+  assert.equal(circle.place, "Búðagerði 7, 108");
+  const q = searchQuery(circle);
+  assert.equal(
+    new URLSearchParams(q).get("svaedi"),
+    "c:-21.85412,64.12345,800",
+  );
+  assert.match(describeSearch(circle), /innan 800 m frá Búðagerði 7, 108/u);
+  // A saved search with an area is a valid canonical key.
+  const key = savedSearchKey(circle);
+  assert.deepEqual(parseSavedSearch(key)?.area, circle.area);
+
+  const ring = "p:-21.9,64.14;-21.88,64.14;-21.88,64.15;-21.9,64.15";
+  const poly = parseSearch({ svaedi: ring }).filters;
+  assert.equal(poly.area?.kind, "polygon");
+  assert.equal(areaParam(poly.area!), ring);
+  assert.equal(poly.place, null, "a place name belongs to circles only");
+  assert.equal(describeSearch(poly), "teiknað svæði");
+  assert.ok(parseSavedSearch(savedSearchKey(poly)));
+
+  for (const bad of [
+    "c:0,0,800", // outside Iceland
+    "c:-21.9,64.1,50", // radius below the minimum
+    "p:-21.9,64.14;-21.88,64.15", // two corners
+    "p:-21.9,64.14;-21.88,64.15;-21.88,64.14;-21.9,64.15", // self-intersecting
+    "x:1,2,3",
+    "c:-21.9,64.1,800);DROP TABLE x",
+  ]) {
+    const r = parseSearch({ svaedi: bad });
+    assert.equal(r.filters.area, null, bad);
+    assert.ok(
+      r.errors.some((e) => /svæði/u.test(e)),
+      bad,
+    );
+  }
+  const many = Array.from({ length: 41 }, (_, i) => {
+    const a = (i / 41) * 2 * Math.PI;
+    return `${(-21.9 + 0.01 * Math.cos(a)).toFixed(5)},${(64.14 + 0.005 * Math.sin(a)).toFixed(5)}`;
+  }).join(";");
+  assert.equal(parseSearch({ svaedi: `p:${many}` }).filters.area, null);
+});
+
+test("search areas: SQL binds coordinates and treats missing locations as unknown", () => {
+  const f = parseSearch({ svaedi: "c:-21.85,64.12,500" }).filters;
+  const { conditions, values } = buildConditions(f, 2);
+  const c = conditions.find((x) => /ST_DWithin/u.test(x.strict))!;
+  assert.ok(c, "circle condition");
+  assert.match(c.possible, /^\(loc_lat IS NULL OR /u);
+  assert.ok(
+    values.includes(-21.85) && values.includes(64.12) && values.includes(500),
+  );
+  assert.doesNotMatch(c.strict, /-21\.85|64\.12/u, "values are bound");
+  const p = parseSearch({
+    svaedi: "p:-21.9,64.14;-21.88,64.14;-21.88,64.15;-21.9,64.15",
+  }).filters;
+  const pc = buildConditions(p, 0);
+  const cond = pc.conditions.find((x) => /ST_Covers/u.test(x.strict))!;
+  assert.ok(cond);
+  assert.ok(
+    pc.values.includes(
+      "POLYGON((-21.9 64.14, -21.88 64.14, -21.88 64.15, -21.9 64.15, -21.9 64.14))",
+    ),
+  );
 });

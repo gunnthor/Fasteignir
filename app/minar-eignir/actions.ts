@@ -13,6 +13,16 @@ import {
   type Relation,
   type WatchType,
 } from "@/lib/app/user-data";
+import {
+  addRecord,
+  deleteDocument,
+  deleteRecord,
+  RECORD_KINDS,
+  RECORD_STATUS,
+  updateCorrections,
+  type RecordKind,
+  type RecordStatus,
+} from "@/lib/app/records";
 
 export type ActionState = { error?: string; ok?: string } | undefined;
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
@@ -139,4 +149,83 @@ export async function updatePropertyDetailsAction(
   }
   refresh();
   return { ok: "Vistað." };
+}
+
+// --- Records, documents and corrections of one property (0015) ---
+
+const RECORD_KIND_KEYS = Object.keys(RECORD_KINDS);
+const RECORD_STATUS_KEYS = Object.keys(RECORD_STATUS);
+
+export async function addRecordAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const id = Number(text(form, "property"));
+  const user = await requireUser(`/minar-eignir/${id}`);
+  try {
+    const kind = text(form, "kind");
+    const status = text(form, "status");
+    const rawAmount = text(form, "amount");
+    const amount = rawAmount ? parseNumber(rawAmount) : null;
+    if (rawAmount && amount === null) throw Error("Ógild upphæð.");
+    await addRecord(getPool(), user.userId, id, {
+      kind: (RECORD_KIND_KEYS.includes(kind) ? kind : "") as RecordKind,
+      title: text(form, "title"),
+      component: text(form, "component") || null,
+      happenedOn: text(form, "happened_on") || null,
+      amount: amount === null ? null : Math.round(amount),
+      status: RECORD_STATUS_KEYS.includes(status)
+        ? (status as RecordStatus)
+        : null,
+      contractor: text(form, "contractor") || null,
+      notes: text(form, "notes") || null,
+    });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  refresh();
+  return { ok: "Færslu bætt við." };
+}
+
+export async function deleteRecordAction(form: FormData) {
+  const user = await requireUser("/minar-eignir");
+  await deleteRecord(getPool(), user.userId, Number(text(form, "id")));
+  refresh();
+}
+
+export async function deleteDocumentAction(form: FormData) {
+  const user = await requireUser("/minar-eignir");
+  await deleteDocument(getPool(), user.userId, Number(text(form, "id")));
+  refresh();
+}
+
+export async function updateCorrectionsAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const id = Number(text(form, "property"));
+  const user = await requireUser(`/minar-eignir/${id}`);
+  try {
+    const n = (k: string, label: string) => {
+      const raw = text(form, k);
+      if (!raw) return undefined;
+      const v = parseNumber(raw);
+      if (v === null) throw Error(`Ógilt gildi í „${label}“.`);
+      return v;
+    };
+    const type = text(form, "property_type");
+    await updateCorrections(getPool(), user.userId, id, {
+      area_m2: n("area_m2", "Stærð"),
+      rooms: n("rooms", "Herbergi"),
+      built_year: n("built_year", "Byggingarár"),
+      property_type: type
+        ? (type as "apartment" | "house" | "other")
+        : undefined,
+      note: text(form, "note") || undefined,
+    });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  refresh();
+  return { ok: "Leiðrétting vistuð. Hún breytir engu í opinberum gögnum." };
 }

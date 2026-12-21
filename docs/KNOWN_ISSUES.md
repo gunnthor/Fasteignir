@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-Updated 2026-12-20 (session 3).
+Updated 2026-12-21 (session 4).
 
 ## Data
 
@@ -29,8 +29,9 @@ Updated 2026-12-20 (session 3).
   a contract covering several units, EINFLM is the whole contract's area (e.g.
   294 m² for each flat of a new building sold to one buyer), and
   `core.property_units.area_m2` inherits it. The valuation job avoids it (D20);
-  the /verdmat property lookup (file snapshot) still prefills such areas, with
-  the existing "Yfirfarðu stærð" note.
+  since session 4 the /verdmat lookup leaves the area blank and says why
+  (`bundle` flag in the property index; appears after the next snapshot
+  build).
 - **Index revisions.** The backtest uses today's revised index, not the
   vintages published at the time.
 
@@ -48,15 +49,25 @@ Updated 2026-12-20 (session 3).
 - Listing statistics and search: history began 2026-12-20, so days on
   market, removals and reductions are mostly empty; Vísir gives no
   publication date or construction year; search lacks renovation,
-  maintenance and custom-area (map-drawn) filters. Estimates exist only for
+  maintenance filters (no real renovation claims exist to filter on). Map
+  areas and distance from a place (D24) were added in session 4; about 1 050
+  listings have neither their own point nor a matched staðfang and count as
+  unknown for an area. Estimates exist only for
   advertisements matched to a unit (about 400 locally), so "below estimate"
   leaves most listings as unknown.
-- Valuation history began 2026-12-20; the chart is a table until there are
-  enough rows. Meaningful valuation changes do not yet notify (§9).
+- Valuation history began 2026-12-20, so the charts (/eign, Mínar eignir)
+  show one or two points for now. Valuation-change notifications (D25) are
+  tested on synthetic data only.
 - Own scenario assumptions on /verdmat are not saved; comparable exclusions
   are not stored with the valuation history.
-- Mínar eignir: no document uploads (inspection reports, quotes) and no
-  personal corrections of register facts yet.
+- Mínar eignir: documents live in the database (D23; 50 MB per user); there
+  is no virus scanning, only strict type checks and attachment-only download.
+  Personal corrections apply on the user's own page and in /verdmat opened
+  from it, not on the public /eign page or in the daily valuation job.
+  Nearby sales/listings need the staðfang to have one agreed point.
+- The /auglysingar map was 0 px high before session 4 (MapLibre's
+  `.maplibregl-map` rule overrode `.map-canvas`); fixed in
+  listing-market.module.css.
 - Two listing pipelines (file snapshot for /til-solu + Eignavakt, and the
   database) can both poll Vísir; only one should be scheduled on the server.
 

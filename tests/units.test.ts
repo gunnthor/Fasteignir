@@ -9,6 +9,7 @@ import {
   unitLabel,
   unitStatus,
 } from "../lib/units";
+import type { PropertyRecord } from "../lib/properties";
 import {
   buildPropertyIndex,
   findProperty,
@@ -69,7 +70,7 @@ test("multiple apartments at one address are told apart and listed in register o
     rec("2000009", "010101", "2002"),
   ];
   const p = findProperty(rows, "2000003")!,
-    sib = siblingsOf(rows, p);
+    sib = siblingsOf<PropertyRecord>(rows, p);
   assert.deepEqual(
     sib.map((s) => s.propertyId),
     ["2000001", "2000002", "2000003", "2000004"],

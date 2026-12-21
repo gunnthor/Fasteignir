@@ -363,3 +363,51 @@ kitchen, bathroom, windows, roof, poor condition and upcoming maintenance are
 the user's own numbers: no amount is suggested because no statistically
 supported premium has been found, and the result is shown apart from the
 data-based estimate with a warning not to count maintenance twice.
+
+## D23 — Mínar eignir documents in the database (2026-12-21, session 4)
+
+Uploaded documents (inspection reports, quotes, invoices, photos, CSV/Excel)
+are stored as `bytea` in `app.user_documents` (0015), not on disk or in an
+object store: they are then covered by the nightly database backup and the
+restore test, need no new service, and follow the same per-user row rules as
+the rest of `app.*`. Limits keep the small server safe: 10 MB per file
+(checked from Content-Length before the body is read, and again after), 50 MB
+per user (setting `documents.max_bytes_per_user`), 500 files per user. The
+type is decided from the file's first bytes (PDF, JPEG, PNG, WebP; xlsx only
+as a zip with `xl/` parts; xls only as OLE; CSV only as NUL-free text), never
+from the browser's claim, so SVG/HTML cannot be stored. Downloads require the
+owner's session (another user's id answers 404), are always attachments with
+`nosniff`, `no-store` and a sandboxing CSP. Upload is a route handler (server
+actions are capped at 1 MB) that checks the session and that the Origin is the
+site itself. If storage outgrows this, move `content` to files keyed by
+sha256 and keep the table as the index.
+
+## D24 — Custom search areas and distance from a place (2026-12-21, session 4)
+
+§15 "custom map-drawn areas" and "distance from a location" are one search
+filter, `svaedi`, in the canonical URL: `c:lng,lat,radius` or
+`p:lng,lat;…` (5 decimals, at most 40 corners), validated with the same
+rules as Eignavakt areas (lib/geo.ts validateGeometry: inside Iceland, radius
+100 m–30 km, no self-intersection, at most 60 km across). Because it is part
+of the canonical key, a saved search with an area is also §9's "custom areas
+drawn on the map" watch, with all the other filters. A typed place is
+resolved on the server from Staðfangaskrá (an address, or a street's centre);
+names in several postcodes ask for the postcode instead of guessing, and the
+page then redirects to the canonical URL. Listings without their own point
+use their matched staðfang's point; listings with neither are unknown, not
+outside. Polygons are drawn by clicking corners on the /auglysingar map.
+
+## D25 — "Meaningful valuation change" notifications (2026-12-21, session 4)
+
+Property watches notify when the unit's comparable-sales estimate moves by at
+least `notifications.valuation_change_pct` (default 5 %). The comparison is
+against a per-user baseline: the estimate in the user's last valuation
+notification for the unit, else the estimate in force when the watch was
+created, else the first estimate after that. So slow drift of many small
+steps still notifies once it adds up, and a user is not told twice about the
+same move. Only the same model is compared (plain vs index-adjusted, D9), so
+switching model never looks like a price change. One notification per unit
+and day (`val:<fastnum>:<day>:<model>`). The watermark is the history's
+`created_at` (a same-day rerun updates its row). Property watches include the
+event by default; 0015 added it to existing property watches, since the
+choice did not exist before. Other watch types never get it.

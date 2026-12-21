@@ -11,7 +11,11 @@
 // Every value reaches SQL as a bind parameter; column names come only from
 // the constant tables below. Results are capped.
 import type { Queryable } from "./db/pool";
+import { formatDistance, type AreaGeometry, type LngLat } from "./geo";
+import { areaParam, parseAreaParam } from "./search-area";
+export { areaParam, MAX_SEARCH_VERTICES, parseAreaParam } from "./search-area";
 import { postcodeScope } from "./etl/scope";
+import { parseAddress } from "./matching/address";
 import { scopeRanges, TYPE_LABEL } from "./listing-analytics";
 
 export const PAGE_SIZE = 50;
@@ -82,6 +86,11 @@ export type SearchFilters = {
   postcodes: string[];
   municipality: string | null;
   street: string | null;
+  // A custom area drawn on the map, or a circle around a place (§15 "custom
+  // map-drawn areas", "distance from a location"); `place` names the circle's
+  // centre for labels only.
+  area: AreaGeometry | null;
+  place: string | null;
   types: PropertyType[];
   priceMin: number | null; // kr.
   priceMax: number | null;
@@ -114,6 +123,8 @@ export const DEFAULT_FILTERS: SearchFilters = {
   postcodes: [],
   municipality: null,
   street: null,
+  area: null,
+  place: null,
   types: [],
   priceMin: null,
   priceMax: null,
@@ -314,6 +325,20 @@ export function parseSearch(p: Params): {
     if (/^[\p{L} .-]{2,60}$/u.test(muni)) f.municipality = muni;
     else errors.push("Ógilt sveitarfélag var hunsað.");
   }
+  const area = (() => {
+    const v = p.svaedi;
+    return ((Array.isArray(v) ? v[0] : v) ?? "").trim().slice(0, 1200);
+  })();
+  if (area) {
+    const g = parseAreaParam(area);
+    if (g) f.area = g;
+    else errors.push("Ógilt svæði á korti var hunsað.");
+  }
+  const place = first(p, "stadur");
+  if (place && f.area?.kind === "circle") {
+    if (/^[\p{L}\p{N} .,'-]{1,80}$/u.test(place)) f.place = place;
+    else errors.push("Ógilt staðarheiti var hunsað.");
+  }
   const street = first(p, "gata");
   if (street) {
     if (/^[\p{L}\p{N} .'-]{1,60}$/u.test(street)) f.street = street;
@@ -380,6 +405,8 @@ export function searchQuery(
   if (v.postcodes.length) q.set("pnr", v.postcodes.join(","));
   if (v.municipality) q.set("sveitarfelag", v.municipality);
   if (v.street) q.set("gata", v.street);
+  if (v.area) q.set("svaedi", areaParam(v.area));
+  if (v.area?.kind === "circle" && v.place) q.set("stadur", v.place);
   for (const t of v.types) q.append("tegund", t);
   for (const [k, def] of Object.entries(NUMERIC) as [
     NumericKey,
@@ -405,6 +432,7 @@ export function activeFilterCount(f: SearchFilters) {
   if (f.postcodes.length) n++;
   if (f.municipality) n++;
   if (f.street) n++;
+  if (f.area) n++;
   if (f.types.length) n++;
   for (const k of Object.keys(NUMERIC) as NumericKey[]) if (f[k] !== null) n++;
   return (
@@ -430,7 +458,7 @@ export function savedSearchKey(f: SearchFilters) {
   });
 }
 
-export const SAVED_SEARCH_MAX_LENGTH = 600;
+export const SAVED_SEARCH_MAX_LENGTH = 2000;
 
 // A stored key back to filters; null when it is not a valid canonical key
 // with at least one filter (a search over everything would notify about
@@ -474,6 +502,11 @@ export function describeSearch(f: SearchFilters) {
     f.postcodes.length ? f.postcodes.join(", ") : null,
     f.municipality,
     f.street,
+    f.area?.kind === "circle"
+      ? `innan ${formatDistance(f.area.radius)} frá ${f.place ?? "punkti á korti"}`
+      : f.area
+        ? "teiknað svæði"
+        : null,
     f.types.length ? f.types.map((t) => types[t]).join(", ") : null,
     span(f.priceMin, f.priceMax, mkr),
     span(f.areaMin, f.areaMax, (n) => `${n} m²`),
@@ -517,7 +550,9 @@ export function savedSearchMatchSql(
 // Listing facts with the unit's latest estimate (analytics.property_valuations,
 // 0013) and current fasteignamat. Both exist only for advertisements matched
 // to a registered unit; an estimate that was not available counts as unknown.
+// loc_lon/loc_lat: the advertisement's own point, else its matched staðfang's.
 export const SEARCH_FROM = `(SELECT x.*, v.est_central, v.est_low, v.est_high, v.est_on, a.value_isk AS assessment,
+    coalesce(x.lon, ST_X(ad.geom)) AS loc_lon, coalesce(x.lat, ST_Y(ad.geom)) AS loc_lat,
     CASE WHEN v.est_central > 0 AND x.current_price > 0
          THEN 100.0 * (x.current_price - v.est_central) / v.est_central END AS ask_vs_estimate_pct
   FROM analytics.listing_facts x
@@ -528,9 +563,13 @@ export const SEARCH_FROM = `(SELECT x.*, v.est_central, v.est_low, v.est_high, v
   ) v ON true
   LEFT JOIN core.property_assessments a
     ON a.fastnum = x.fastnum AND a.kind = 'fasteignamat' AND a.ended_batch_id IS NULL
+  LEFT JOIN core.addresses ad ON ad.heinum = x.heinum
 ) x`;
 
 export type Condition = { strict: string; possible: string };
+
+const polygonWkt = (ring: LngLat[]) =>
+  `POLYGON((${[...ring, ring[0]].map(([x, y]) => `${x} ${y}`).join(", ")}))`;
 
 // Pure SQL builder: returns the conditions and their bind values. `start` is
 // the number of parameters already used by the caller.
@@ -566,6 +605,17 @@ export function buildConditions(
       f.street.toLowerCase().replace(/[\\%_]/gu, (c) => `\\${c}`) + "%";
     nullable("street", `lower(street) LIKE ${$(pattern)}`);
   }
+  // Listings without a location are unknown for an area.
+  if (f.area?.kind === "circle")
+    nullable(
+      "loc_lat",
+      `ST_DWithin(ST_SetSRID(ST_MakePoint(loc_lon, loc_lat), 4326)::geography, ST_SetSRID(ST_MakePoint(${$(f.area.center[0])}::float8, ${$(f.area.center[1])}::float8), 4326)::geography, ${$(f.area.radius)}::float8)`,
+    );
+  else if (f.area)
+    nullable(
+      "loc_lat",
+      `ST_Covers(ST_GeomFromText(${$(polygonWkt(f.area.ring))}, 4326), ST_SetSRID(ST_MakePoint(loc_lon, loc_lat), 4326))`,
+    );
   if (f.types.length) known(`property_type = ANY(${$(f.types)}::text[])`);
   range("current_price", f.priceMin, f.priceMax);
   range("area_m2", f.areaMin, f.areaMax);
@@ -706,14 +756,14 @@ export function searchSql(
     count(*) OVER (PARTITION BY property_key) AS ads,
     bool_or(certain) OVER (PARTITION BY property_key) AS any_certain
   FROM m
-  ORDER BY property_key, certain DESC,${located ? " (lat IS NOT NULL) DESC," : ""} (status IN ('active', 'reserved')) DESC, last_seen_at DESC, listing_id DESC
+  ORDER BY property_key, certain DESC,${located ? " (loc_lat IS NOT NULL) DESC," : ""} (status IN ('active', 'reserved')) DESC, last_seen_at DESC, listing_id DESC
 ), counted AS (
   SELECT d.*, count(*) FILTER (WHERE any_certain) OVER () AS n_certain, count(*) OVER () AS n_possible,
     sum(ads) FILTER (WHERE any_certain) OVER () AS n_ads_certain, sum(ads) OVER () AS n_ads_possible
   FROM d
 )
 SELECT * FROM counted
-WHERE ${f.includeUnknown ? "true" : "any_certain"}${located ? " AND lat IS NOT NULL AND lon IS NOT NULL" : ""}
+WHERE ${f.includeUnknown ? "true" : "any_certain"}${located ? " AND loc_lat IS NOT NULL AND loc_lon IS NOT NULL" : ""}
 ORDER BY ${SORTS[f.sort].sql}, listing_id DESC
 LIMIT ${lim} OFFSET ${off}`;
   return { sql, params };
@@ -779,8 +829,8 @@ export async function searchListings(
     builtYearSource: x.built_year_source,
     agency: x.agency,
     ads: Number(x.ads),
-    lon: num(x.lon),
-    lat: num(x.lat),
+    lon: num(x.loc_lon),
+    lat: num(x.loc_lat),
     soldPrice: num(x.sold_price),
     soldDate: x.sold_date,
     estimate: num(x.est_central),
@@ -835,4 +885,50 @@ export async function listingWindow(
   return w?.started && w.last
     ? { startedAt: w.started, lastSeenAt: w.last }
     : null;
+}
+
+// "Distance from a location" (§15): a typed address (or street) resolved to a
+// point from Staðfangaskrá. A street without a number gives the middle of
+// its staðföng. Ambiguous names (same street in several postcodes) ask for a
+// postcode instead of guessing.
+export const PLACE_RADII = [250, 500, 1000, 2000, 5000];
+export async function resolvePlace(
+  db: Queryable,
+  text: string,
+): Promise<
+  { ok: true; center: LngLat; label: string } | { ok: false; error: string }
+> {
+  const p = parseAddress(text.slice(0, 80));
+  if (!p) return { ok: false, error: "Heimilisfangið skildist ekki." };
+  const r = await db.query<{
+    postcode: string;
+    x: number;
+    y: number;
+    label: string;
+  }>(
+    `SELECT a.postcode, ST_X(ST_Centroid(ST_Collect(a.geom))) AS x, ST_Y(ST_Centroid(ST_Collect(a.geom))) AS y,
+       min(a.street) || CASE WHEN $3::boolean THEN ' ' || min(concat(a.house_number, a.house_letter)) ELSE '' END AS label
+     FROM core.addresses a
+     WHERE a.geom IS NOT NULL AND a.removed_batch_id IS NULL
+       AND ($2::text IS NULL OR a.postcode = $2)
+       AND (CASE WHEN $3::boolean THEN a.normalized_key = $1 ELSE lower(a.street) = $1 END)
+     GROUP BY a.postcode ORDER BY a.postcode LIMIT 5`,
+    [p.number === null ? p.streetKey : p.key, p.postcode, p.number !== null],
+  );
+  if (!r.rows.length)
+    return {
+      ok: false,
+      error: `„${text.slice(0, 40)}“ fannst ekki í Staðfangaskrá.`,
+    };
+  if (r.rows.length > 1)
+    return {
+      ok: false,
+      error: `„${text.slice(0, 40)}“ er til í fleiri en einu póstnúmeri (${r.rows.map((x) => x.postcode).join(", ")}); bættu póstnúmeri við, t.d. „${p.street}${p.number ? ` ${p.number}` : ""}, ${r.rows[0].postcode}“.`,
+    };
+  const x = r.rows[0];
+  return {
+    ok: true,
+    center: [Number(x.x), Number(x.y)],
+    label: `${x.label}, ${x.postcode}`,
+  };
 }
