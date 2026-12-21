@@ -4,7 +4,7 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-21 (session 6 of the MASTER_PROMPT programme).
 
-**Session 6 (2026-12-21 evening, not committed or deployed yet):** verified
+**Session 6 (2026-12-21 evening, 357056d, deployed with the owner's approval ~21:10 UTC: migration 0017, then the site):** verified
 and kept the uncommitted D28 work (/eignaleit from the database). Phase 5
 renovation intelligence end to end (D29, migration 0017): users add
 renovation claims on /eign from a pasted text or by hand (unverified),

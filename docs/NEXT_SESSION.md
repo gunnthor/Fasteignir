@@ -24,7 +24,7 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
-## Session 6 (2026-12-21 evening) — NOT committed, NOT deployed
+## Session 6 (2026-12-21 evening) — committed (357056d), deployed 21:10 UTC
 
 Also uncommitted: the D27/D28 work below (/eignaleit from the database).
 
@@ -66,6 +66,24 @@ root@2.29.204.202`, `ssh … bash
   /kerfisstjorn/framkvaemdir, /kerfisstjorn/verdmat and
   /kerfisstjorn/tilkynningar 404 signed out; /eign/<fastnum> shows the
   sign-in link under Framkvæmdasaga; /auglysingar?framkv=thak%3A10 signed in.
+- Deployed with the owner's approval 2026-12-21 ~21:10 UTC: push-worker.sh,
+  install-worker.sh (applied 0017 in 23 ms), push.sh (site on .next-a).
+  Smoke: /kerfisstjorn/framkvaemdir, /verdmat, /tilkynningar and
+  /auglysingar?framkv=thak%3A10 redirect to sign-in when signed out, like
+  /kerfisstjorn (not 404 as written above); /eign/2072382 has the section
+  navigation (Eining, Kaupsaga, Auglýsingar, Framkvæmdir, Verðmatssaga,
+  Fasteignamat, Saga hússins) and the sign-in link under Framkvæmdasaga.
+  The server's `analytics.renovation_evidence` is empty (no claims yet).
+  Signed-in pages were not checked on the live site (no test account there;
+  browser tests ran locally).
+- Unattended runs on the server, last 30 hours: all succeeded (every_3h
+  listings_sync and notifications; daily Kaupskrá, valuations, data
+  quality). `fasteign-worker@monthly.service` still shows "failed" from the
+  2026-12-20 Hagstofa timeout (solved since); the next monthly run on
+  2027-01-01 resets it.
+- First scheduled run on the new code (every_3h, 21:20 UTC, runs 57–59):
+  listings_sync (56 s), notifications_generate and notifications_send all
+  succeeded.
 
 ## Vísir listings on the server (2026-12-21 ~14:51 UTC, D27)
 
