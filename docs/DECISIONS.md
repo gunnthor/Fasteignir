@@ -663,3 +663,55 @@ claims that only licensed sources are shown.
 Consequences: Eignavakt email alerts still need a store and a mailer; until
 then drawn areas stay in the browser. The response is ~6 MB of JSON
 (~0,5 MB compressed) for ~6 700 properties, cached ten minutes.
+
+## D33 — The property page as one overview; advertisement data only signed in (2026-12-22, session 8)
+
+Context: §19 asks for a unified property page ("Yfirlit", Verðmat, Kaupsaga,
+Verðsaga, Sambærilegar eignir, Viðhaldsskuld, Framkvæmdasaga, Saga hússins,
+Nágrenni, Vöktun) whose overview shows the estimate, asking price, last
+sale, assessment, maintenance, renovations, price development, imagery, a
+map, sources, freshness and confidence. /eign/[fastnum] was a sales history
+with database sections added below it. It also showed Vísir asking prices
+and advertisement events to visitors who were not signed in, although every
+other page with that data needs sign-in (D18, D28, D31, D32).
+
+Decision:
+
+- /eign/[fastnum] starts with "Yfirlit" (components/property-overview.tsx,
+  lib/property-overview.ts): estimate with range, price per m², number of
+  comparables, confidence and date; asking price and its gap; last
+  registered sale and the change from the one before; the Hagstofa house
+  price index since the last sale (labelled as the market, not the
+  property); fasteignamat (planned value) and brunabótamat; type, size,
+  rooms, construction year, HMS floor number, and bedrooms, bathrooms and
+  features from the advertisement; estimated maintenance need; up to three
+  documented works; a map with the staðfang, sales within 500 m in the last
+  12 months and (signed in) advertisements nearby; a "Heimildir og
+  áreiðanleiki" list with each source and when it was last checked.
+- The estimate shown follows D26: the latest stored daily estimate if at
+  most 35 days old (the job adds a row only on a 0,5 % move or every four
+  weeks, so an older row is still current), otherwise the /verdmat method
+  computed for the page on the file snapshot. The page, its Verðmatssaga,
+  Mínar eignir and the comparison page then show the same number; /verdmat
+  recomputes from the newest snapshot and may differ slightly. Estimates
+  are shown to the nearest 100 000 kr.
+- New sections: "Sambærilegar eignir" (the eight comparables that weigh most
+  in the page's estimate, linking to their pages and to /verdmat for the
+  full list and exclusions), "Viðhaldsþörf" (each major part's typical life
+  counted from the construction year or the latest trusted full
+  replacement, the D30 rule; no costs), "Nágrenni" (lib/app/nearby.ts) and
+  "Vöktun" (follow and compare, moved from the top). Navigation order:
+  Yfirlit, Eining, Kaupsaga, Verðsaga, Verðmat, Sambærilegar eignir,
+  Viðhald, Framkvæmdir, Fasteignamat, Saga hússins, Nágrenni, Vöktun.
+- Advertisement data on the page is for signed-in users only: the photo
+  (hotlinked as in D31), asking price, days on market, reductions, features,
+  bedrooms and bathrooms, the advertisement history, the asking-price gap
+  under Verðmatssaga, advertisement events in "Saga hússins" and nearby
+  advertisements. Signed out, the sections say what signing in shows.
+  Renovation claims extracted from advertisements stay visible (facts
+  without the text, as before).
+
+Consequences: without a database the overview keeps the snapshot facts and
+the estimate and leaves out the map, maintenance, nearby and advertisement
+parts. The page makes three more small queries (~10–60 ms) and the
+neighbourhood query (~100–260 ms locally).

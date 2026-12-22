@@ -247,12 +247,15 @@ function StepCard({
 export function SalesHistory({
   history,
   unit,
+  overview,
   children,
   sections,
 }: {
   history: DescribedHistory;
   unit?: Unit | null;
-  // Sections from the database (advertisements, renovations, follow).
+  // The property overview (§19 "Yfirlit"), shown first.
+  overview?: React.ReactNode;
+  // Sections after the sales history (advertisements, valuation, …).
   children?: React.ReactNode;
   // In-page navigation (§19): [anchor id, label] of the sections shown.
   sections?: [string, string][];
@@ -260,25 +263,30 @@ export function SalesHistory({
   const status = STATUS[history.status],
     Icon = status.icon,
     latest = history.latest;
+  const statusBox = (
+    <div className={`history-status panel status-${history.status}`}>
+      <Icon size={22} />
+      <div>
+        <h2>{status.title}</h2>
+        <p>{status.text(history.sales.length)}</p>
+      </div>
+    </div>
+  );
   return (
     <main id="main" className="insight-page history-page">
       <nav className="breadcrumb" aria-label="Brauðmolar">
         <Link href="/eign">Sölusaga eignar</Link> <span aria-hidden>›</span>{" "}
         <span>{history.address}</span>
       </nav>
-      <span className="eyebrow">SÖLUSAGA EIGNAR · KAUPSKRÁ HMS</span>
+      <span className="eyebrow">
+        {overview ? "UPPLÝSINGAR UM EIGN" : "SÖLUSAGA EIGNAR · KAUPSKRÁ HMS"}
+      </span>
       <h1>{history.address}</h1>
       <p className="intro">
         {history.postcode} {history.municipalityName} · Fastanúmer{" "}
         {history.propertyId} · {unitLabel(latest.unitCode)}
       </p>
-      <div className={`history-status panel status-${history.status}`}>
-        <Icon size={22} />
-        <div>
-          <h2>{status.title}</h2>
-          <p>{status.text(history.sales.length)}</p>
-        </div>
-      </div>
+      {!overview && statusBox}
       {sections && sections.length > 1 && (
         <nav
           className="section-nav"
@@ -292,6 +300,7 @@ export function SalesHistory({
           ))}
         </nav>
       )}
+      {overview}
       {unit && <UnitPanel unit={unit} latest={latest.unitCode} />}
       <div className="history-actions">
         <Link
@@ -329,6 +338,7 @@ export function SalesHistory({
       <h2 className="history-heading" id="kaupsaga">
         Skráðir kaupsamningar <small>nýjast fyrst</small>
       </h2>
+      {overview && statusBox}
       <ol className="history-list">
         {history.steps.map((step) => (
           <StepCard

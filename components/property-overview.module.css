@@ -1,0 +1,165 @@
+/* Property page overview (/eign/[fastnum], §19 "Yfirlit"). */
+
+.overview {
+  padding: 20px 22px;
+  margin: 18px 0 22px;
+  border-radius: 14px;
+}
+.title {
+  margin: 0 0 14px;
+  font-size: 1.15rem;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 22px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.media {
+  display: grid;
+  gap: 12px;
+}
+.photo {
+  margin: 0;
+}
+.photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--soft);
+}
+.photo figcaption,
+.legend {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+.legend span {
+  white-space: nowrap;
+  margin-right: 10px;
+}
+.legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 2px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--line);
+  vertical-align: -1px;
+}
+.dotSelf {
+  background: #173f36;
+}
+.dotSale {
+  background: #2e8a6a;
+}
+.dotListing {
+  background: #d0743c;
+}
+
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+.figures > div {
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.figures dt {
+  color: var(--muted);
+  font-size: var(--font-small);
+  margin-bottom: 4px;
+}
+.figures dd {
+  margin: 0;
+  display: grid;
+  gap: 3px;
+}
+.figures dd strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.figures dd small {
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+.figures dd a {
+  font-size: var(--font-small);
+}
+.lead {
+  grid-column: 1 / -1;
+  background: var(--soft);
+  border-color: transparent !important;
+}
+.lead dd strong {
+  font-size: 1.7rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.chips li {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--soft);
+  font-size: var(--font-small);
+}
+.works {
+  margin: 0;
+  padding-left: 18px;
+  font-size: var(--font-small);
+}
+
+.sources {
+  margin-top: 14px;
+  font-size: var(--font-small);
+  color: var(--muted);
+}
+.sources summary {
+  cursor: pointer;
+}
+.sources ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.subheading {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+}
+.subheading small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Maintenance part rows by status. */
+.due td:last-child {
+  color: #b3471b;
+  font-weight: 600;
+}
+.soon td:last-child {
+  color: #a26a12;
+  font-weight: 600;
+}
+.decade td:last-child,
+.later td:last-child {
+  color: var(--muted);
+}

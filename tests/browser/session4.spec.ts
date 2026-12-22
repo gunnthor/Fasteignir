@@ -149,6 +149,8 @@ test("/eign shows the valuation chart and the asking price against the estimate"
   page,
 }) => {
   test.skip(!advertised, "no valued unit with an active advertisement");
+  // Asking prices are advertisement data: signed-in users only (D33).
+  await signIn(page);
   await page.goto(`/eign/${advertised}`);
   await expect(page.getByTestId("valuation-chart")).toBeVisible();
   await expect(page.getByTestId("asking-gap")).toContainText(

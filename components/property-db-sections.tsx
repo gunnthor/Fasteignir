@@ -1,10 +1,10 @@
 // Database sections of the property page: advertisement history (asking
-// prices, never mixed with registered sale prices), renovation evidence,
-// assessment history and following. Server component.
+// prices, never mixed with registered sale prices; signed-in only), renovation
+// evidence, valuation history, assessment history and following. Server
+// components; app/eign/[fastnum]/page.tsx puts them in order (§19).
 import Link from "next/link";
 import { followProperty } from "@/app/minar-eignir/actions";
 import { isFollowing } from "@/lib/app/user-data";
-import { currentUser } from "@/lib/auth/session";
 import { getPool } from "@/lib/db/pool";
 import { date, num, numberIS } from "@/lib/format";
 import { ACTION, COMPONENT, SCOPE, STAGE } from "@/lib/listing-renovations";
@@ -65,58 +65,33 @@ const days = (a: string, b: string) =>
 const label = <T extends Record<string, string>>(m: T, k: string) =>
   (m as Record<string, string>)[k] ?? k;
 
-export async function PropertyDbSections({
+// Who may see unverified website entries and advertisement-derived facts.
+export type Viewer = { userId: number } | null;
+
+// Asking-price history of the advertisements matched to the property ("Verðsaga").
+// Advertisement data needs sign-in (D18, D28, D33).
+export function AdHistorySection({
   fastnum,
   record,
+  viewer,
 }: {
   fastnum: string;
   record: PropertyRecord;
+  viewer: Viewer;
 }) {
-  const user = await currentUser();
-  const following = user
-    ? await isFollowing(getPool(), user.userId, fastnum)
-    : false;
-  // Unverified website entries are shown to signed-in users only, marked.
-  const renovations = record.renovations.filter(
-    (r) => user || r.sourceKind !== "user" || r.verification === "verified",
-  );
-
   return (
     <>
-      <div className="history-actions">
-        {user ? (
-          <>
-            {following ? (
-              <Link className="text-button" href="/minar-eignir">
-                Þú fylgist með þessari eign
-              </Link>
-            ) : (
-              <form action={followProperty}>
-                <input type="hidden" name="fastnum" value={fastnum} />
-                <button className="text-button">Fylgjast með eigninni</button>
-              </form>
-            )}
-            <Link
-              className="text-button"
-              href={`/samanburdur/eignir?f=${fastnum}`}
-            >
-              Bera saman við aðrar eignir
-            </Link>
-          </>
-        ) : (
-          <Link
-            className="text-button"
-            href={`/innskraning?next=/eign/${fastnum}`}
-          >
-            Skráðu þig inn til að fylgjast með
-          </Link>
-        )}
-      </div>
-
       <h2 className="history-heading" id="auglysingar">
         Auglýsingasaga <small>ásett verð, ekki kaupverð</small>
       </h2>
-      {!record.listingsCollected ? (
+      {!viewer ? (
+        <p className="micro">
+          <Link href={`/innskraning?next=/eign/${fastnum}`}>
+            Skráðu þig inn
+          </Link>{" "}
+          til að sjá söluauglýsingar eignarinnar, ásett verð og verðbreytingar.
+        </p>
+      ) : !record.listingsCollected ? (
         <p className="micro">
           Söluauglýsingum er ekki safnað enn, svo hér er engin auglýsingasaga.
         </p>
@@ -127,7 +102,7 @@ export async function PropertyDbSections({
           húsinu, ekki einstakri íbúð.
         </p>
       ) : (
-        <ol className="history-list">
+        <ol className="history-list" data-testid="ad-history">
           {record.listings.map((l) => (
             <li
               key={l.listingId}
@@ -191,7 +166,30 @@ export async function PropertyDbSections({
           ))}
         </ol>
       )}
+    </>
+  );
+}
 
+// Renovation claims that may be shown: unverified website entries only to
+// signed-in users (D29).
+export function visibleRenovations(record: PropertyRecord, viewer: Viewer) {
+  return record.renovations.filter(
+    (r) => viewer || r.sourceKind !== "user" || r.verification === "verified",
+  );
+}
+
+export function RenovationSection({
+  fastnum,
+  record,
+  viewer,
+}: {
+  fastnum: string;
+  record: PropertyRecord;
+  viewer: Viewer;
+}) {
+  const renovations = visibleRenovations(record, viewer);
+  return (
+    <>
       <h2 className="history-heading" id="framkvaemdir">
         Framkvæmdasaga <small>úr auglýsingum og öðrum heimildum</small>
       </h2>
@@ -229,8 +227,8 @@ export async function PropertyDbSections({
                       ? ", bíður staðfestingar"
                       : ", óstaðfest"}
               </span>
-              {user &&
-                r.submittedBy === user.userId &&
+              {viewer &&
+                r.submittedBy === viewer.userId &&
                 r.sourceKind === "user" &&
                 r.verification === "unverified" && (
                   <form action={withdrawRenovationAction}>
@@ -243,7 +241,7 @@ export async function PropertyDbSections({
           ))}
         </ul>
       )}
-      {user ? (
+      {viewer ? (
         <RenovationEntry
           fastnum={fastnum}
           sources={USER_SOURCES}
@@ -260,33 +258,93 @@ export async function PropertyDbSections({
           til að skrá framkvæmdir sem þú veist um.
         </p>
       )}
+    </>
+  );
+}
 
-      <ValuationHistory
-        valuations={record.valuations}
-        fastnum={fastnum}
-        asking={askingPrice(record)}
-      />
+export function AssessmentSection({ record }: { record: PropertyRecord }) {
+  if (!record.assessments.length) return null;
+  return (
+    <>
+      <h2 className="history-heading" id="fasteignamat">
+        Fasteignamat og brunabótamat <small>frá HMS</small>
+      </h2>
+      <ul className="micro">
+        {Object.keys(ASSESSMENT).map((kind) => {
+          const rows = record.assessments.filter((a) => a.kind === kind);
+          const current = rows.find((a) => a.to === null);
+          const previous = rows.filter((a) => a.to !== null).at(-1);
+          if (!current) return null;
+          // Load dates are ours, not HMS's, so only values are shown.
+          return (
+            <li key={kind}>
+              {ASSESSMENT[kind]}: {kr(current.value)}
+              {previous ? ` (áður ${kr(previous.value)})` : ""}
+            </li>
+          );
+        })}
+      </ul>
+    </>
+  );
+}
 
-      {record.assessments.length > 0 && (
+// The current value of one kind of assessment, or null.
+export function currentAssessment(record: PropertyRecord | null, kind: string) {
+  return (
+    record?.assessments.find((a) => a.kind === kind && a.to === null)?.value ??
+    null
+  );
+}
+
+// "Vöktun" (§9, §19): follow the property from its page.
+export async function WatchSection({
+  fastnum,
+  viewer,
+}: {
+  fastnum: string;
+  viewer: Viewer;
+}) {
+  const following = viewer
+    ? await isFollowing(getPool(), viewer.userId, fastnum)
+    : false;
+  return (
+    <>
+      <h2 className="history-heading" id="voktun">
+        Vöktun <small>tilkynningar um eignina</small>
+      </h2>
+      {!viewer ? (
+        <p className="micro">
+          <Link href={`/innskraning?next=/eign/${fastnum}`}>
+            Skráðu þig inn til að fylgjast með
+          </Link>{" "}
+          eigninni og fá tilkynningu þegar hún er auglýst, verð breytist, hún
+          selst eða verðmatið breytist.
+        </p>
+      ) : (
         <>
-          <h2 className="history-heading" id="fasteignamat">
-            Fasteignamat og brunabótamat <small>frá HMS</small>
-          </h2>
-          <ul className="micro">
-            {Object.keys(ASSESSMENT).map((kind) => {
-              const rows = record.assessments.filter((a) => a.kind === kind);
-              const current = rows.find((a) => a.to === null);
-              const previous = rows.filter((a) => a.to !== null).at(-1);
-              if (!current) return null;
-              // Load dates are ours, not HMS's, so only values are shown.
-              return (
-                <li key={kind}>
-                  {ASSESSMENT[kind]}: {kr(current.value)}
-                  {previous ? ` (áður ${kr(previous.value)})` : ""}
-                </li>
-              );
-            })}
-          </ul>
+          <div className="history-actions">
+            {following ? (
+              <Link className="text-button" href="/minar-eignir">
+                Þú fylgist með þessari eign
+              </Link>
+            ) : (
+              <form action={followProperty}>
+                <input type="hidden" name="fastnum" value={fastnum} />
+                <button className="text-button">Fylgjast með eigninni</button>
+              </form>
+            )}
+            <Link
+              className="text-button"
+              href={`/samanburdur/eignir?f=${fastnum}`}
+            >
+              Bera saman við aðrar eignir
+            </Link>
+          </div>
+          <p className="micro">
+            {following
+              ? "Tilkynningar berast um nýjar auglýsingar, verðbreytingar, sölu, skráða kaupsamninga, verulegar breytingar á verðmati og nýjar upplýsingar um framkvæmdir. Tíðni og tegundum breytirðu í Mínum eignum."
+              : "Þegar þú fylgist með eigninni færðu tilkynningu um nýjar auglýsingar, verðbreytingar, sölu, skráða kaupsamninga, verulegar breytingar á verðmati og nýjar upplýsingar um framkvæmdir."}
+          </p>
         </>
       )}
     </>
@@ -312,7 +370,7 @@ export function askingGap(asking: number, estimate: number) {
 
 // Verðmatssaga: the stored comparable-sales estimates (changes only), newest
 // first. Asking prices are never part of them.
-function ValuationHistory({
+export function ValuationHistory({
   valuations,
   fastnum,
   asking,

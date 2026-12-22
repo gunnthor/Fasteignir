@@ -16,6 +16,8 @@ export type NearbySale = {
   area_m2: number | null;
   property_type: string | null;
   distance_m: number;
+  lon: number;
+  lat: number;
 };
 export type NearbyListing = {
   listing_id: number;
@@ -28,9 +30,13 @@ export type NearbyListing = {
   first_seen_at: string;
   url: string | null;
   distance_m: number;
+  lon: number;
+  lat: number;
 };
 export type Nearby = {
   located: boolean;
+  // The property's staðfang point when located.
+  point: { lon: number; lat: number } | null;
   sales: NearbySale[];
   listings: NearbyListing[];
 };
@@ -48,12 +54,14 @@ export async function nearby(
   const radius = opts.radius ?? NEARBY_RADIUS_M;
   const months = opts.months ?? NEARBY_MONTHS;
   const limit = opts.limit ?? 8;
-  const me = await db.query<{ ok: boolean }>(
-    `SELECT a.geom IS NOT NULL AS ok FROM core.property_units u JOIN core.addresses a ON a.heinum = u.heinum
+  const me = await db.query<{ lon: number | null; lat: number | null }>(
+    `SELECT ST_X(a.geom) AS lon, ST_Y(a.geom) AS lat FROM core.property_units u JOIN core.addresses a ON a.heinum = u.heinum
      WHERE u.fastnum = $1`,
     [fastnum],
   );
-  if (!me.rows[0]?.ok) return { located: false, sales: [], listings: [] };
+  const at = me.rows[0];
+  if (at?.lon == null || at.lat == null)
+    return { located: false, point: null, sales: [], listings: [] };
   const [sales, listings] = await Promise.all([
     db.query<NearbySale>(
       `WITH me AS (
@@ -61,7 +69,8 @@ export async function nearby(
        )
        SELECT t.faerslunumer, pu.fastnum, coalesce(pu.address_text, a.street || ' ' || a.house_number) AS address,
          t.contract_date::text, t.price_isk, pu.area_m2::float8 AS area_m2, pu.property_type,
-         round(ST_Distance(a.geom::geography, me.geom::geography))::int AS distance_m
+         round(ST_Distance(a.geom::geography, me.geom::geography))::int AS distance_m,
+         ST_X(a.geom) AS lon, ST_Y(a.geom) AS lat
        FROM me JOIN core.addresses a ON a.geom && ST_Expand(me.geom, $4)
        JOIN core.property_units pu ON pu.heinum = a.heinum
        JOIN core.transaction_properties tp ON tp.fastnum = pu.fastnum
@@ -78,7 +87,8 @@ export async function nearby(
        )
        SELECT l.listing_id, l.fastnum, l.address_text AS address, l.status, l.current_price, l.area_m2::float8 AS area_m2,
          l.property_type, l.first_seen_at, l.url,
-         round(ST_Distance(coalesce(l.geom, a.geom)::geography, me.geom::geography))::int AS distance_m
+         round(ST_Distance(coalesce(l.geom, a.geom)::geography, me.geom::geography))::int AS distance_m,
+         ST_X(coalesce(l.geom, a.geom)) AS lon, ST_Y(coalesce(l.geom, a.geom)) AS lat
        FROM me JOIN core.listings l ON NOT l.fixture AND l.status IN ('active', 'reserved')
        LEFT JOIN core.addresses a ON a.heinum = l.heinum
        WHERE coalesce(l.geom, a.geom) && ST_Expand(me.geom, $3)
@@ -88,5 +98,10 @@ export async function nearby(
       [fastnum, radius, box(radius), limit],
     ),
   ]);
-  return { located: true, sales: sales.rows, listings: listings.rows };
+  return {
+    located: true,
+    point: { lon: Number(at.lon), lat: Number(at.lat) },
+    sales: sales.rows,
+    listings: listings.rows,
+  };
 }

@@ -5533,3 +5533,29 @@ input::placeholder {
     gap: 2px;
   }
 }
+
+/* Property page map (/eign, components/property-map.tsx). */
+.property-map {
+  position: relative;
+  height: 300px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--soft);
+}
+@media (max-width: 600px) {
+  .property-map {
+    height: 240px;
+  }
+}
+/* The explorer map's control offsets (above) do not apply here. */
+.property-map .maplibregl-ctrl-bottom-right {
+  right: 0 !important;
+  bottom: 0 !important;
+}
+.property-map .maplibregl-ctrl-bottom-left {
+  left: 0 !important;
+}
+.property-map .maplibregl-ctrl-attrib {
+  font-size: 11px !important;
+}
