@@ -428,7 +428,8 @@ async function searchWatchEvents(client: pg.ClientBase, eventId: number) {
         kind: "",
         title: "",
         body: "",
-        url: x.fastnum ? `/eign/${x.fastnum}` : `/auglysingar?${w.target_key}`,
+        // The advertisement itself: photos, description and facts (D31).
+        url: `/auglysingar/${x.listing_id}`,
         entity_type: "listing",
         entity_key: String(x.listing_id),
         event_at: x.event_at,

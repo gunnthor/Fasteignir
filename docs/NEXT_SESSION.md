@@ -24,6 +24,50 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
+## Session 7 (2026-12-21 night) — advertisements in full (D31), committed 2026-12-22
+
+The owner asked: "we need housing ads displayed on site so I can use it.
+It's just a private site for myself and family members. No license needed."
+
+- Migration 0018: `core.listings.image_url` (search cover photo),
+  `core.listing_details` (description, photo URLs, features, fastanúmer,
+  built year, bathrooms, fasteignamat, brunabótamat, áhvílandi, Skráð date,
+  agency); terms note on `listings_visir` updated.
+- Job `listing_details` (every_3h, runOrder 12; lib/etl/listings/details.ts,
+  parser lib/listing-details.ts): reads fasteignir.visir.is/property/<id>/
+  1,5 s apart, ≤ 1 200 pages / 40 min per run (`--param pages=… --param
+minutes=…`), new first, then price changes, then > 30 days old. Removed
+  ads (redirect to /404.html) are "gone"; 403/429 or 10 failures in a row
+  stop the run. Sets `source_fastnum` (exact matching), adds renovation
+  claims from the description.
+- Site: /auglysingar/[id] (gallery, facts, features, description, history),
+  /auglysingar thumbnails + "Myndir" cards (`synd=myndir`) + "Eiginleikar"
+  filter (`eiginleiki=bilskur|bilastaedi|lyfta|serinngangur|thvottahus|gardur|utsyni`),
+  /eignaleit cards and popups → the ad page, /eign history links,
+  saved-search notifications → the ad page. /um-gognin text updated.
+- Local: 0018 applied; `listings_sync` rerun (all 7 589 active have cover
+  photos); `listing_details` run on ~800 pages.
+- Tests: npm test 295, test:db 70 (new tests/listing-details.test.ts,
+  tests/db/listing-details.test.ts), browser 69 passed + 6 skipped
+  (Eignavakt) serial against a build without `DATABASE_URL`, incl. the new
+  tests/browser/session7.spec.ts; listings.spec now expects /eignaleit cards
+  to open /auglysingar/<id>.
+- **Deployed** 2026-12-21 ~22:45 UTC with the owner's approval: worker code
+  - `install-worker.sh` (0018 applied, `listing_details` registered, every_3h),
+    then `deploy/push.sh` (site from .next-b). An extra backfill run was
+    started as the transient unit `fasteign-details-backfill`
+    (`run listing_details --param minutes=55`); the every_3h runs continue the
+    ~7 600-page backlog (≈ 1 000–1 200 pages each). Cover photos fill in at the
+    next `listings_sync` (00:20 UTC). Signed-out smoke checks: /auglysingar/<id>
+    and synd=myndir redirect to sign-in. Not checked signed-in on the server.
+    The extra run finished 23:28 UTC (45 min, stopped at the 1 200-page
+    default): 1 195 read, 5 removed from Vísir, 909 matched, 857 renovation
+    claims. ~6 400 left for the every_3h runs (pass `--param pages=…` too when
+    running by hand, or the 1 200 cap ends it before `minutes`).
+- `fasteign-worker@monthly.service` shows "failed" since 2026-12-20 08:23
+  (the Hagstofa outage before the IPv4 fix); unrelated, clears on the next
+  monthly run or `systemctl reset-failed`.
+
 ## Session 6 (2026-12-21 evening) — committed (357056d), deployed 21:10 UTC
 
 Also uncommitted: the D27/D28 work below (/eignaleit from the database).

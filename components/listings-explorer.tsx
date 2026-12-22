@@ -41,8 +41,10 @@ type Row = {
   image: string | null;
   coordinates: [number, number] | null;
   firstSeen: string;
-  // Only from the database (D28): the matched registered unit.
+  // Only from the database (D28): the matched registered unit and our
+  // advertisement page (D31).
   fastnum?: string | null;
+  listingId?: number;
 };
 type Payload = {
   scrapedAt: string | null;
@@ -141,7 +143,11 @@ export function ListingsExplorer({ initial }: { initial: ListingFilters }) {
             ppm: l.ppm,
             vsMedian: l.vsMedian,
             image: l.image,
-            href: l.fastnum ? `/eign/${l.fastnum}` : null,
+            href: l.listingId
+              ? `/auglysingar/${l.listingId}`
+              : l.fastnum
+                ? `/eign/${l.fastnum}`
+                : null,
           },
         })),
     [matching],
@@ -417,12 +423,21 @@ export function ListingsExplorer({ initial }: { initial: ListingFilters }) {
             >
               <a
                 className="listing-card"
-                href={`${LISTING_SOURCE}/property/${l.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...(l.listingId
+                  ? { href: `/auglysingar/${l.listingId}` }
+                  : {
+                      href: `${LISTING_SOURCE}/property/${l.id}`,
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                    })}
               >
                 {l.image ? (
-                  <img src={l.image} alt="" loading="lazy" />
+                  <img
+                    src={l.image}
+                    alt=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
                 ) : (
                   <span className="listing-noimg">
                     <MapPin size={18} />
@@ -460,7 +475,9 @@ export function ListingsExplorer({ initial }: { initial: ListingFilters }) {
                     <span className="micro">Staðsetning óþekkt</span>
                   )}
                 </span>
-                <ExternalLink size={14} className="listing-ext" aria-hidden />
+                {!l.listingId && (
+                  <ExternalLink size={14} className="listing-ext" aria-hidden />
+                )}
               </a>
             </li>
           ))}

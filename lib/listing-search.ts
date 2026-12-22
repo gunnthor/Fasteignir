@@ -11,6 +11,7 @@
 // Every value reaches SQL as a bind parameter; column names come only from
 // the constant tables below. Results are capped.
 import type { Queryable } from "./db/pool";
+import { adCovers } from "./listing-covers";
 import { formatDistance, type AreaGeometry, type LngLat } from "./geo";
 import { areaParam, parseAreaParam } from "./search-area";
 export { areaParam, MAX_SEARCH_VERTICES, parseAreaParam } from "./search-area";
@@ -107,6 +108,20 @@ export const SORTS = {
 } as const;
 export type SortKey = keyof typeof SORTS;
 
+// Features the advertiser ticks on the advertisement page (D31), read by the
+// listing_details job. An advertisement whose page has not been read yet is
+// unknown; one that was read and does not list the feature does not match.
+export const FEATURES = {
+  bilskur: "Bílskúr",
+  bilastaedi: "Bílastæði",
+  lyfta: "Lyfta",
+  serinngangur: "Sérinngangur",
+  thvottahus: "Þvottahús",
+  gardur: "Garður",
+  utsyni: "Útsýni",
+} as const;
+export type FeatureKey = keyof typeof FEATURES;
+
 export type SearchFilters = {
   postcodes: string[];
   municipality: string | null;
@@ -117,6 +132,7 @@ export type SearchFilters = {
   area: AreaGeometry | null;
   place: string | null;
   types: PropertyType[];
+  features: FeatureKey[];
   priceMin: number | null; // kr.
   priceMax: number | null;
   areaMin: number | null; // m²
@@ -149,7 +165,7 @@ export type SearchFilters = {
   includeUnknown: boolean;
   sort: SortKey;
   page: number;
-  view: "listi" | "kort";
+  view: "listi" | "kort" | "myndir";
 };
 
 export const DEFAULT_FILTERS: SearchFilters = {
@@ -159,6 +175,7 @@ export const DEFAULT_FILTERS: SearchFilters = {
   area: null,
   place: null,
   types: [],
+  features: [],
   priceMin: null,
   priceMax: null,
   areaMin: null,
@@ -402,6 +419,11 @@ export function parseSearch(p: Params): {
     if ((PROPERTY_TYPES as readonly string[]).includes(t)) {
       if (!f.types.includes(t as PropertyType)) f.types.push(t as PropertyType);
     } else errors.push("Óþekkt tegund eignar var hunsuð.");
+  for (const k of all(p, "eiginleiki"))
+    if (Object.hasOwn(FEATURES, k)) {
+      if (!f.features.includes(k as FeatureKey))
+        f.features.push(k as FeatureKey);
+    } else errors.push("Óþekktur eiginleiki var hunsaður.");
 
   for (const [k, def] of Object.entries(NUMERIC) as [
     NumericKey,
@@ -459,7 +481,8 @@ export function parseSearch(p: Params): {
   }
   const page = Number(first(p, "sida") || "1");
   f.page = Number.isInteger(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1;
-  f.view = first(p, "synd") === "kort" ? "kort" : "listi";
+  const view = first(p, "synd");
+  f.view = view === "kort" || view === "myndir" ? view : "listi";
   return { filters: f, errors };
 }
 
@@ -476,6 +499,7 @@ export function searchQuery(
   if (v.area) q.set("svaedi", areaParam(v.area));
   if (v.area?.kind === "circle" && v.place) q.set("stadur", v.place);
   for (const t of v.types) q.append("tegund", t);
+  for (const k of v.features) q.append("eiginleiki", k);
   for (const [k, def] of Object.entries(NUMERIC) as [
     NumericKey,
     (typeof NUMERIC)[NumericKey],
@@ -506,6 +530,7 @@ export function activeFilterCount(f: SearchFilters) {
   if (f.street) n++;
   if (f.area) n++;
   if (f.types.length) n++;
+  if (f.features.length) n++;
   for (const k of Object.keys(NUMERIC) as NumericKey[]) if (f[k] !== null) n++;
   return (
     n +
@@ -587,6 +612,9 @@ export function describeSearch(f: SearchFilters) {
         ? "teiknað svæði"
         : null,
     f.types.length ? f.types.map((t) => types[t]).join(", ") : null,
+    f.features.length
+      ? f.features.map((k) => FEATURES[k].toLocaleLowerCase("is")).join(", ")
+      : null,
     span(f.priceMin, f.priceMax, mkr),
     span(f.areaMin, f.areaMax, (n) => `${n} m²`),
     f.bedroomsMin !== null ? `${f.bedroomsMin}+ svefnherb.` : null,
@@ -705,6 +733,14 @@ export function buildConditions(
       `ST_Covers(ST_GeomFromText(${$(polygonWkt(f.area.ring))}, 4326), ST_SetSRID(ST_MakePoint(loc_lon, loc_lat), 4326))`,
     );
   if (f.types.length) known(`property_type = ANY(${$(f.types)}::text[])`);
+  if (f.features.length) {
+    const has = `EXISTS (SELECT 1 FROM core.listing_details d WHERE d.listing_id = x.listing_id
+      AND d.content_hash IS NOT NULL AND d.features @> ${$(f.features.map((k) => FEATURES[k]))}::text[])`;
+    conditions.push({
+      strict: has,
+      possible: `(${has} OR NOT EXISTS (SELECT 1 FROM core.listing_details d WHERE d.listing_id = x.listing_id AND d.content_hash IS NOT NULL))`,
+    });
+  }
   range("current_price", f.priceMin, f.priceMax);
   range("area_m2", f.areaMin, f.areaMax);
   range("bedrooms", f.bedroomsMin, null);
@@ -836,6 +872,9 @@ export type SearchRow = {
   // documented work (lib/maintenance-filters.ts); null = construction year
   // unknown.
   maintenanceDue: DuePart[] | null;
+  // The advertisement's cover photo (hotlinked, D31) and number of photos.
+  photo: string | null;
+  photoCount: number;
 };
 
 export type SearchResult = {
@@ -969,7 +1008,22 @@ export async function searchListings(
     assessment: num(x.assessment),
     renovations: [],
     maintenanceDue: x.built_year == null ? null : [],
+    photo: null,
+    photoCount: 0,
   }));
+  if (rows.length) {
+    const covers = await adCovers(
+      db,
+      rows.map((x) => x.listingId),
+    );
+    for (const x of rows) {
+      const c = covers.get(x.listingId);
+      if (c) {
+        x.photo = c.thumb;
+        x.photoCount = c.count;
+      }
+    }
+  }
   if (!map && rows.length) {
     const known = await renovationSummaries(
       db,

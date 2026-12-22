@@ -17,11 +17,14 @@ export type MapListing = {
   rooms: number | null;
   bedrooms: number | null;
   price: number | null;
-  image: null;
+  // Cover photo, hotlinked from the source (D31).
+  image: string | null;
   coordinates: [number, number] | null;
   firstSeen: string;
   // The registered unit, when the advertisement was matched to one.
   fastnum: string | null;
+  // Our advertisement page (/auglysingar/[id]).
+  listingId: number;
 };
 
 // The explorer's types: terraced houses count as "Sérbýli" there.
@@ -33,6 +36,8 @@ const EXPLORER_TYPE: Record<string, ListingType> = {
 
 type DbRow = {
   id: string;
+  listing_id: number | string;
+  image: string | null;
   address_text: string;
   postcode: string | null;
   municipality: string | null;
@@ -60,7 +65,7 @@ SELECT DISTINCT ON (l.property_key)
   l.area_m2::float8 AS size, l.rooms::float8 AS rooms, l.bedrooms::float8 AS bedrooms,
   nullif(l.current_price, 0)::float8 AS price,
   ST_X(coalesce(l.geom, ad.geom)) AS lon, ST_Y(coalesce(l.geom, ad.geom)) AS lat,
-  l.first_seen_at, l.last_seen_at,
+  l.first_seen_at, l.last_seen_at, l.listing_id, coalesce(l.image_url, d.thumbnails[1]) AS image,
   CASE WHEN l.match_status IN ('auto_accepted', 'accepted') THEN l.fastnum END AS fastnum
 FROM (
   SELECT * FROM core.listings
@@ -70,6 +75,7 @@ FROM (
 ) l
 LEFT JOIN core.addresses ad
   ON ad.heinum = l.heinum AND l.match_status IS DISTINCT FROM 'rejected'
+LEFT JOIN core.listing_details d ON d.listing_id = l.listing_id
 ORDER BY l.property_key, l.last_seen_at DESC, l.listing_id DESC`;
 
 export function toMapListing(r: DbRow): MapListing {
@@ -86,11 +92,12 @@ export function toMapListing(r: DbRow): MapListing {
     rooms: r.rooms,
     bedrooms: r.bedrooms,
     price: r.price,
-    image: null,
+    image: r.image,
     coordinates:
       r.lon != null && r.lat != null ? [Number(r.lon), Number(r.lat)] : null,
     firstSeen: r.first_seen_at,
     fastnum: r.fastnum,
+    listingId: Number(r.listing_id),
   };
 }
 

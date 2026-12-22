@@ -11,6 +11,7 @@ to `max_attempts`).
 | Job                        | Schedule               | Source                       | What it does                                                                                                                                     |
 | -------------------------- | ---------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `listings_sync`            | every 3 h              | configured listing providers | snapshot → `core.listings`, observations, price/status history, renovation claims, matching                                                      |
+| `listing_details`          | every 3 h              | fasteignir.visir.is pages    | photos, description, features, fastanúmer, fasteignamat of new/changed advertisements → `core.listing_details`; rematch; renovation claims (D31) |
 | `notifications_generate`   | every 3 h              | internal                     | listing events (also for saved searches, D21) + newly registered sales → `app.notifications`; instant emails and daily/weekly digests → outbox   |
 | `notifications_send`       | every 3 h              | internal                     | delivers the outbox (development: file `.notifications-dev/outbox.json`; live only with `NOTIFY_EMAIL_LIVE=1`, Resend key and the admin setting) |
 | `hms_stadfangaskra_import` | weekly                 | HMS Staðfangaskrá CSV        | parcels, addresses, points, aliases, buildings                                                                                                   |
@@ -55,7 +56,13 @@ FASTNUM, not per row (D3); suitability reasons are stored, nothing is deleted.
 A provider result is used only when complete and plausible: a failed fetch, an
 incomplete result, fewer than 50 % of currently active listings or more than
 20 % rejected rows changes nothing. Lifecycle and duplicate rules: D6.
-Only structured fields are stored; no descriptions or images.
+Only structured fields go into the payload hash and history. Since D31
+(2026-12-21) `listing_details` also reads each Vísir advertisement page
+(1,5 s apart, ≤ 1 200 pages or 40 min per run; new first, then price changes,
+then pages older than 30 days) and stores the description, photo URLs
+(hotlinked, never copied), features and stated facts in
+`core.listing_details`; the cover photo URL from the search is on
+`core.listings.image_url`.
 
 ## Adding a source
 

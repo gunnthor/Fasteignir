@@ -118,7 +118,7 @@ test("search watches notify about certain matches and chosen events only", async
       ],
     );
     assert.match(of(alice)[0].body, /Leit: Ódýrt í 105\.$/u);
-    assert.equal(of(alice)[0].url, "/auglysingar?pnr=105&verd_til=60");
+    assert.equal(of(alice)[0].url, `/auglysingar/${cheap}`);
     // Bob (≥ 100 m²): the large flat listed and removed; unknown area never notifies.
     assert.deepEqual(
       of(bob).map((n) => n.title),

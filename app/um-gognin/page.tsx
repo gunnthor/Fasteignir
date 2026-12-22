@@ -293,6 +293,16 @@ export default function About() {
         sama póstnúmeri síðustu 12 mánuði og er aðeins sýndur þegar þeir eru að
         minnsta kosti 5.
       </p>
+      <p>
+        Innskráðir notendur sjá hverja auglýsingu í heild: myndir, lýsingu og
+        upplýsingar auglýsandans (fastanúmer, byggingarár, fasteignamat,
+        brunabótamat og eiginleika eins og bílskúr eða lyftu). Auglýsingasíðan
+        er lesin þegar auglýsing birtist fyrst og aftur þegar verð breytist.
+        Myndirnar eru birtar beint af fasteignir.visir.is og aldrei afritaðar.
+        Fastanúmer auglýsingarinnar tengir hana við íbúð í fasteignaskrá, og
+        framkvæmdir sem lýsingin nefnir eru lesnar úr henni sem óstaðfestar
+        upplýsingar auglýsanda.
+      </p>
 
       <h2>Persónuvernd og endurnotkun</h2>
       <p>

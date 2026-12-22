@@ -8,6 +8,7 @@ import { connection } from "next/server";
 import { ListingSearchMap } from "@/components/listing-search-map";
 import { SaveSearch } from "@/components/save-search";
 import styles from "@/components/listing-market.module.css";
+import adStyles from "@/components/listing-ad.module.css";
 import type { ListingPoint } from "@/components/listings-map";
 import { requireUser } from "@/lib/auth/session";
 import { databaseConfigured, getPool } from "@/lib/db/pool";
@@ -47,6 +48,8 @@ import {
   AREA_MISMATCH_PCT,
   DUE_SOON_YEARS,
   ESTIMATE_GAP_PCT,
+  FEATURES,
+  type FeatureKey,
   investigationReasons,
   NEARBY_SALE_DAYS,
   type DuePart,
@@ -377,6 +380,24 @@ function SearchForm({
         to={f.areaMax}
         names={["fm_fra", "fm_til"]}
       />
+      <fieldset className={styles.wide} data-testid="feature-filter">
+        <legend>Eiginleikar (úr auglýsingunni)</legend>
+        <div className={styles.checks}>
+          {(Object.entries(FEATURES) as [FeatureKey, string][]).map(
+            ([k, label]) => (
+              <label key={k}>
+                <input
+                  type="checkbox"
+                  name="eiginleiki"
+                  value={k}
+                  defaultChecked={f.features.includes(k)}
+                />
+                {label}
+              </label>
+            ),
+          )}
+        </div>
+      </fieldset>
       <label>
         Röðun
         <select name="rada" defaultValue={f.sort}>
@@ -518,7 +539,7 @@ function SearchForm({
         </div>
       </details>
       <RenovationFields f={f} />
-      {f.view === "kort" && <input type="hidden" name="synd" value="kort" />}
+      {f.view !== "listi" && <input type="hidden" name="synd" value={f.view} />}
       <div className={styles.actions}>
         <button className={styles.primary} type="submit">
           Leita
@@ -598,11 +619,27 @@ function Results({ rows }: { rows: SearchRow[] }) {
             {rows.map((r) => (
               <tr key={r.listingId}>
                 <td>
-                  {r.fastnum ? (
-                    <Link href={`/eign/${r.fastnum}`}>{r.address}</Link>
-                  ) : (
-                    r.address
-                  )}
+                  <Link
+                    className={adStyles.thumb}
+                    href={`/auglysingar/${r.listingId}`}
+                    tabIndex={-1}
+                    aria-hidden
+                  >
+                    {r.photo && (
+                      <img
+                        src={r.photo}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    )}
+                  </Link>
+                  <Link
+                    href={`/auglysingar/${r.listingId}`}
+                    data-testid="ad-link"
+                  >
+                    {r.address}
+                  </Link>
                   {r.ads > 1 && (
                     <span
                       className={styles.badge}
@@ -635,6 +672,12 @@ function Results({ rows }: { rows: SearchRow[] }) {
                   <small>
                     {[r.postcode, r.municipality].filter(Boolean).join(" ")}
                     {r.agency ? ` · ${r.agency}` : ""}
+                    {r.fastnum && (
+                      <>
+                        {" · "}
+                        <Link href={`/eign/${r.fastnum}`}>eignin</Link>
+                      </>
+                    )}
                     {r.url && (
                       <>
                         {" · "}
@@ -643,7 +686,7 @@ function Results({ rows }: { rows: SearchRow[] }) {
                           rel="noreferrer nofollow"
                           target="_blank"
                         >
-                          auglýsing
+                          fasteignir.is
                         </a>
                       </>
                     )}
@@ -699,6 +742,62 @@ function Results({ rows }: { rows: SearchRow[] }) {
   );
 }
 
+// Photo cards (synd=myndir): the advertisements as a buyer browses them.
+function Cards({ rows }: { rows: SearchRow[] }) {
+  return (
+    <ul className={adStyles.cards} data-testid="listing-cards">
+      {rows.map((r) => (
+        <li key={r.listingId}>
+          <Link
+            className={`panel ${adStyles.card}`}
+            href={`/auglysingar/${r.listingId}`}
+          >
+            <div className={adStyles.cardImage}>
+              {r.photo ? (
+                <>
+                  <img
+                    src={r.photo}
+                    alt=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                  />
+                  {r.photoCount > 1 && <span>{num(r.photoCount)} myndir</span>}
+                </>
+              ) : (
+                <span className={adStyles.noPhoto}>Engin mynd</span>
+              )}
+            </div>
+            <div className={adStyles.cardBody}>
+              <strong>{r.address.replace(/,\s*\d{3}(?:\s.*)?$/u, "")}</strong>
+              <span>
+                {[r.postcode, r.municipality].filter(Boolean).join(" ")} ·{" "}
+                {r.typeLabel}
+              </span>
+              <span>
+                {r.areaM2 === null ? "—" : `${num(r.areaM2)} m²`}
+                {r.rooms !== null ? ` · ${num(r.rooms)} herb.` : ""}
+                {r.builtYear !== null ? ` · byggt ${year(r.builtYear)}` : ""}
+              </span>
+              <span className={adStyles.cardPrice}>
+                {r.price === null ? "Verð ekki gefið" : `${num(r.price)} kr.`}
+              </span>
+              <small>
+                {r.daysKnown ? num(r.days) : `≥ ${num(r.days)}`} dagar á markaði
+                {r.reductions > 0
+                  ? ` · ${num(r.reductions)} ${r.reductions === 1 ? "verðlækkun" : "verðlækkanir"}`
+                  : ""}
+                {r.status !== "active"
+                  ? ` · ${STATUS_LABEL[r.status] ?? r.status}`
+                  : ""}
+              </small>
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function points(rows: SearchRow[]): ListingPoint[] {
   return rows
     .filter(
@@ -717,8 +816,8 @@ function points(rows: SearchRow[]): ListingPoint[] {
         rooms: r.rooms,
         ppm: r.pricePerM2,
         vsMedian: null,
-        image: null,
-        href: r.fastnum ? `/eign/${r.fastnum}` : null,
+        image: r.photo,
+        href: `/auglysingar/${r.listingId}`,
       },
     }));
 }
@@ -888,6 +987,13 @@ export default async function ListingSearchPage({ searchParams }: Props) {
             >
               Kort
             </Link>
+            <Link
+              className={styles.choice}
+              aria-current={f.view === "myndir" ? "true" : undefined}
+              href={`/auglysingar?${searchQuery(f, { view: "myndir", page: 1 })}`}
+            >
+              Myndir
+            </Link>
           </div>
         </nav>
       </div>
@@ -924,13 +1030,16 @@ export default async function ListingSearchPage({ searchParams }: Props) {
             {result.total > MAP_LIMIT
               ? ` (fyrstu ${num(MAP_LIMIT)} í valinni röð)`
               : ""}
-            . Smelltu á punkt til að opna síðu eignarinnar, eða auglýsinguna
-            þegar hún er ekki tengd íbúð í fasteignaskrá.
+            . Smelltu á punkt til að opna auglýsinguna með myndum og lýsingu.
           </p>
         </>
       ) : result.rows.length ? (
         <>
-          <Results rows={result.rows} />
+          {f.view === "myndir" ? (
+            <Cards rows={result.rows} />
+          ) : (
+            <Results rows={result.rows} />
+          )}
           {result.pages > 1 && (
             <nav className={styles.paging} aria-label="Síður">
               {result.page > 1 ? (
@@ -968,8 +1077,10 @@ export default async function ListingSearchPage({ searchParams }: Props) {
       )}
 
       <p className="micro">
-        Ásett verð úr auglýsingum (fasteignir.visir.is), ekki kaupverð. Kaupverð
-        kemur aðeins úr kaupskrá HMS. Áætlað verð er nýjasta samanburðarmat
+        Auglýsingar, myndir og lýsingar eru af fasteignir.visir.is og aðeins
+        sýndar innskráðum notendum; myndirnar eru birtar beint af vef
+        auglýsandans. Ásett verð úr auglýsingum, ekki kaupverð. Kaupverð kemur
+        aðeins úr kaupskrá HMS. Áætlað verð er nýjasta samanburðarmat
         íbúðarinnar úr þinglýstum sölum (sama aðferð og í{" "}
         <Link href="/verdmat">verðmati</Link>), aðeins fyrir auglýsingar sem eru
         tengdar íbúð í fasteignaskrá. Það þekkir ekki ástand eða endurbætur, og

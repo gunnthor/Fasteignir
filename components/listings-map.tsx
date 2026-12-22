@@ -444,6 +444,7 @@ function popupContent(items: ListingPoint["properties"][]) {
     if (p.image && items.length === 1) {
       const img = document.createElement("img");
       img.src = p.image;
+      img.referrerPolicy = "no-referrer";
       img.alt = "";
       img.loading = "lazy";
       a.append(img);
@@ -473,11 +474,14 @@ function popupContent(items: ListingPoint["properties"][]) {
     root.append(more);
   }
   const link = document.createElement("small");
-  link.textContent = items.every((p) => p.href)
-    ? "Opnast á síðu eignarinnar"
-    : items.some((p) => p.href)
-      ? "Tengdar eignir opnast á síðu eignarinnar, aðrar á fasteignir.visir.is"
-      : "Opnast á fasteignir.visir.is";
+  const ads = items.every((p) => p.href?.startsWith("/auglysingar/"));
+  link.textContent = ads
+    ? "Opnast á síðu auglýsingarinnar"
+    : items.every((p) => p.href)
+      ? "Opnast á síðu eignarinnar"
+      : items.some((p) => p.href)
+        ? "Tengdar eignir opnast á síðu eignarinnar, aðrar á fasteignir.visir.is"
+        : "Opnast á fasteignir.visir.is";
   root.append(link);
   return root;
 }

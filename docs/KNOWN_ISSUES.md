@@ -22,10 +22,10 @@ Updated 2026-12-21 (session 4).
   (`address_location_ambiguous`), 908 units have no address
   (`unit_without_address`), 3 309 invalid floor areas — all listed in
   /kerfisstjorn/gagnagaedi.
-- **Renovation claims.** Vísir provides no descriptions, so no advertisement
-  claims exist; since session 6 (D29) users can paste texts or enter work by
-  hand and administrators verify them, so the renovation filters cover only
-  documented properties. The extractor is tested on synthetic text only.
+- **Renovation claims.** Since D31 (session 7) advertisement descriptions
+  are read from each Vísir page and mined for claims (unverified, from the
+  advertiser); before that only claims users pasted or entered (D29)
+  existed. Coverage grows as the `listing_details` backlog is read. The extractor is tested on synthetic text only.
   Its own limitations: docs/RENOVATION_EXTRACTION.md. Conflict detection is
   a heuristic (negation after the work year; completed years 3–7 apart).
 - **Bundle contracts in the register.** When a unit's latest Kaupskrá row is

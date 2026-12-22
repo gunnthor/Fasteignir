@@ -14,6 +14,7 @@ Advertised listings for `/til-solu` and Eignavakt were investigated on 18 Octobe
 - Outputs: `data/processed/listings.json.gz`, `data/processed/listings-report.json` (counts, coordinate sources, categories, new/removed since last run). `firstSeen` carries over between runs. A run refuses to overwrite if fewer than half the previous listings remain (`--allow-mass-removal`).
 - mbl.is/fasteignir is not used: its robots.txt disallows `/fasteignir/leit/` and `/fasteignir/api/`.
 - Reuse terms for listing content have not been reviewed; review before any public launch.
+- Database path (D27, D31): the worker's `listings_sync` reads the JSON search (`/api/search`, cover photo URL included) and `listing_details` reads each advertisement page `/property/<id>/` (1,5 s apart): description, photo URLs in two sizes, features, Fasteignanúmer, Byggt, Fasteignamat, Brunabótamat, Áhvílandi, "Skráð" date, agency. A removed advertisement redirects to `/404.html`. Photos are hotlinked from `api-beta.fasteignir.is/pictures/<id>/<hash>-<w>x<h>.jpg`, never copied. Owner's decision 2026-12-21 for the invite-only family site; everything is behind sign-in.
 
 ## HMS Kaupskrá fasteigna — used
 

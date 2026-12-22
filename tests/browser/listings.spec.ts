@@ -79,10 +79,8 @@ test("eignaleit renders, filters and keeps state in the URL", async ({
   const cheap = Number((await count.textContent())!.replace(/\./g, ""));
   expect(cheap).toBeLessThan(all);
   const first = page.locator(".listing-card").first();
-  await expect(first).toHaveAttribute(
-    "href",
-    /fasteignir\.visir\.is\/property\/\d+/,
-  );
+  // Since D31 a card opens the advertisement page on this site.
+  await expect(first).toHaveAttribute("href", /^\/auglysingar\/\d+$/);
   await page.reload();
   await expect(page.getByLabel("Hámarksverð í milljónum")).toHaveValue("60");
   expect(errors).toEqual([]);

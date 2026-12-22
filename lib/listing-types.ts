@@ -46,7 +46,8 @@ export type ProviderListing = {
   // Fasteignanúmer (seven digits), when the provider states it.
   fastnum: string | null;
   openHouse: { start: string; end: string | null } | null;
-  // Only set when the provider licence allows hotlinking the image.
+  // Only set when hotlinking the image is allowed (a licence, or for Vísir
+  // the owner's decision D31). Never downloaded or proxied.
   image: string | null;
   sourceUpdated: string | null;
   publishedAt?: string | null;
@@ -69,7 +70,11 @@ export type Listing = Omit<ProviderListing, "status"> & {
   missingRuns: number;
   priceHistory: { at: string; price: number }[];
   // Optional for old version-1 snapshots, which have no status log.
-  statusHistory?: { at: string; status: ListingStatus; previousSeen?: string }[];
+  statusHistory?: {
+    at: string;
+    status: ListingStatus;
+    previousSeen?: string;
+  }[];
   renovations?: Renovation[];
   // Operator-provided candidate, checked independently against HMS.
   contractId?: string;

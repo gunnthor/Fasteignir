@@ -135,13 +135,14 @@ export async function PropertyDbSections({
               style={{ padding: 16, marginBottom: 12 }}
             >
               <strong>{label(STATUS, l.status)}</strong> · {l.source}
-              {l.agency ? ` · ${l.agency}` : ""}
+              {l.agency ? ` · ${l.agency}` : ""} ·{" "}
+              <Link href={`/auglysingar/${l.listingId}`}>myndir og lýsing</Link>
               {l.url && (
                 <>
                   {" "}
                   ·{" "}
                   <a href={l.url} rel="noreferrer nofollow" target="_blank">
-                    auglýsing
+                    fasteignir.is
                   </a>
                 </>
               )}

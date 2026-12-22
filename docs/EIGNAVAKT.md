@@ -44,9 +44,12 @@ mean "currently advertised"?), any status fields, and update frequency.
   name; categories map Fjölbýlishús/Hæð → fjölbýli, Einbýlishús → einbýli,
   Parhús/Raðhús → rað-/parhús, anything else → annað. Ad link:
   `https://fasteignir.visir.is/property/<id>/`.
-- Not used: images (no permission to show or copy them), the agent's name, and
-  build year (absent), so the HMS model estimate is usually unavailable for
-  these listings while comparables links still work.
+- Not used from the search: the agent's name, and build year (absent), so the
+  HMS model estimate is usually unavailable for these listings while
+  comparables links still work. Since 2026-12-21 (D31, owner's decision for
+  the invite-only family site) the cover photo is hotlinked and the
+  `listing_details` worker job reads each advertisement page (photos,
+  description, fastanúmer, features); shown to signed-in users only.
 - No status field: presence in the public for-sale search is treated as
   "Auglýst til sölu". Reserved or sold is never shown; disappearance follows the
   normal unavailable → withdrawn rules.
@@ -55,8 +58,9 @@ mean "currently advertised"?), any status fields, and update frequency.
   rewritten, and the decision should be revisited with a licence request.
 
 Images are never downloaded, cached or proxied. The schema has an `image` field
-that an adapter may set only when the licence permits hotlinking; it is
-rendered with `referrerPolicy="no-referrer"`.
+that an adapter may set only when hotlinking is allowed (a licence, or for
+Vísir the owner's decision D31); it is rendered with
+`referrerPolicy="no-referrer"`.
 
 ## 2. Architecture
 

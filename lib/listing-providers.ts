@@ -314,7 +314,9 @@ export const jsonFeedProvider: ListingProvider = {
 // licensed for reuse (the site reserves all rights); the owner enabled it on
 // 2026-10-18 accepting that risk. Off unless LISTINGS_VISIR=1, and refused on a
 // production deployment unless LISTINGS_VISIR_PRODUCTION=1 as well. Requests
-// identify Fasteign, are paced, and images are never shown or copied.
+// identify Fasteign and are paced. Since 2026-12-21 (D31) the cover photo is
+// shown to signed-in users by linking to the source's URL; photos are never
+// downloaded, copied or proxied.
 // Observed format (sample, 2026-10-18): strings throughout; "price": "0" means
 // price on request; "size" uses a decimal comma and "0" when not stated;
 // "sale_or_rent": "1" on every for-sale listing; no status field.
@@ -324,7 +326,7 @@ export const VISIR_PAGE_SIZE = 500;
 // houses included), so 20 pages made every sync fail.
 const VISIR_MAX_PAGES = 40;
 const VISIR_PAUSE_MS = 1500;
-const USER_AGENT = "Fasteign/0.1 (+https://fasteign.gunnthor.is)";
+export const USER_AGENT = "Fasteign/0.1 (+https://fasteign.gunnthor.is)";
 
 const VISIR_CATEGORY: Record<string, ListingType> = {
   fjölbýlishús: "apartment",
@@ -394,7 +396,8 @@ export function mapVisirListing(p: Record<string, unknown>): unknown {
             end: end ? `${open.date}T${end}:00Z` : null,
           }
         : null,
-    image: null,
+    // Hotlinked cover photo (D31); validation keeps https URLs only.
+    image: typeof p.image === "string" && p.image ? p.image : null,
     sourceUpdated: null,
   };
 }

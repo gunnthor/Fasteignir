@@ -107,6 +107,16 @@ advertised property, with `work_year` and `stated_year`); event
 INSERT claims (not `listing_id`/`discovered_at`) and UPDATE only the review
 columns.
 
+**0018 advertisement pages** (D31): `core.listings.image_url` (the search's
+cover photo, https only); `core.listing_details` (one row per advertisement
+whose page was read by `listing_details`: `fetch_status` ok|failed,
+`failures`, `http_status`, `price_at_fetch` (a later price change re-reads),
+`content_hash`, `description` (plain text ≤ 30 000), `images` and
+`thumbnails` (hotlinked URLs, same order), `features` (gin index),
+`source_fastnum`, `built_year`, `bathrooms`, `fasteignamat`, `brunabotamat`,
+`encumbrances`, `listed_on`, `agency`). `fasteign_web` reads it. The
+`listings_visir` terms note records the owner's decision.
+
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.
 

@@ -393,6 +393,17 @@ export async function syncProvider(
       prices,
     );
 
+    // Cover photos (hotlinked URLs, D31): kept apart from the payload hash so
+    // a new photo is not a change of the property's facts.
+    const covers = incoming.filter((p) => p.image);
+    if (covers.length)
+      await client.query(
+        `UPDATE core.listings l SET image_url = v.image
+         FROM unnest($2::text[], $3::text[]) v(id, image)
+         WHERE l.source_code = $1 AND l.provider_listing_id = v.id AND l.image_url IS DISTINCT FROM v.image`,
+        [source, covers.map((p) => p.providerId), covers.map((p) => p.image)],
+      );
+
     // Renovation claims supplied with the result (sources that permit text use).
     let claims = 0;
     if (result.claims)

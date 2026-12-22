@@ -439,7 +439,8 @@ test("fasteignir.visir.is search: mapping keeps unknowns empty and skips rentals
       bedrooms: 2,
       location: { coordinates: [-21.8923581, 64.12395803], precision: "exact" },
       postcode: "103",
-      image: null,
+      // The cover photo is hotlinked since D31 (2026-12-21).
+      image: "https://api-beta.fasteignir.is/pictures/9000001/x-469x310.jpg",
     },
   );
   // The agent's name is never carried over.

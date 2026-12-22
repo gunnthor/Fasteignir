@@ -572,3 +572,64 @@ Decision:
   inflated cost estimates, so JIT compiled ~300 functions per query: a
   renovation filter took 6,3 s locally, 0,4 s without JIT. Nothing measured
   got slower.
+
+## D31 — Advertisements in full: photos, description and page facts (2026-12-21, session 7)
+
+Context: the owner asked for the housing advertisements to be shown on the
+site so the family can use it: "it's just a private site for myself and
+family members. No license needed as I won't be sharing it publicly."
+Accounts are by invitation only (/innskraning), and every page with
+advertisement data already needs sign-in (D18, D28). Until now only the
+structured search fields were stored (D6, D27): no photos, no description,
+no link to a page of our own.
+
+Decision (migration 0018, owner's risk decision recorded in
+`ops.data_sources.terms_note` for `listings_visir`):
+
+- The search's cover photo URL is stored on `core.listings.image_url`
+  (outside the payload hash, so it is not a change of facts).
+- New job `listing_details` (every 3 h, runOrder 12, after listings_sync)
+  reads each advertisement page `fasteignir.visir.is/property/<id>/`: new
+  advertisements first (newest first), then pages whose price changed since
+  they were read, then pages older than 30 days. One request at a time, 1,5 s
+  apart, at most 1 200 pages or 40 minutes per run (`--param pages=…
+minutes=…`), so the first backlog (~7 600) is read within about a day. A
+  removed advertisement (redirect to /404.html) is recorded as gone; failures
+  are retried after 3, 6, 12, 24, 48 h; HTTP 403/429 or 10 failures in a row
+  end the run.
+- Stored per advertisement in `core.listing_details`: the description as
+  plain text, photo URLs (largest and a ~310 px version, in order), the
+  advertiser's features (Bílskúr, Lyfta, Bílastæði, Sérinngangur,
+  Þvottahús …), fastanúmer, construction year, bathrooms, fasteignamat,
+  brunabótamat, áhvílandi, "Skráð" date and agency.
+- Photos are hotlinked with `referrerPolicy="no-referrer"`; never
+  downloaded, copied or proxied.
+- The stated fastanúmer goes to `core.listings.source_fastnum` and re-runs
+  matching (an exact `official_id` match when the unit is in the register);
+  construction year and agency fill the listing's own columns. The register
+  stays the source of construction year in analytics (listing_facts).
+- The description runs through the renovation extractor (D29's
+  `source_kind = 'listing'` claims): the §12 filters and "newly discovered
+  renovation" notifications now work for advertised properties without
+  anyone typing them in.
+- The "Skráð" date is shown but not used as the start of time on market:
+  it moves when an advertisement is renewed (an advertisement first seen in
+  2013 showed "Skráð 4. júl. 2024", a stale one "18. des. 2026").
+- Website: /auglysingar/[id] shows one advertisement (gallery with full
+  screen, facts, features, description, price and status history, known
+  works, other advertisements of the same property, link to the source and
+  to /eign). /auglysingar has thumbnails, a "Myndir" card view
+  (`synd=myndir`) and an "Eiginleikar" filter (`eiginleiki=…`; unknown until
+  the page is read, so it follows the strict/possible rule). /eignaleit
+  cards and map popups and the /eign advertisement history link to the
+  page; saved-search notifications link to the advertisement.
+- The description is shown as the advertiser wrote it, including the
+  agent's contact details; it is never shown signed out.
+
+Consequences: if the source changes its page layout, the parser returns
+nothing and the run fails visibly (`óþekkt snið á síðu`); photos disappear
+when the source removes them. Turning it off: disable the `listing_details`
+job (or remove the Vísir switches, which also stops listings_sync); the
+stored text and URLs stay until deleted. Not done: the source's own
+"Verðsaga" tab (older price history), and photos are not shown to anyone
+signed out.
