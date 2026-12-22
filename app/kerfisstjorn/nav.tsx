@@ -6,6 +6,7 @@ import styles from "@/components/admin.module.css";
 const LINKS = [
   ["/kerfisstjorn", "Yfirlit"],
   ["/kerfisstjorn/gagnalindir", "Gagnalindir"],
+  ["/kerfisstjorn/innlestrar", "Innlestrar"],
   ["/kerfisstjorn/keyrslur", "Keyrslusaga"],
   ["/kerfisstjorn/gagnagaedi", "Gagnagæði"],
   ["/kerfisstjorn/yfirferd", "Ótengdar færslur"],

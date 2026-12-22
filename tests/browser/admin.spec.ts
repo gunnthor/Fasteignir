@@ -389,6 +389,7 @@ test("new admin and account pages refuse visitors without a session", async ({
   for (const [path, marker] of [
     ["/kerfisstjorn/stillingar", "matching.auto_accept_threshold"],
     ["/kerfisstjorn/gagnalindir", "Áætlun verka"],
+    ["/kerfisstjorn/innlestrar", "Hver lota er ein sótt skrá"],
   ]) {
     const r = await request.get(path, {
       headers: { RSC: "1", "Next-Router-State-Tree": tree },

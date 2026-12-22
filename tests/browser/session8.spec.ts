@@ -4,8 +4,10 @@
 // following; advertisement data (photo, asking price, ad history, nearby
 // advertisements) only when signed in. Needs a server with DATABASE_URL
 // whose database has advertisements matched to units with their page read
-// (listing_details). Creates only an e2e-s8-*@example.test user and deletes
-// it after. Set SCREENSHOT_DIR to keep screenshots.
+// (listing_details). Also the administration's import batches (Innlestrar)
+// and run history filters and drill-down (§21). Creates only e2e-s8-*@
+// example.test users and deletes them after. Set SCREENSHOT_DIR to keep
+// screenshots.
 import { expect, test, type Page } from "@playwright/test";
 import pg from "pg";
 import { hashPassword } from "../../lib/auth/crypto";
@@ -13,6 +15,7 @@ import { hashPassword } from "../../lib/auth/crypto";
 const url = process.env.DATABASE_URL;
 test.skip(!url, "DATABASE_URL not set");
 const email = `e2e-s8-${Date.now()}@example.test`;
+const adminEmail = `e2e-s8-admin-${Date.now()}@example.test`;
 const password = "prófunar-lykilorð-1";
 const shots = process.env.SCREENSHOT_DIR;
 let db: pg.Pool;
@@ -25,6 +28,10 @@ test.beforeAll(async () => {
   await db.query(
     "INSERT INTO app.users (email, role, password_hash, password_changed_at) VALUES ($1, 'user', $2, now())",
     [email, await hashPassword(password)],
+  );
+  await db.query(
+    "INSERT INTO app.users (email, role, password_hash, password_changed_at) VALUES ($1, 'admin', $2, now())",
+    [adminEmail, await hashPassword(password)],
   );
   const r = await db.query(
     `SELECT l.fastnum, l.listing_id FROM core.listings l
@@ -42,16 +49,18 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => {
   await db.query(
-    "DELETE FROM app.audit_log WHERE user_id IN (SELECT user_id FROM app.users WHERE email = $1)",
-    [email],
+    "DELETE FROM app.audit_log WHERE user_id IN (SELECT user_id FROM app.users WHERE email = ANY($1))",
+    [[email, adminEmail]],
   );
-  await db.query("DELETE FROM app.users WHERE email = $1", [email]);
+  await db.query("DELETE FROM app.users WHERE email = ANY($1)", [
+    [email, adminEmail],
+  ]);
   await db.end();
 });
 
-async function signIn(page: Page, next: string) {
+async function signIn(page: Page, next: string, as = email) {
   await page.goto(`/innskraning?next=${encodeURIComponent(next)}`);
-  await page.getByLabel("Netfang").fill(email);
+  await page.getByLabel("Netfang").fill(as);
   await page.getByLabel("Lykilorð", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Skrá inn" }).click();
   await expect(page).toHaveURL(
@@ -158,4 +167,54 @@ test("the overview fits a phone screen", async ({ browser }) => {
   ]);
   expect(scroll).toBeLessThanOrEqual(width);
   await ctx.close();
+});
+
+test("administration: import batches with their checks, and runs filtered, sorted and opened", async ({
+  page,
+}) => {
+  // Not for visitors without a session.
+  await page.goto("/kerfisstjorn/innlestrar");
+  await expect(page).toHaveURL(/\/innskraning\?next=/u);
+
+  await signIn(page, "/kerfisstjorn/innlestrar", adminEmail);
+  await expect(page.getByRole("heading", { name: "Innlestrar" })).toBeVisible();
+  const batches = page.getByTestId("batches");
+  test.skip(!(await batches.count()), "no import batches in this database");
+  await batches.getByRole("row").nth(1).getByRole("link").first().click();
+  const detail = page.getByTestId("batch-detail");
+  await expect(detail).toBeVisible();
+  await expect(detail).toContainText("SHA-256");
+  await expect(
+    detail.getByRole("heading", { name: "Afstemmingar" }),
+  ).toBeVisible();
+  // From the batch to the run that loaded it.
+  const run = detail.getByRole("link", { name: /^#\d+$/u });
+  if (await run.count()) {
+    await run.click();
+    await expect(page.getByTestId("run-detail")).toBeVisible();
+    await expect(page.getByTestId("run-detail")).toContainText("Hófst");
+  }
+
+  // Filter the run history by status; every row then has that status.
+  await page.goto("/kerfisstjorn/keyrslur");
+  await page.getByLabel("Staða").selectOption("succeeded");
+  await page.getByRole("button", { name: "Sía" }).click();
+  await expect(page).toHaveURL(/stada=succeeded/u);
+  const rows = page.getByTestId("runs").locator("tbody tr");
+  const n = await rows.count();
+  for (let i = 0; i < Math.min(n, 10); i++)
+    await expect(rows.nth(i)).toContainText("Tókst");
+  // Sorting by duration keeps the filter.
+  await page.getByTestId("runs").getByRole("link", { name: "Tími" }).click();
+  await expect(page).toHaveURL(
+    /stada=succeeded.*rada=timi|rada=timi.*stada=succeeded/u,
+  );
+  await expect(
+    page.getByTestId("runs").getByRole("columnheader", { name: /Tími/u }),
+  ).toHaveAttribute("aria-sort", "descending");
+  if (shots)
+    await page.screenshot({
+      path: `${shots}/s8-keyrslur.png`,
+      fullPage: true,
+    });
 });

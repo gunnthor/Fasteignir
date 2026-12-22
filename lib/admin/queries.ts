@@ -75,13 +75,190 @@ export type RunRow = {
   error_message: string | null;
   host: string | null;
 };
-export const runs = (job: string | null, limit = 100) =>
-  q<RunRow>(
-    `SELECT run_id, job_name, trigger, dry_run, attempt, status, started_at, finished_at, duration_ms, extracted, inserted,
-       updated, unchanged, removed, rejected, unmatched, error_message, host
-     FROM ops.job_runs WHERE ($1::text IS NULL OR job_name = $1) ORDER BY started_at DESC LIMIT $2`,
-    [job, limit],
+// Sortable columns of the run history (§21): URL value → ORDER BY.
+export const RUN_SORTS = {
+  hofst: "started_at DESC",
+  timi: "duration_ms DESC NULLS LAST, started_at DESC",
+  lesid: "extracted DESC, started_at DESC",
+  nytt: "inserted DESC, started_at DESC",
+  breytt: "updated DESC, started_at DESC",
+  hafnad: "rejected DESC, started_at DESC",
+  otengt: "unmatched DESC, started_at DESC",
+} as const;
+export type RunSort = keyof typeof RUN_SORTS;
+export type RunFilter = {
+  job: string | null;
+  status: string | null;
+  source: string | null;
+  sort: RunSort;
+};
+
+export const runs = (
+  f: RunFilter = { job: null, status: null, source: null, sort: "hofst" },
+  limit = 100,
+) =>
+  q<RunRow & { source_code: string | null }>(
+    `SELECT run_id, job_name, source_code, trigger, dry_run, attempt, status, started_at, finished_at, duration_ms,
+       extracted, inserted, updated, unchanged, removed, rejected, unmatched, error_message, host
+     FROM ops.job_runs
+     WHERE ($1::text IS NULL OR job_name = $1) AND ($2::text IS NULL OR status = $2)
+       AND ($3::text IS NULL OR source_code = $3)
+     ORDER BY ${RUN_SORTS[f.sort] ?? RUN_SORTS.hofst} LIMIT $4`,
+    [f.job, f.status, f.source, limit],
   );
+
+// Values for the run history's filters.
+export const runFilterValues = async () => {
+  const [jobs, statuses, sources] = await Promise.all([
+    q<{ v: string }>(
+      "SELECT DISTINCT job_name AS v FROM ops.job_runs ORDER BY 1",
+    ),
+    q<{ v: string }>(
+      "SELECT DISTINCT status AS v FROM ops.job_runs ORDER BY 1",
+    ),
+    q<{ v: string; name: string }>(
+      `SELECT DISTINCT r.source_code AS v, s.name FROM ops.job_runs r JOIN ops.data_sources s USING (source_code)
+       ORDER BY 2`,
+    ),
+  ]);
+  return {
+    jobs: jobs.map((r) => r.v),
+    statuses: statuses.map((r) => r.v),
+    sources: sources.map((r) => ({ code: r.v, name: r.name })),
+  };
+};
+
+// One run in full: parameters, summary, error detail, its import batch,
+// reconciliation results and rejected records by reason.
+export const runDetail = async (runId: number) => {
+  const [run] = await q<
+    RunRow & {
+      source_code: string | null;
+      params: Record<string, unknown>;
+      summary: Record<string, unknown>;
+      error_detail: string | null;
+      batch_id: number | null;
+      watermark_before: string | null;
+      watermark_after: string | null;
+      retry_of: number | null;
+    }
+  >(
+    `SELECT run_id, job_name, source_code, trigger, dry_run, attempt, retry_of, status, started_at, finished_at, duration_ms,
+       extracted, inserted, updated, unchanged, removed, rejected, unmatched, error_message, error_detail, host,
+       params, summary, batch_id, watermark_before, watermark_after
+     FROM ops.job_runs WHERE run_id = $1`,
+    [runId],
+  );
+  if (!run) return null;
+  const [events, checks, reasons] = await Promise.all([
+    runEvents(runId),
+    q<ReconciliationRow>(
+      `SELECT check_code, left_label, left_count, right_label, right_count, expected_difference, passed, created_at
+       FROM ops.reconciliation_results WHERE run_id = $1 ORDER BY result_id`,
+      [runId],
+    ),
+    q<{ reason: string; n: number }>(
+      `SELECT reason, count(*)::int AS n FROM ops.rejected_records, unnest(reasons) AS reason
+       WHERE run_id = $1 GROUP BY reason ORDER BY n DESC LIMIT 20`,
+      [runId],
+    ),
+  ]);
+  return { run, events, checks, reasons };
+};
+
+export type ReconciliationRow = {
+  check_code: string;
+  left_label: string;
+  left_count: number;
+  right_label: string;
+  right_count: number;
+  expected_difference: number;
+  passed: boolean;
+  created_at: string;
+};
+
+// --- Import batches ("Innlestrar", §21) -----------------------------------
+
+export type BatchRow = {
+  batch_id: number;
+  source_code: string;
+  source_name: string;
+  run_id: number | null;
+  retrieved_at: string;
+  completed_at: string | null;
+  source_last_modified: string | null;
+  status: string;
+  row_count: number | null;
+  bytes: number | null;
+  content_sha256: string;
+  load_ms: number | null;
+  rejected: number;
+  reconciliation_failed: number;
+};
+
+export const batches = (
+  f: { source: string | null; status: string | null },
+  limit = 200,
+) =>
+  q<BatchRow>(
+    `SELECT b.batch_id, b.source_code, s.name AS source_name, b.run_id, b.retrieved_at, b.completed_at,
+       b.source_last_modified, b.status, b.row_count, b.bytes, b.content_sha256,
+       (extract(epoch FROM b.completed_at - b.retrieved_at) * 1000)::float8 AS load_ms,
+       (SELECT count(*)::int FROM ops.rejected_records r WHERE r.batch_id = b.batch_id) AS rejected,
+       (SELECT count(*)::int FROM ops.reconciliation_results c WHERE c.batch_id = b.batch_id AND NOT c.passed)
+         AS reconciliation_failed
+     FROM ops.import_batches b JOIN ops.data_sources s USING (source_code)
+     WHERE ($1::text IS NULL OR b.source_code = $1) AND ($2::text IS NULL OR b.status = $2)
+     ORDER BY b.batch_id DESC LIMIT $3`,
+    [f.source, f.status, limit],
+  );
+
+export const batchSources = () =>
+  q<{ code: string; name: string; n: number }>(
+    `SELECT b.source_code AS code, s.name, count(*)::int AS n
+     FROM ops.import_batches b JOIN ops.data_sources s USING (source_code)
+     GROUP BY 1, 2 ORDER BY 2`,
+  );
+
+export const batchDetail = async (batchId: number) => {
+  const [batch] = await q<
+    BatchRow & {
+      source_url: string | null;
+      source_etag: string | null;
+      archive_path: string | null;
+      created_at: string;
+    }
+  >(
+    `SELECT b.batch_id, b.source_code, s.name AS source_name, b.run_id, b.retrieved_at, b.completed_at,
+       b.source_last_modified, b.status, b.row_count, b.bytes, b.content_sha256,
+       (extract(epoch FROM b.completed_at - b.retrieved_at) * 1000)::float8 AS load_ms, b.source_url, b.source_etag,
+       b.archive_path, b.created_at,
+       (SELECT count(*)::int FROM ops.rejected_records r WHERE r.batch_id = b.batch_id) AS rejected,
+       (SELECT count(*)::int FROM ops.reconciliation_results c WHERE c.batch_id = b.batch_id AND NOT c.passed)
+         AS reconciliation_failed
+     FROM ops.import_batches b JOIN ops.data_sources s USING (source_code) WHERE b.batch_id = $1`,
+    [batchId],
+  );
+  if (!batch) return null;
+  const [checks, reasons, samples] = await Promise.all([
+    q<ReconciliationRow>(
+      `SELECT check_code, left_label, left_count, right_label, right_count, expected_difference, passed, created_at
+       FROM ops.reconciliation_results WHERE batch_id = $1 ORDER BY result_id`,
+      [batchId],
+    ),
+    q<{ reason: string; n: number }>(
+      `SELECT reason, count(*)::int AS n FROM ops.rejected_records, unnest(reasons) AS reason
+       WHERE batch_id = $1 GROUP BY reason ORDER BY n DESC LIMIT 20`,
+      [batchId],
+    ),
+    q<{ record_key: string | null; reasons: string[]; status: string }>(
+      `SELECT record_key, reasons, status FROM ops.rejected_records WHERE batch_id = $1
+       ORDER BY rejection_id LIMIT 25`,
+      [batchId],
+    ),
+  ]);
+  return { batch, checks, reasons, samples };
+};
 
 export const runEvents = (runId: number) =>
   q<{ at: string; level: string; message: string; detail: unknown }>(
