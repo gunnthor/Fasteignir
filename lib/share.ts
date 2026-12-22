@@ -32,7 +32,14 @@ export const DEFAULT_FILTERS = {
   to: "",
 };
 export type FilterState = typeof DEFAULT_FILTERS;
-export const METRICS = ["ppm", "price", "count", "change", "ratio"] as const;
+export const METRICS = [
+  "ppm",
+  "price",
+  "count",
+  "change",
+  "ratio",
+  "built",
+] as const;
 export type View = {
   filters: FilterState;
   q: string;

@@ -1,12 +1,14 @@
 import type { AreaStats } from "@/lib/types";
 import { money, ppm, num, percent, numberIS } from "@/lib/format";
-export type Metric = "ppm" | "price" | "count" | "change" | "ratio";
+export type Metric = "ppm" | "price" | "count" | "change" | "ratio" | "built";
 export const metricLabels: Record<Metric, string> = {
   ppm: "Söluverð á m²",
   price: "Miðgildi söluverðs",
   count: "Fjöldi kaupsamninga",
   change: "Verðbreyting",
   ratio: "Kaupverð / fasteignamat",
+  // §17 map layer "construction year": median of the sold homes.
+  built: "Byggingarár seldra íbúða",
 };
 export const palette = ["#c7ded5", "#9dc7b4", "#6baa92", "#3d8875", "#1b6355"];
 export function metricValue(a: AreaStats, m: Metric) {
@@ -23,7 +25,11 @@ export function metricFormat(n: number | null, m: Metric) {
           ? n === null
             ? "—"
             : `${numberIS(n, 2)}×`
-          : num(n);
+          : m === "built"
+            ? n === null
+              ? "—"
+              : String(Math.round(n))
+            : num(n);
 }
 export function breaks(areas: AreaStats[], metric: Metric) {
   const a = areas

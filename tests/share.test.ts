@@ -40,6 +40,11 @@ test("shared view round-trips through the URL and omits defaults", () => {
   assert.equal(view.metric, "count");
   assert.deepEqual(parseView(serializeView(view)), view);
   assert.equal(serializeView(parseView(new URLSearchParams())).toString(), "");
+  // §17: the construction-year map layer and the 3- and 10-year periods.
+  const built = parseView({ metric: "built", months: "120" });
+  assert.equal(built.metric, "built");
+  assert.equal(built.filters.months, "120");
+  assert.equal(parseView({ months: "36" }).filters.months, "36");
 });
 test("invalid shared parameters fall back to safe defaults", () => {
   const view = parseView({
