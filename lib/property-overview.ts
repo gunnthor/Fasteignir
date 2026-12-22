@@ -25,7 +25,7 @@ import { RENOVATION_GROUPS, type RenovationGroup } from "./renovation-filters";
 import { getSnapshot } from "./server";
 import {
   blendEstimate,
-  MODEL_ENSEMBLE,
+  isEnsemble,
   pointFor,
   type Blended,
 } from "./valuation/blend";
@@ -155,7 +155,7 @@ export function headlineEstimate(
       on: s.on,
       stored: true,
       timeAdjusted: s.model !== "comparables-v1",
-      blended: s.model === MODEL_ENSEMBLE,
+      blended: isEnsemble(s.model),
     };
   const e = live?.result;
   return e

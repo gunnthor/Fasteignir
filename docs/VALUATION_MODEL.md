@@ -2,8 +2,10 @@
 
 Since D36 (2026-12-22) the estimate the site shows is an ensemble: the
 transparent comparable-sales method in `lib/analytics.ts` (`estimate`) and
-gradient-boosted trees (`lib/valuation/gbm.ts`), combined by geometric mean
-in `lib/valuation/blend.ts` (section "In use" below). The comparables remain
+trained trees, combined by geometric mean in `lib/valuation/blend.ts`
+(section "In use" below). The trees were gradient-boosted
+(`lib/valuation/gbm.ts`, D36) and are a random forest
+(`lib/valuation/forest.ts`) since D37. The comparables remain
 the evidence shown with every estimate. This file records the methods and
 their evidence in one place.
 
@@ -82,12 +84,14 @@ December 2026, so it fills as those units sell.
   can be checked against outcomes.
 - Hedonic or machine-learned models: not adopted until a time-based evaluation
   beats this baseline. The ridge hedonic model did not (data/evaluation/
-  hedonic.json). Gradient-boosted trees did (below, D35) and are in use in the
-  ensemble since D36.
+  hedonic.json). Gradient-boosted trees did (below, D35) and were used in
+  the ensemble from D36; a random forest did better still and replaced them
+  (D37).
 
 ## Gradient boosting investigation (§8.3, session 8, D35)
 
-`scripts/evaluate-gbm.ts` (never imported by the site) runs the same
+`scripts/evaluate-gbm.ts` (now `scripts/evaluate-ensemble.ts`; never
+imported by the site) runs the same
 rolling-origin test as the time-adjustment backtest: 8 quarters
 (2024-10 … 2026-07), each valued with only sales registered before the
 quarter began. Models: the live baseline (comparables, 24 months, Hagstofa
@@ -136,7 +140,8 @@ and LightGBM not run (no ML libraries on the build machine). Results are on
   exactly as before (also without a database).
 - Where: /verdmat (and its scenarios and exclusions), /eign (headline and
   computed fallback), /samanburdur/eignir and `valuations_refresh` (model
-  `ensemble-v1`; `comparables-v1-index` when not blended). Mínar eignir,
+  `ensemble-v2` since D37, `ensemble-v1` with the boosted trees before;
+  `comparables-v1-index` when not blended). Mínar eignir,
   /auglysingar and notifications use the stored rows. Notifications compare
   rows of the same model only, so the switch itself raises no
   valuation-change alert.
@@ -150,3 +155,30 @@ and LightGBM not run (no ML libraries on the build machine). Results are on
   its band held the sale price more often, the comparables keep every
   estimate explainable by real sales, and half the weight stays on the
   method users can inspect and adjust.
+
+## Random forest, LightGBM and CatBoost (§8.3, D37)
+
+- Comparison: `scripts/evaluate-ml.ts export` writes the site's training
+  rows per quarter (data/evaluation/ml/, regenerated, not committed);
+  `scripts/ml/compare_models.py` (packages in scripts/ml/requirements.txt,
+  in `.venv-ml`) trains random forest, LightGBM, CatBoost and CatBoost with
+  the postcode as a category on them with settings fixed beforehand;
+  `evaluate-ml.ts report` scores them with the same `accuracy()`
+  (data/evaluation/ml-models.json, on /kerfisstjorn/verdmat). Paired
+  11 304 sales: forest 4,79 %, LightGBM 4,94 %, CatBoost 4,97 %, CatBoost
+  with postcode 5,01 %, site boosted trees 5,07 %, comparables 5,83 %. Each
+  combined 50/50 with the comparables: 5,02 / 5,11 / 5,14 / 5,14 / 5,21 %.
+- `evaluate-ml.ts tune` tried the site's boosted trees with leaves of 5–40
+  sales and depth 5–6, chosen on the held-out months only: best 4,98 %
+  (depth 6, 10 per leaf), still behind the forest. Small leaves are what
+  matters: the forest's deep trees separate single buildings and streets.
+- In use (D37): `lib/valuation/forest.ts`, 100 trees, bootstrap samples,
+  exact splits on presorted features, half the features per split, ≥ 5
+  sales per leaf, float32 features and thresholds (so stored trees compare
+  exactly), trees stored as base64 Float32Array (preorder, three numbers a
+  node). Band and data as before. Locally 27 958 sales, 857 000 nodes,
+  held-out MdAPE 4,81 %, 9 s, 14 MB of JSON (6,5 MB stored).
+- Backtest with the production code (`scripts/evaluate-ensemble.ts`,
+  data/evaluation/ensemble.json): ensemble 4,96 % (D36 ensemble 5,21 %,
+  comparables 5,83 %), within 10 % 78,1 %, band 83,9 %, better than the D36
+  ensemble in all 8 quarters; flats 4,74 % (5,02), houses 6,93 % (6,59).

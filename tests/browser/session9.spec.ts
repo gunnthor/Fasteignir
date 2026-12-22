@@ -2,7 +2,7 @@
 // by geometric mean on /verdmat, /eign and the stored valuation history —
 // and the property's price development against the area index on /eign
 // (§19). Needs a server with DATABASE_URL whose database has a trained model
-// (job valuation_model_train) and ensemble-v1 valuations (valuations_refresh);
+// (job valuation_model_train) and ensemble-v2 valuations (valuations_refresh);
 // skipped otherwise. Read-only: creates no users.
 import { expect, test } from "@playwright/test";
 import pg from "pg";
@@ -24,12 +24,12 @@ let target: {
 test.beforeAll(async ({ request }) => {
   db = new pg.Pool({ connectionString: url, max: 2 });
   const m = await db.query<{ model_id: string }>(
-    "SELECT model_id FROM analytics.valuation_models ORDER BY trained_on DESC, model_id DESC LIMIT 1",
+    "SELECT model_id FROM analytics.valuation_models WHERE name = 'forest-v1' ORDER BY trained_on DESC, model_id DESC LIMIT 1",
   );
   modelId = m.rows[0] ? Number(m.rows[0].model_id) : null;
   const r = await db.query<{ fastnum: string }>(
     `SELECT DISTINCT ON (fastnum) fastnum FROM analytics.property_valuations
-     WHERE model = 'ensemble-v1' AND available ORDER BY fastnum, valued_on DESC LIMIT 60`,
+     WHERE model = 'ensemble-v2' AND available ORDER BY fastnum, valued_on DESC LIMIT 60`,
   );
   for (const { fastnum } of r.rows) {
     const res = await request.get(`/api/properties?id=${fastnum}`);
@@ -60,7 +60,7 @@ test("the estimate API blends comparables and trees with the newest model", asyn
   });
   const e = await (await request.get(`/api/estimate?${q}`)).json();
   expect(e.available).toBe(true);
-  expect(e.blend.model).toBe("ensemble-v1");
+  expect(e.blend.model).toBe("ensemble-v2");
   expect(e.blend.modelId).toBe(modelId);
   const geo = Math.sqrt(e.blend.comparables.central * e.blend.trees.central);
   expect(Math.abs(e.central - geo)).toBeLessThan(2);

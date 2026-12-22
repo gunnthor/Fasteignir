@@ -1,17 +1,13 @@
-// Worker job valuation_model_train (D36): trains the boosted trees of the
-// valuation ensemble (lib/valuation/gbm.ts) on the Kaupskrá rows in the
-// database and stores them in analytics.valuation_models
+// Worker job valuation_model_train (D36, D37): trains the random forest of
+// the valuation ensemble (lib/valuation/forest.ts) on the Kaupskrá rows in
+// the database and stores it in analytics.valuation_models
 // (lib/valuation/model-store.ts). Runs in the daily schedule before
 // valuations_refresh, and trains when the newest model is a week old.
 import type pg from "pg";
 import type { TimeIndex } from "../analytics";
 import type { Job } from "../etl/runner";
-import {
-  GBM_PARAMS,
-  trainModel,
-  type GbmParams,
-  type TrainingSale,
-} from "./gbm";
+import { FOREST_PARAMS, trainForest, type ForestParams } from "./forest";
+import type { TrainingSale } from "./gbm";
 import { loadSales, timeIndexes } from "./jobs";
 import { KEEP_MODELS, MODEL_TREES, RETRAIN_DAYS } from "./model-store";
 
@@ -64,11 +60,11 @@ export async function trainAndStore(
   index: { apartment?: TimeIndex; house?: TimeIndex },
   today: string,
   sales?: TrainingSale[],
-  params: GbmParams = GBM_PARAMS,
+  params: ForestParams = FOREST_PARAMS,
 ) {
   const rows = sales ?? (await trainingSales(ctx.db, today));
   const started = Date.now();
-  const { model, info } = trainModel(rows, index, today, params);
+  const { model, info } = trainForest(rows, index, today, params);
   const result = {
     ...info,
     seconds: Math.round((Date.now() - started) / 100) / 10,
@@ -107,7 +103,7 @@ export async function trainAndStore(
 export const valuationModelJob: Job = {
   name: "valuation_model_train",
   description:
-    "Verðmatslíkan: þjálfar aukin ákvörðunartré á kaupskrá síðustu fimm ára fyrir samsetta verðmatið (vikulega; D36).",
+    "Verðmatslíkan: þjálfar slembiskóg ákvörðunartrjáa á kaupskrá síðustu fimm ára fyrir samsetta verðmatið (vikulega; D36, D37).",
   frequency: "daily",
   runOrder: 44,
   async run(ctx) {

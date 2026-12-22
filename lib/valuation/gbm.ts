@@ -297,15 +297,18 @@ export type TrainingSale = Pick<
   "date" | "postcode" | "type" | "area" | "rooms" | "built" | "ppm"
 > & { point: Point };
 
-// A model from the sales known on `asOf` (registered before it): the last
-// `windowMonths`, validated on the last `validationMonths` for the number of
-// trees and the band, then refit on the whole window.
-export function trainModel(
+// The training data of a model on `asOf`: sales in the last `windowMonths`
+// with their deflated log kr./m² (y), the postcode frame computed from them,
+// and the split at `validationMonths` before `asOf`. Shared by trainModel
+// and scripts/evaluate-ml.ts, so other learners see exactly these rows.
+export function trainingFrame(
   sales: TrainingSale[],
   index: { apartment?: TimeIndex; house?: TimeIndex },
   asOf: string,
-  params: GbmParams = GBM_PARAMS,
-  seed = 1,
+  params: Pick<
+    GbmParams,
+    "windowMonths" | "validationMonths" | "postcodePrior" | "minLeaf"
+  > = GBM_PARAMS,
 ) {
   const start = shiftMonths(asOf, -params.windowMonths);
   const deflated = (s: TrainingSale) => {
@@ -355,7 +358,9 @@ export function trainModel(
     }
     acc.set(s.postcode, p);
   }
-  if (rows.length < 4 * params.minLeaf)
+  // At least 160 sales (four leaves of the boosted trees' 40).
+  const least = Math.max(4 * params.minLeaf, 160);
+  if (rows.length < least)
     throw Error(`Of fáar sölur til að þjálfa líkan (${rows.length})`);
   const overallMean = sum / rows.length;
   // Centre of the located sales (central Reykjavík if none are located).
@@ -378,8 +383,28 @@ export function trainModel(
   const cut = shiftMonths(asOf, -params.validationMonths);
   const fitRows = rows.filter((r) => r.s.date < cut);
   const valRows = rows.filter((r) => r.s.date >= cut);
-  if (fitRows.length < 4 * params.minLeaf || valRows.length < 20)
+  if (fitRows.length < least || valRows.length < 20)
     throw Error("Of fáar sölur til að prófa líkan");
+  return { start, cut, rows, fitRows, valRows, frame, x };
+}
+
+// A model from the sales known on `asOf` (registered before it): the last
+// `windowMonths`, validated on the last `validationMonths` for the number of
+// trees and the band, then refit on the whole window.
+export function trainModel(
+  sales: TrainingSale[],
+  index: { apartment?: TimeIndex; house?: TimeIndex },
+  asOf: string,
+  params: GbmParams = GBM_PARAMS,
+  seed = 1,
+) {
+  const { start, cut, rows, fitRows, valRows, frame, x } = trainingFrame(
+    sales,
+    index,
+    asOf,
+    params,
+  );
+  const { postcodes, overallMean, centre } = frame;
   const v = fitTrees(
     fitRows.map((r) => x(r.s)),
     fitRows.map((r) => r.y),

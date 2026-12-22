@@ -544,6 +544,7 @@ export const valuationModels = () =>
 export const trainedModels = () =>
   q<{
     model_id: string;
+    name: string;
     trained_on: string;
     sales: number;
     trees: number;
@@ -554,7 +555,7 @@ export const trainedModels = () =>
     seconds: number | null;
     run_id: string | null;
   }>(`
-    SELECT model_id, trained_on::text, sales, trees, validation_sales, validation_mdape, band_low, band_high,
+    SELECT model_id, name, trained_on::text, sales, trees, validation_sales, validation_mdape, band_low, band_high,
       (info->>'seconds')::float8 AS seconds, run_id
     FROM analytics.valuation_models ORDER BY trained_on DESC, model_id DESC LIMIT 5`);
 

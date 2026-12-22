@@ -10,10 +10,12 @@ import {
 } from "../lib/valuation/blend";
 import {
   ensemble,
+  featureVector,
   fitTrees,
   gbmValue,
   indexAt,
   predictLog,
+  trainingFrame,
   trainModel,
   valuationLevel,
   type TrainingSale,
@@ -168,6 +170,41 @@ test("trainModel uses only sales before the as-of date", () => {
     trainingParams,
   );
   assert.deepEqual(a.model, b.model);
+});
+
+test("trainingFrame gives the rows and features trainModel trains on", () => {
+  // scripts/evaluate-ml.ts exports these rows for the other learners.
+  const sales = market(3000);
+  const index = { apartment: flat };
+  const frame = trainingFrame(sales, index, "2026-01-01", trainingParams);
+  const { model, info } = trainModel(
+    sales,
+    index,
+    "2026-01-01",
+    trainingParams,
+  );
+  assert.equal(frame.rows.length, info.sales);
+  assert.equal(frame.valRows.length, info.validationSales);
+  assert.equal(frame.fitRows.length + frame.valRows.length, info.sales);
+  assert.equal(frame.cut, "2025-07-01");
+  assert.ok(frame.fitRows.every((r) => r.s.date < frame.cut));
+  assert.ok(
+    frame.valRows.every((r) => r.s.date >= frame.cut && r.s.date < "2026-01"),
+  );
+  assert.deepEqual(frame.frame.postcodes, model.postcodes);
+  const s = frame.rows[0].s;
+  assert.deepEqual(
+    frame.x(s),
+    featureVector(
+      model,
+      { ...s, type: "apartment", rooms: s.rooms!, built: s.built! },
+      s.point,
+    ),
+  );
+  // y is log kr./m² over the index level (100 here).
+  assert.ok(
+    Math.abs(frame.rows[0].y - (Math.log(s.ppm) - Math.log(100))) < 1e-12,
+  );
 });
 
 test("ensemble is the geometric mean of centre and band", () => {

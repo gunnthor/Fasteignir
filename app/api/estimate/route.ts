@@ -10,7 +10,7 @@ import {
 } from "@/lib/analytics";
 import backtest from "@/data/evaluation/comparables.json";
 import adjusted from "@/data/evaluation/time-adjustment.json";
-import blended from "@/data/evaluation/gbm.json";
+import blended from "@/data/evaluation/ensemble.json";
 import { timeIndexFor } from "@/lib/index-series";
 import { blendEstimate, pointFor } from "@/lib/valuation/blend";
 import { currentModel } from "@/lib/valuation/model-store";

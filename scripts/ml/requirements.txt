@@ -1,0 +1,9 @@
+# Offline model comparison (scripts/ml/compare_models.py, §8.3, D37).
+# Not used by the site or the worker.
+#   python -m venv .venv-ml
+#   .venv-ml/Scripts/python -m pip install -r scripts/ml/requirements.txt
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.10.0
+lightgbm==4.7.0
+catboost==1.2.10

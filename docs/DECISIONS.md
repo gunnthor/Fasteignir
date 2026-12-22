@@ -793,3 +793,54 @@ Verðmatssaga starts a new series at the switch (one model per chart; the
 table labels each row's method). No valuation-change notifications fire on
 the switch (same-model comparison, D25). Training costs about 15 s of CPU a
 week on the server; the model is about 0,6 MB in the database.
+
+## D37 — Random forest replaces the boosted trees in the ensemble (2026-12-22, session 9)
+
+Context: §8.3 names random forest, CatBoost and LightGBM. The owner asked
+for them ("implement the nr 3 (machine learning)") on 2026-12-22.
+
+Method: scripts/evaluate-ml.ts exports, for the 8 backtest quarters, the
+exact training rows of the site's trees (lib/valuation/gbm.ts
+trainingFrame: 60-month window, deflated log kr./m², seven features, the
+last 6 months held out); scripts/ml/compare_models.py (Python 3.13,
+scikit-learn 1.10, LightGBM 4.7, CatBoost 1.2.10; .venv-ml, not used by the
+site) trains each learner with settings fixed beforehand, boosting rounds
+chosen on the held-out months, band from their residuals, then refit; the
+report pairs them with the comparables and the site's trees
+(data/evaluation/ml-models.json, 11 304 paired sales):
+
+| Learner (alone)             | MdAPE  | Within 10 % | Band   |
+| --------------------------- | ------ | ----------- | ------ |
+| Comparables                 | 5,83 % | 72,1 %      | 81,4 % |
+| Site boosted trees (D36)    | 5,07 % | 78,5 %      | 79,9 % |
+| LightGBM                    | 4,94 % | 79,1 %      | 79,9 % |
+| CatBoost                    | 4,97 % | 79,2 %      | 79,6 % |
+| CatBoost, postcode as class | 5,01 % | 79,0 %      | 79,6 % |
+| Random forest (sklearn)     | 4,79 % | 80,2 %      | 80,2 % |
+
+The forest won every quarter, and its held-out error was the lowest in 7 of
+8 windows (so the choice does not rest on the test quarters). Its deep trees
+(≥ 5 sales per leaf) can pick out a building or street from the
+coordinates; tuning the site's boosted trees on the held-out months (leaf
+size 5–40, depth 5–6; `evaluate-ml.ts tune`, data/evaluation/
+gbm-tuning.json) reached only 4,98 %, because depth-limited trees cannot.
+
+Decision: lib/valuation/forest.ts, a random forest in plain TypeScript
+(100 trees on bootstrap samples, exact splits, half the features tried per
+split, ≥ 5 sales per leaf; float32 features and thresholds, trees stored as
+base64), replaces the boosted trees in the ensemble. Same training data,
+band rule, weekly job, table and blend; model name `forest-v1`, stored
+valuations `ensemble-v2`. Backtest with the production code
+(scripts/evaluate-ensemble.ts, formerly evaluate-gbm.ts; data/evaluation/
+ensemble.json): forest alone 4,80 %; ensemble 4,96 % against 5,21 % for the
+D36 ensemble, within 10 % 78,1 % (77,0 %), band 83,9 % (83,6 %), better in
+all 8 quarters and 15 of 21 postcodes; MAE 6,46 m.kr. (6,61).
+
+Consequences: the model is about 14 MB of JSON (6,5 MB stored) instead of
+0,6 MB; training about 10 s locally. Houses do worse in the new ensemble
+(6,93 % against 6,59 %) while flats do better (4,74 % against 5,02 %).
+Verðmatssaga starts a new series at the switch; no notifications fire on it
+(different model label, D25). The 50/50 weighting of D36 is kept: the
+forest alone (4,80 %) beats the ensemble on the median error, the ensemble
+holds the price in its band more often and keeps real sales as the
+evidence; changing the weight is the owner's call.

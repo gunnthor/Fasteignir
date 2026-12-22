@@ -139,14 +139,17 @@ export default function About() {
       </p>
       <p>
         Með gagnagrunni er matið samsett: margfeldismeðaltal sambærilegu salanna
-        og verðlíkans með jöfnu vægi, bæði fyrir miðpunkt og bil. Verðlíkanið
-        eru aukin ákvörðunartré (gradient boosting) sem læra fermetraverð af
-        öllum nothæfum sölum síðustu fimm ára á höfuðborgarsvæðinu, út frá
-        stærð, herbergjum, byggingarári, tegund, staðsetningu og póstnúmeri,
-        eftir að verðin eru færð til sama tíma með vísitölu íbúðaverðs. Það er
-        þjálfað aftur vikulega. Bil líkansins er 10.–90. hundraðshluti skekkju
-        þess á síðustu sex mánuðum fyrir þjálfun. Í afturvirku prófuninni var
-        samsetta matið nær söluverði en sambærilegar sölur einar á öllum átta
+        og verðlíkans með jöfnu vægi, bæði fyrir miðpunkt og bil. Verðlíkanið er
+        slembiskógur (random forest): meðaltal 100 ákvörðunartrjáa sem læra
+        fermetraverð af öllum nothæfum sölum síðustu fimm ára á
+        höfuðborgarsvæðinu, út frá stærð, herbergjum, byggingarári, tegund,
+        staðsetningu og póstnúmeri, eftir að verðin eru færð til sama tíma með
+        vísitölu íbúðaverðs. Trén eru djúp og ná því verðlagi einstakra húsa og
+        gatna. Líkanið er þjálfað aftur vikulega. Í samanburði við aukin
+        ákvörðunartré, LightGBM og CatBoost á sömu gögnum var slembiskógurinn
+        nákvæmastur. Bil líkansins er 10.–90. hundraðshluti skekkju þess á
+        síðustu sex mánuðum fyrir þjálfun. Í afturvirku prófuninni var samsetta
+        matið nær söluverði en sambærilegar sölur einar á öllum átta
         ársfjórðungunum. Sambærilegu sölurnar eru áfram sýndar sem rökstuðningur
         matsins. Án gagnagrunns, fyrir póstnúmer sem líkanið þekkir ekki eða við
         annað tímabil en 24 mánuði er sambærilegum sölum einum beitt.

@@ -1,7 +1,7 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D36). Sessions 1–3 are committed and pushed (177a074,
+docs/DECISIONS.md (D1–D37). Sessions 1–3 are committed and pushed (177a074,
 af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
 2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
@@ -24,11 +24,50 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
+## Session 9, second part (2026-12-22 night) — random forest in the ensemble (D37)
+
+The owner said "yes push deploy and implement the nr 3 (machine learning)":
+adc6337 was pushed and deployed (below), then §8.3's other learners were
+compared and the winner adopted. Committed locally; **not pushed or
+deployed**.
+
+- Comparison: `node --env-file-if-exists=.env.local --import tsx
+scripts/evaluate-ml.ts export` (rows to data/evaluation/ml/, git-ignored),
+  `.venv-ml/Scripts/python -I scripts/ml/compare_models.py` (~40 min,
+  CatBoost with the postcode category is the slow one), then `… report` →
+  data/evaluation/ml-models.json; `… tune` → data/evaluation/gbm-tuning.json
+  (the site's boosted trees with smaller leaves, chosen on held-out months:
+  4,98 % at best). Python env: `python -m venv .venv-ml` and
+  scripts/ml/requirements.txt.
+- Adopted (D37): lib/valuation/forest.ts (100 trees, ≥ 5 per leaf, half the
+  features per split, float32, base64 storage). Model name `forest-v1`;
+  valuations `ensemble-v2` (the label separates them from D36's
+  `ensemble-v1`, so no notifications fire on the switch). blend.ts
+  `treesValue` reads either kind. scripts/evaluate-gbm.ts →
+  scripts/evaluate-ensemble.ts, gbm.json → ensemble.json (the /verdmat
+  evidence). Admin /kerfisstjorn/verdmat: both tables, model kind column.
+- **Deploy order when approved:** worker (`push-worker.sh`, `install-worker.sh`;
+  no migration), `run valuation_model_train --param force=true` (until it
+  runs, `latestModel` finds no `forest-v1` and estimates are the comparables
+  alone), `run valuations_refresh`, then `deploy/push.sh`. Model ~14 MB
+  JSON, 6,5 MB stored; three kept (plus the old `gbm-v1` rows, unused).
+- Open for the owner: the 50/50 weight. The forest alone (4,80 %) beats the
+  ensemble (4,96 %) on the median error; the ensemble's band holds the price
+  more often (83,9 % vs 80,1 %). Houses do worse in the new ensemble (6,93 %
+  vs 6,59 %).
+
 ## Session 9 (2026-12-22 evening) — the ensemble estimate (D36), price development chart
 
 The owner answered the session 8 report: adopt the ensemble ("yes"), add the
 price development chart ("yes please"), push and deploy session 8 (done
-17:05 UTC, below). Committed locally; **not pushed or deployed**.
+17:05 UTC, below). Committed as adc6337, pushed and **deployed 2026-12-22
+~22:10 UTC with the owner's approval**: installer applied 0020, `sync-jobs`
+registered 12 jobs, `valuation_model_train --param force=true` (27 965
+sales, 1 495 trees, held-out MdAPE 5,11 %, 27 s), `valuations_refresh`
+(2 617 units, 1 924 blended), site on .next-b; smoke checks: /, /verdmat,
+/markadur, /eign/2000711 (chart and table present, sources mention the
+model), /api/estimate blends (comparables 70,7 m.kr., trees 74,6 m.kr.,
+estimate 72,7 m.kr.), signed-out admin redirects.
 
 - D36, migration 0020: `analytics.valuation_models`; worker job
   `valuation_model_train` (daily, runOrder 44, trains when the newest model
@@ -393,11 +432,9 @@ root@2.29.204.202`, then `ssh … bash
 9. §9 monitoring of neighbourhoods/municipalities as watch types: a saved
    search with `sveitarfelag` or an area already covers it; a dedicated
    watch type is optional.
-10. Remaining spec gaps after session 9: random forest/CatBoost/LightGBM
-    comparisons need an ML toolchain (Python or native libraries; the
-    histogram trees in lib/valuation/gbm.ts are LightGBM's method in plain
-    TypeScript). The tree count hit its 1 500 cap in some backtest quarters;
-    a higher cap or learning rate could be tested. §17 dimensions (neighbourhood, street via search, size and
+10. Remaining spec gaps after session 9: none known in §8.3; the ensemble
+    weight (above) and a house-specific choice are open questions, not
+    gaps. §17 dimensions (neighbourhood, street via search, size and
     construction-period filters, periods, CPI) are covered. Server checks
     (first unattended runs, listing_details backlog) need SSH, i.e. the
     owner's approval.

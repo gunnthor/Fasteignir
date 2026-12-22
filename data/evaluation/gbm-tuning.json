@@ -1,0 +1,484 @@
+{
+  "generatedAt": "2026-12-22T23:18:31.929Z",
+  "method": "Each candidate trained per quarter exactly as trainModel (maxTrees 4000); chosen by the mean of the validation-month median errors, never by the test quarters.",
+  "base": {
+    "learningRate": 0.05,
+    "maxTrees": 1500,
+    "depth": 5,
+    "minLeaf": 40,
+    "lambda": 1,
+    "subsample": 0.8,
+    "bins": 64,
+    "validationMonths": 6,
+    "windowMonths": 60,
+    "postcodePrior": 20
+  },
+  "chosen": {
+    "minLeaf": 10,
+    "depth": 6
+  },
+  "results": [
+    {
+      "params": {
+        "minLeaf": 40,
+        "depth": 5
+      },
+      "validation": 5.076086109099371,
+      "test": {
+        "tested": 11411,
+        "estimated": 11411,
+        "meanAbsoluteError": 6439182,
+        "medianAbsoluteError": 3842089,
+        "medianAbsolutePercentageError": 5.078421332891312,
+        "within5Percent": 0.4934712119884322,
+        "within10Percent": 0.7863465077556744,
+        "within15Percent": 0.9083340636228201,
+        "medianSignedPercentageError": 0.8409520036521397,
+        "bandCoverage": 0.7993164490403997
+      },
+      "perQuarter": [
+        {
+          "quarter": "2024-10",
+          "trees": 2779,
+          "validationMdape": 5.043546259160836,
+          "seconds": 63.2,
+          "modelBytes": 2293870
+        },
+        {
+          "quarter": "2025-01",
+          "trees": 2966,
+          "validationMdape": 5.320387149843331,
+          "seconds": 48.2,
+          "modelBytes": 2459500
+        },
+        {
+          "quarter": "2025-04",
+          "trees": 3295,
+          "validationMdape": 5.271489864582801,
+          "seconds": 51.3,
+          "modelBytes": 2734279
+        },
+        {
+          "quarter": "2025-07",
+          "trees": 2827,
+          "validationMdape": 5.1032956685805875,
+          "seconds": 60.6,
+          "modelBytes": 2347002
+        },
+        {
+          "quarter": "2025-10",
+          "trees": 3859,
+          "validationMdape": 5.039206305417165,
+          "seconds": 67.3,
+          "modelBytes": 3211365
+        },
+        {
+          "quarter": "2026-01",
+          "trees": 3154,
+          "validationMdape": 5.10121231008287,
+          "seconds": 58.5,
+          "modelBytes": 2628351
+        },
+        {
+          "quarter": "2026-04",
+          "trees": 3211,
+          "validationMdape": 4.986949554516995,
+          "seconds": 55.7,
+          "modelBytes": 2724927
+        },
+        {
+          "quarter": "2026-07",
+          "trees": 3899,
+          "validationMdape": 4.742601760610388,
+          "seconds": 49.9,
+          "modelBytes": 3306787
+        }
+      ]
+    },
+    {
+      "params": {
+        "minLeaf": 20,
+        "depth": 5
+      },
+      "validation": 5.049671116800992,
+      "test": {
+        "tested": 11411,
+        "estimated": 11411,
+        "meanAbsoluteError": 6428961,
+        "medianAbsoluteError": 3837569,
+        "medianAbsolutePercentageError": 5.046429892171394,
+        "within5Percent": 0.4960126194023311,
+        "within10Percent": 0.7880992025238804,
+        "within15Percent": 0.9080711594075892,
+        "medianSignedPercentageError": 0.8086156279872765,
+        "bandCoverage": 0.7992288143019893
+      },
+      "perQuarter": [
+        {
+          "quarter": "2024-10",
+          "trees": 2020,
+          "validationMdape": 5.092246735144279,
+          "seconds": 43,
+          "modelBytes": 1849817
+        },
+        {
+          "quarter": "2025-01",
+          "trees": 2374,
+          "validationMdape": 5.267471648880462,
+          "seconds": 47.4,
+          "modelBytes": 2183450
+        },
+        {
+          "quarter": "2025-04",
+          "trees": 2455,
+          "validationMdape": 5.2205563259943855,
+          "seconds": 46.1,
+          "modelBytes": 2261952
+        },
+        {
+          "quarter": "2025-07",
+          "trees": 2363,
+          "validationMdape": 5.055760319016889,
+          "seconds": 45.4,
+          "modelBytes": 2150763
+        },
+        {
+          "quarter": "2025-10",
+          "trees": 2675,
+          "validationMdape": 5.00428912372235,
+          "seconds": 46.3,
+          "modelBytes": 2460467
+        },
+        {
+          "quarter": "2026-01",
+          "trees": 3019,
+          "validationMdape": 5.064746911295003,
+          "seconds": 48.7,
+          "modelBytes": 2782351
+        },
+        {
+          "quarter": "2026-04",
+          "trees": 3179,
+          "validationMdape": 4.970798383778401,
+          "seconds": 50,
+          "modelBytes": 2992411
+        },
+        {
+          "quarter": "2026-07",
+          "trees": 2476,
+          "validationMdape": 4.721499486576164,
+          "seconds": 54.5,
+          "modelBytes": 2307374
+        }
+      ]
+    },
+    {
+      "params": {
+        "minLeaf": 10,
+        "depth": 5
+      },
+      "validation": 5.050800793564735,
+      "test": {
+        "tested": 11411,
+        "estimated": 11411,
+        "meanAbsoluteError": 6446437,
+        "medianAbsoluteError": 3814715,
+        "medianAbsolutePercentageError": 5.059012215231106,
+        "within5Percent": 0.4949610025414074,
+        "within10Percent": 0.784243274033827,
+        "within15Percent": 0.9076329857155376,
+        "medianSignedPercentageError": 0.847464638514202,
+        "bandCoverage": 0.7960739637192183
+      },
+      "perQuarter": [
+        {
+          "quarter": "2024-10",
+          "trees": 1256,
+          "validationMdape": 5.060296657290486,
+          "seconds": 36.3,
+          "modelBytes": 1228481
+        },
+        {
+          "quarter": "2025-01",
+          "trees": 2374,
+          "validationMdape": 5.236697187775424,
+          "seconds": 41.7,
+          "modelBytes": 2343939
+        },
+        {
+          "quarter": "2025-04",
+          "trees": 1985,
+          "validationMdape": 5.203925925653841,
+          "seconds": 38,
+          "modelBytes": 1956808
+        },
+        {
+          "quarter": "2025-07",
+          "trees": 3023,
+          "validationMdape": 5.064386676703192,
+          "seconds": 45.3,
+          "modelBytes": 2962391
+        },
+        {
+          "quarter": "2025-10",
+          "trees": 1961,
+          "validationMdape": 5.015071176001429,
+          "seconds": 39.1,
+          "modelBytes": 1940128
+        },
+        {
+          "quarter": "2026-01",
+          "trees": 3402,
+          "validationMdape": 5.093280131347678,
+          "seconds": 49.4,
+          "modelBytes": 3413506
+        },
+        {
+          "quarter": "2026-04",
+          "trees": 1634,
+          "validationMdape": 4.937239972465463,
+          "seconds": 37.6,
+          "modelBytes": 1640212
+        },
+        {
+          "quarter": "2026-07",
+          "trees": 1842,
+          "validationMdape": 4.7955086212803755,
+          "seconds": 36.7,
+          "modelBytes": 1854990
+        }
+      ]
+    },
+    {
+      "params": {
+        "minLeaf": 5,
+        "depth": 5
+      },
+      "validation": 5.037419767853225,
+      "test": {
+        "tested": 11411,
+        "estimated": 11411,
+        "meanAbsoluteError": 6438432,
+        "medianAbsoluteError": 3836730,
+        "medianAbsolutePercentageError": 5.030650707383825,
+        "within5Percent": 0.49697660152484446,
+        "within10Percent": 0.7880115677854702,
+        "within15Percent": 0.9079835246691789,
+        "medianSignedPercentageError": 0.8593829182386573,
+        "bandCoverage": 0.7976513890106038
+      },
+      "perQuarter": [
+        {
+          "quarter": "2024-10",
+          "trees": 1798,
+          "validationMdape": 5.072965769377924,
+          "seconds": 41.9,
+          "modelBytes": 1862450
+        },
+        {
+          "quarter": "2025-01",
+          "trees": 2330,
+          "validationMdape": 5.303309323225225,
+          "seconds": 55,
+          "modelBytes": 2442358
+        },
+        {
+          "quarter": "2025-04",
+          "trees": 2033,
+          "validationMdape": 5.157141253805353,
+          "seconds": 49.1,
+          "modelBytes": 2109421
+        },
+        {
+          "quarter": "2025-07",
+          "trees": 1830,
+          "validationMdape": 5.10106074648442,
+          "seconds": 45.5,
+          "modelBytes": 1879469
+        },
+        {
+          "quarter": "2025-10",
+          "trees": 2068,
+          "validationMdape": 4.943484318505642,
+          "seconds": 42.6,
+          "modelBytes": 2161086
+        },
+        {
+          "quarter": "2026-01",
+          "trees": 2024,
+          "validationMdape": 5.050997064739904,
+          "seconds": 40.3,
+          "modelBytes": 2087339
+        },
+        {
+          "quarter": "2026-04",
+          "trees": 2110,
+          "validationMdape": 4.817494565628932,
+          "seconds": 40.7,
+          "modelBytes": 2242645
+        },
+        {
+          "quarter": "2026-07",
+          "trees": 1644,
+          "validationMdape": 4.852905101058402,
+          "seconds": 36.2,
+          "modelBytes": 1732870
+        }
+      ]
+    },
+    {
+      "params": {
+        "minLeaf": 10,
+        "depth": 6
+      },
+      "validation": 5.012051087616513,
+      "test": {
+        "tested": 11411,
+        "estimated": 11411,
+        "meanAbsoluteError": 6361820,
+        "medianAbsoluteError": 3792354,
+        "medianAbsolutePercentageError": 4.98156150023943,
+        "within5Percent": 0.5018841468758216,
+        "within10Percent": 0.7901148015073175,
+        "within15Percent": 0.9092980457453335,
+        "medianSignedPercentageError": 0.8312642110909809,
+        "bandCoverage": 0.7996669879940408
+      },
+      "perQuarter": [
+        {
+          "quarter": "2024-10",
+          "trees": 1069,
+          "validationMdape": 5.044811992810816,
+          "seconds": 51.6,
+          "modelBytes": 1820115
+        },
+        {
+          "quarter": "2025-01",
+          "trees": 1142,
+          "validationMdape": 5.203733570031477,
+          "seconds": 45.7,
+          "modelBytes": 1940492
+        },
+        {
+          "quarter": "2025-04",
+          "trees": 1286,
+          "validationMdape": 5.1905293815169395,
+          "seconds": 52,
+          "modelBytes": 2195930
+        },
+        {
+          "quarter": "2025-07",
+          "trees": 1366,
+          "validationMdape": 5.096489901082579,
+          "seconds": 55.8,
+          "modelBytes": 2308395
+        },
+        {
+          "quarter": "2025-10",
+          "trees": 1336,
+          "validationMdape": 4.9256121254910745,
+          "seconds": 46.9,
+          "modelBytes": 2298025
+        },
+        {
+          "quarter": "2026-01",
+          "trees": 1766,
+          "validationMdape": 5.031158656300761,
+          "seconds": 64.9,
+          "modelBytes": 3059143
+        },
+        {
+          "quarter": "2026-04",
+          "trees": 1396,
+          "validationMdape": 4.850922455158879,
+          "seconds": 43.5,
+          "modelBytes": 2456973
+        },
+        {
+          "quarter": "2026-07",
+          "trees": 1179,
+          "validationMdape": 4.753150618539581,
+          "seconds": 44.5,
+          "modelBytes": 2062943
+        }
+      ]
+    },
+    {
+      "params": {
+        "minLeaf": 5,
+        "depth": 6
+      },
+      "validation": 5.020797738520839,
+      "test": {
+        "tested": 11411,
+        "estimated": 11411,
+        "meanAbsoluteError": 6390355,
+        "medianAbsoluteError": 3810798,
+        "medianAbsolutePercentageError": 5.000941822027592,
+        "within5Percent": 0.49995618263079483,
+        "within10Percent": 0.7896766278152659,
+        "within15Percent": 0.9099114889142056,
+        "medianSignedPercentageError": 0.8367451326539236,
+        "bandCoverage": 0.7969503111033214
+      },
+      "perQuarter": [
+        {
+          "quarter": "2024-10",
+          "trees": 967,
+          "validationMdape": 5.014480664874698,
+          "seconds": 49.5,
+          "modelBytes": 1796406
+        },
+        {
+          "quarter": "2025-01",
+          "trees": 1177,
+          "validationMdape": 5.183121577307842,
+          "seconds": 38.7,
+          "modelBytes": 2220020
+        },
+        {
+          "quarter": "2025-04",
+          "trees": 911,
+          "validationMdape": 5.1684935344843534,
+          "seconds": 45.5,
+          "modelBytes": 1698790
+        },
+        {
+          "quarter": "2025-07",
+          "trees": 798,
+          "validationMdape": 5.030770399372619,
+          "seconds": 39.7,
+          "modelBytes": 1473371
+        },
+        {
+          "quarter": "2025-10",
+          "trees": 1037,
+          "validationMdape": 5.014821919469082,
+          "seconds": 45.6,
+          "modelBytes": 1955558
+        },
+        {
+          "quarter": "2026-01",
+          "trees": 933,
+          "validationMdape": 5.040936459391854,
+          "seconds": 34.9,
+          "modelBytes": 1741212
+        },
+        {
+          "quarter": "2026-04",
+          "trees": 888,
+          "validationMdape": 4.8770981787540135,
+          "seconds": 36.6,
+          "modelBytes": 1702216
+        },
+        {
+          "quarter": "2026-07",
+          "trees": 879,
+          "validationMdape": 4.836659174512247,
+          "seconds": 35.8,
+          "modelBytes": 1679999
+        }
+      ]
+    }
+  ]
+}

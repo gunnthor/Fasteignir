@@ -123,13 +123,16 @@ lib/listing-features.ts; labels only, gin index) and `described_version`
 (the rules' `DESCRIBED_VERSION`; 0 = not read). The search's feature filter
 uses `features || described_features`.
 
-**0020 valuation models** (D36): `analytics.valuation_models` (name
-`gbm-v1`, trained_on, sales, trees, validation_sales, validation_mdape,
-band_low/high (log residual 10th/90th percentiles), params, info, `model`
-jsonb with the flat trees, postcode means and centres; run_id). Written by
+**0020 valuation models** (D36, D37): `analytics.valuation_models` (name
+`forest-v1` since D37, `gbm-v1` before; trained_on, sales, trees,
+validation_sales, validation_mdape, band_low/high (log residual 10th/90th
+percentiles), params, info, `model` jsonb with the trees (base64 Float32Array
+per tree for the forest, flat arrays for the boosted trees), postcode means
+and centres; run_id). Written by
 `valuation_model_train` (the newest three kept), read by
 `valuations_refresh` and the site (`fasteign_web` SELECT). Stored valuations
-from the blend have model `ensemble-v1` with `inputs.model_id`,
+from the blend have model `ensemble-v2` (`ensemble-v1` before D37) with
+`inputs.model_id`,
 `inputs.comparables` and `inputs.trees`.
 
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]

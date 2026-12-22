@@ -217,11 +217,20 @@ test("Verðmatslíkön shows the backtest and queues a recalculation", async ({
   await expect(variants).toContainText("Innan 15 %");
   await expect(variants).toContainText(/5,8\d %/u); // MdAPE, comparables with the index
   await expect(page.getByTestId("valuation-outcomes")).toBeVisible();
-  // §8.3 investigation (D35): boosted trees against the model in use.
-  await expect(page.getByTestId("gbm-evaluation")).toContainText("D35");
+  // §8.3 (D35–D37): the trees and the ensembles against the comparables.
+  await expect(page.getByTestId("gbm-evaluation")).toContainText("D37");
   await expect(
     page.getByRole("table").filter({ hasText: "Aukin ákvörðunartré" }).first(),
-  ).toContainText("Samsett (í notkun)");
+  ).toContainText("Samsett með slembiskógi (í notkun)");
+  // D37: random forest, LightGBM and CatBoost on the same backtest.
+  await expect(page.getByTestId("ml-comparison")).toContainText("Python");
+  await expect(
+    page
+      .getByRole("table")
+      .filter({ hasText: "CatBoost með póstnúmeri" })
+      .first(),
+  ).toContainText("Slembiskógur");
+  await expect(page.getByTestId("ml-quarter-wins")).toContainText("LightGBM");
   // D36: the trained tree models and a button to retrain.
   await expect(
     page.getByRole("button", { name: "Þjálfa líkan núna" }),

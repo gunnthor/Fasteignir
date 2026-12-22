@@ -1,4 +1,5 @@
-// The trained tree model of the valuation ensemble (migration 0020, D36):
+// The trained tree model of the valuation ensemble (migration 0020, D36; a
+// random forest since D37):
 // training and storing it (lib/valuation/model-job.ts), when the daily job
 // skips, and the stored valuations it blends into (lib/valuation/jobs.ts).
 // Synthetic sales only.
@@ -20,14 +21,11 @@ import { freshDatabase } from "./helpers";
 
 let db: pg.Pool | null = null;
 const TODAY = "2026-12-20";
+// A small forest, to keep the test quick.
 const PARAMS = {
-  learningRate: 0.1,
-  maxTrees: 200,
-  depth: 4,
-  minLeaf: 20,
-  lambda: 1,
-  subsample: 0.8,
-  bins: 32,
+  trees: 10,
+  minLeaf: 5,
+  maxFeatures: 0.5,
   validationMonths: 6,
   windowMonths: 60,
   postcodePrior: 20,
@@ -194,7 +192,7 @@ test("stored valuations blend the comparables with the newest model", async (t) 
   assert.equal(rows.rows.length, 1);
   const v = rows.rows[0];
   assert.equal(v.fastnum, "9300001");
-  assert.equal(v.model, "ensemble-v1");
+  assert.equal(v.model, "ensemble-v2");
   const model = await latestModel(db);
   assert.equal(v.inputs.model_id, model!.id);
   const geo = Math.sqrt(v.inputs.comparables * v.inputs.trees);

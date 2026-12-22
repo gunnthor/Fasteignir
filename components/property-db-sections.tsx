@@ -60,9 +60,10 @@ const ENTRY_STAGES = {
   recommended: "Mælt með",
   negated: "Aldrei gert (upprunalegt)",
 };
-// Valuation methods of analytics.property_valuations.model (D9, D36).
+// Valuation methods of analytics.property_valuations.model (D9, D36, D37).
 const METHOD: Record<string, string> = {
-  "ensemble-v1": "Samsett",
+  "ensemble-v2": "Samsett",
+  "ensemble-v1": "Samsett (eldra líkan)",
   "comparables-v1-index": "Sambærilegar sölur",
   "comparables-v1": "Sambærilegar sölur án vísitölu",
 };

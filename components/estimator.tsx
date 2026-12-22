@@ -310,10 +310,10 @@ export function Estimator() {
                     <p className="notice">
                       Miðpunkturinn er margfeldismeðaltal tveggja aðferða með
                       jöfnu vægi: vegins miðgildis sambærilegra sala og
-                      verðlíkans (aukin ákvörðunartré) sem lært hefur af öllum
-                      sölum síðustu fimm ára á höfuðborgarsvæðinu. Bilið er
-                      meðaltal bila beggja á sama hátt. Það er ekki staðfest
-                      öryggisbil eða formlegt fasteignamat.
+                      verðlíkans (slembiskógur ákvörðunartrjáa) sem lært hefur
+                      af öllum sölum síðustu fimm ára á höfuðborgarsvæðinu.
+                      Bilið er meðaltal bila beggja á sama hátt. Það er ekki
+                      staðfest öryggisbil eða formlegt fasteignamat.
                     </p>
                     <p className="micro">
                       Líkanið sér stærð, herbergi, byggingarár, tegund og

@@ -35,3 +35,9 @@ backups/
 
 # Downloaded source files kept by the database jobs (lib/etl/files.ts).
 data/archive/
+
+# Python environment for scripts/ml (scripts/ml/requirements.txt) and its
+# regenerated inputs (scripts/evaluate-ml.ts export).
+.venv-ml/
+data/evaluation/ml/
+__pycache__/

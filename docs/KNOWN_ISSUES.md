@@ -36,6 +36,13 @@ Updated 2026-12-22 (session 8).
   each row). A newly trained model moves estimates a little each week; the
   history keeps a row only for moves ≥ 0,5 %. Neither model sees condition,
   floor or view.
+- **Random forest (D37).** The model is ~14 MB of JSON (6,5 MB stored), read
+  by the site once an hour; three are kept. In the backtest houses did worse
+  in the new ensemble (6,93 % against 6,59 % with the boosted trees) while
+  flats did better. Deep trees learn building-level prices from coordinates,
+  so a building with few, unusual past sales pulls its neighbours' values.
+  The comparison of other learners (scripts/ml) needs Python and is not run
+  by the worker.
 - **Features from descriptions (D34).** Balcony, garden, elevator, garage
   and own parking are read from advertisement text by word rules. Project
   descriptions of new buildings ("bílskúr fylgir tveimur íbúðum", "stæði í

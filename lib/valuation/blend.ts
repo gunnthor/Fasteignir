@@ -1,9 +1,10 @@
 // The estimate the site shows (D36): the comparable-sales estimate
-// (lib/analytics.ts) and the boosted trees (lib/valuation/gbm.ts) combined by
-// geometric mean, for the centre and both ends of the band. In the
-// rolling-origin backtest (data/evaluation/gbm.json) the combination had a
-// median error of about 5,2 % against 5,8 % for the comparables alone, and
-// its band held the sale price more often.
+// (lib/analytics.ts) and the trained trees combined by geometric mean, for
+// the centre and both ends of the band. The trees are a random forest since
+// D37 (lib/valuation/forest.ts; boosted trees, lib/valuation/gbm.ts, before).
+// In the rolling-origin backtest (data/evaluation/ensemble.json) the
+// combination had a median error of about 5,0 % against 5,8 % for the
+// comparables alone, and its band held the sale price more often.
 //
 // Combined only when everything the backtest had is there: enough
 // comparables, the house price index and a trained model that knows the
@@ -12,10 +13,26 @@
 // comparable-sales estimate is returned unchanged, with blend: null.
 import type { Estimate, Subject, TimeIndex } from "../analytics";
 import type { Sale } from "../types";
+import { forestValue, isForest } from "./forest";
 import { gbmValue, type Point } from "./gbm";
-import type { StoredModel } from "./model-store";
+import type { StoredModel, TreeModel } from "./model-store";
 
-export const MODEL_ENSEMBLE = "ensemble-v1";
+// ensemble-v1: with the boosted trees (D36); ensemble-v2: with the forest.
+export const MODEL_ENSEMBLE = "ensemble-v2";
+export const isEnsemble = (model: string) => model.startsWith("ensemble-");
+
+// The trees' value in krónur, whichever kind the stored model is.
+export function treesValue(
+  m: TreeModel,
+  subject: Parameters<typeof gbmValue>[1],
+  point: Point,
+  index: TimeIndex | undefined,
+  date: string,
+) {
+  return isForest(m)
+    ? forestValue(m, subject, point, index, date)
+    : gbmValue(m, subject, point, index, date);
+}
 
 export type Blend = {
   model: typeof MODEL_ENSEMBLE;
@@ -44,7 +61,7 @@ export function blendEstimate(
   },
 ): Blended {
   if (!e.available || !model || !timeIndex) return { ...e, blend: null };
-  const trees = gbmValue(model.model, subject, point, timeIndex, asOf);
+  const trees = treesValue(model.model, subject, point, timeIndex, asOf);
   if (!trees) return { ...e, blend: null };
   const central = geo(e.central, trees.central);
   const loo = e.diagnostics.leaveOneOut;
