@@ -1082,15 +1082,15 @@ export default async function ListingSearchPage({ searchParams }: Props) {
         Auglýsingar, myndir og lýsingar eru af fasteignir.visir.is og aðeins
         sýndar innskráðum notendum; myndirnar eru birtar beint af vef
         auglýsandans. Ásett verð úr auglýsingum, ekki kaupverð. Kaupverð kemur
-        aðeins úr kaupskrá HMS. Áætlað verð er nýjasta samanburðarmat
-        íbúðarinnar úr þinglýstum sölum (sama aðferð og í{" "}
-        <Link href="/verdmat">verðmati</Link>), aðeins fyrir auglýsingar sem eru
-        tengdar íbúð í fasteignaskrá. Það þekkir ekki ástand eða endurbætur, og
-        ásett verð undir mati er ekki vísbending um góð kaup, aðeins ástæða til
-        að skoða nánar. Byggingarár úr fasteignaskrá: íbúðarinnar ef auglýsingin
-        er tengd henni, annars hússins (merkt „húsið“) ef allar íbúðir þess eru
-        jafngamlar. Svefnherbergi og stærð eru eins og auglýsandi gefur upp.
-        Eignir utan póstnúmera sem fylgst er með eru ekki sýndar.
+        aðeins úr kaupskrá HMS. Áætlað verð er nýjasta mat íbúðarinnar úr
+        þinglýstum sölum (sama aðferð og í <Link href="/verdmat">verðmati</Link>
+        ), aðeins fyrir auglýsingar sem eru tengdar íbúð í fasteignaskrá. Það
+        þekkir ekki ástand eða endurbætur, og ásett verð undir mati er ekki
+        vísbending um góð kaup, aðeins ástæða til að skoða nánar. Byggingarár úr
+        fasteignaskrá: íbúðarinnar ef auglýsingin er tengd henni, annars hússins
+        (merkt „húsið“) ef allar íbúðir þess eru jafngamlar. Svefnherbergi og
+        stærð eru eins og auglýsandi gefur upp. Eignir utan póstnúmera sem
+        fylgst er með eru ekki sýndar.
       </p>
     </main>
   );

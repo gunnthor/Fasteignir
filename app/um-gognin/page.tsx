@@ -138,6 +138,20 @@ export default function About() {
         mikill án óháðrar sannprófunar.
       </p>
       <p>
+        Með gagnagrunni er matið samsett: margfeldismeðaltal sambærilegu salanna
+        og verðlíkans með jöfnu vægi, bæði fyrir miðpunkt og bil. Verðlíkanið
+        eru aukin ákvörðunartré (gradient boosting) sem læra fermetraverð af
+        öllum nothæfum sölum síðustu fimm ára á höfuðborgarsvæðinu, út frá
+        stærð, herbergjum, byggingarári, tegund, staðsetningu og póstnúmeri,
+        eftir að verðin eru færð til sama tíma með vísitölu íbúðaverðs. Það er
+        þjálfað aftur vikulega. Bil líkansins er 10.–90. hundraðshluti skekkju
+        þess á síðustu sex mánuðum fyrir þjálfun. Í afturvirku prófuninni var
+        samsetta matið nær söluverði en sambærilegar sölur einar á öllum átta
+        ársfjórðungunum. Sambærilegu sölurnar eru áfram sýndar sem rökstuðningur
+        matsins. Án gagnagrunns, fyrir póstnúmer sem líkanið þekkir ekki eða við
+        annað tímabil en 24 mánuði er sambærilegum sölum einum beitt.
+      </p>
+      <p>
         Líkanið metur ekki ástand, útsýni, hæð, bílskúr eða endurbætur. Það er
         ekki formlegt verðmat eða lánshæfismat.
       </p>
@@ -186,6 +200,13 @@ export default function About() {
         Fyrra söluverð er ekki fyrra verðmæti sömu eignar: endurbætur, ástand og
         kjör geta skýrt muninn. Breytingar eru í nafnverði og eru hvorki ávöxtun
         né verðvísitala.
+      </p>
+      <p>
+        Á eignasíðunni ber grafið „Verðþróun“ söluverð eignarinnar saman við
+        vísitölu íbúðaverðs á höfuðborgarsvæðinu (Hagstofa Íslands; fjölbýli
+        fyrir íbúðir, sérbýli fyrir hús): línan sýnir hvert verðið frá fyrstu
+        sölu hefði farið ef eignin hefði fylgt markaðnum. Aðeins samningar um
+        eignina eina eru teknir með. Vísitalan er aðeins til með gagnagrunni.
       </p>
       <h2>Nýskráðar sölur og þinglýsingartími</h2>
       <p>

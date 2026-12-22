@@ -478,6 +478,9 @@ export function sensitivity(
   subject: Subject,
   asOf: string,
   timeIndex?: TimeIndex,
+  // Applied to every scenario's estimate, as to the main one (the ensemble
+  // of lib/valuation/blend.ts, D36).
+  adjust: (e: Estimate, s: Subject) => Estimate = (e) => e,
 ) {
   const year = Number(asOf.slice(0, 4)),
     round = (n: number) => Math.round(n * 10) / 10;
@@ -501,10 +504,14 @@ export function sensitivity(
   ];
   return scenarios.map(({ key, change }) => {
     const { lookback, ...rest } = change,
-      r = estimate(rows, { ...subject, ...rest }, asOf, {
-        lookback,
-        timeIndex,
-      });
+      changed = { ...subject, ...rest },
+      r = adjust(
+        estimate(rows, changed, asOf, {
+          lookback,
+          timeIndex,
+        }),
+        changed,
+      );
     return {
       key,
       change,

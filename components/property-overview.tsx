@@ -18,8 +18,10 @@ import {
   type Headline,
   type OverviewData,
   type PartOutlook,
+  type PriceDevelopment,
   type UnitEstimate,
 } from "@/lib/property-overview";
+import { PriceDevelopmentChart } from "./price-development-chart";
 import {
   askingGap,
   currentAssessment,
@@ -97,6 +99,7 @@ export function Overview({
   headline,
   valuation,
   indexChange,
+  development,
   nearby,
   viewer,
   report,
@@ -111,6 +114,8 @@ export function Overview({
   // The estimate computed for the page; its reason when there is none.
   valuation: UnitEstimate | null;
   indexChange: { pct: number; from: string; to: string } | null;
+  // The property's sales against the area index (§19 "Price development").
+  development: PriceDevelopment | null;
   nearby: Nearby | null;
   viewer: Viewer;
   report: Report;
@@ -419,6 +424,31 @@ export function Overview({
           </div>
         </dl>
       </div>
+      {development && (
+        <section className={s.development} aria-labelledby="verdthroun">
+          <h3 id="verdthroun">
+            Verðþróun{" "}
+            <small>söluverð eignarinnar borið saman við markaðinn</small>
+          </h3>
+          <PriceDevelopmentChart
+            development={development}
+            estimate={
+              e ? { central: e.central, low: e.low, high: e.high } : null
+            }
+            asOf={asOf}
+          />
+          <p className="micro">
+            Línan sýnir hvert verðið frá sölunni {date(development.anchor.date)}{" "}
+            hefði farið með vísitölu íbúðaverðs á höfuðborgarsvæðinu (
+            {type === "house" ? "sérbýli" : "fjölbýli"}, Hagstofa Íslands) til{" "}
+            {month(development.to)}. Vísitalan lýsir markaðnum, ekki þessari
+            eign: endurbætur, ástand og kjör geta skýrt mun. Nafnverð, ekki
+            leiðrétt fyrir verðbólgu. Aðeins samningar um þessa eign eina.
+            {development.areaChanged &&
+              " Skráð stærð eignarinnar er ekki sú sama í öllum samningunum, svo samanburðurinn er ótraustari."}
+          </p>
+        </section>
+      )}
       <details className={s.sources} data-testid="overview-sources">
         <summary>
           Heimildir og áreiðanleiki: {HISTORY_STATUS[history.status]}
@@ -464,6 +494,9 @@ export function Overview({
             sama aðferð og í Verðmati
             {e?.timeAdjusted
               ? ", verð færð til dagsins með vísitölu íbúðaverðs"
+              : ""}
+            {e?.blended
+              ? ", að jöfnu við verðlíkan sem lært hefur af öllum sölum síðustu fimm ára á svæðinu"
               : ""}
             .{" "}
             {e?.stored

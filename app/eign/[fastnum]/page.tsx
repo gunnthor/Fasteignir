@@ -21,6 +21,7 @@ import { nearby } from "@/lib/app/nearby";
 import { currentUser } from "@/lib/auth/session";
 import { databaseConfigured, getPool } from "@/lib/db/pool";
 import { lookupHistory } from "@/lib/history-lookup";
+import { timeIndexFor } from "@/lib/index-series";
 import { getProperties, getSnapshot } from "@/lib/server";
 import { findProperty, withUnit } from "@/lib/properties";
 import { propertyRecord } from "@/lib/property-db";
@@ -28,6 +29,7 @@ import {
   areaIndexChange,
   estimateForUnit,
   headlineEstimate,
+  priceDevelopment,
   overviewData,
 } from "@/lib/property-overview";
 import { siblingsOf } from "@/lib/units";
@@ -94,6 +96,12 @@ export default async function PropertyPage({ params }: Props) {
       : null,
   ]);
   const headline = headlineEstimate(record?.valuations ?? [], valuation, asOf);
+  // The property's sales against the area index (§19 "Price development").
+  const indexType = unit?.type ?? history.latest.type;
+  const development =
+    indexType === "apartment" || indexType === "house"
+      ? priceDevelopment(history.sales, await timeIndexFor(indexType), asOf)
+      : null;
   // Advertisement data is for signed-in users only (D33), also in the
   // building timeline.
   const timelineRecord =
@@ -136,6 +144,7 @@ export default async function PropertyPage({ params }: Props) {
           headline={headline}
           valuation={valuation}
           indexChange={indexChange}
+          development={development}
           nearby={around}
           viewer={viewer}
           report={rep}

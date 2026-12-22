@@ -39,7 +39,9 @@ import {
 } from "@/lib/property-compare";
 import { propertyRecord } from "@/lib/property-db";
 import { getSnapshot } from "@/lib/server";
+import { blendEstimate } from "@/lib/valuation/blend";
 import { subjectFor, unitRows } from "@/lib/valuation/jobs";
+import { currentModel } from "@/lib/valuation/model-store";
 import { deleteComparisonAction } from "./actions";
 
 export const metadata: Metadata = {
@@ -79,9 +81,9 @@ type Estimated = {
   source: "stored" | "computed" | "corrected";
 } | null;
 
-// Latest available stored estimate if recent; otherwise the same comparable
-// method as /verdmat on the file snapshot, with the user's corrections of the
-// register facts when they have any (§8.4).
+// Latest available stored estimate if recent; otherwise the same estimate as
+// /verdmat on the file snapshot, with the user's corrections of the register
+// facts when they have any (§8.4).
 async function estimateFor(
   fastnum: string,
   record: Awaited<ReturnType<typeof propertyRecord>>,
@@ -129,9 +131,21 @@ async function estimateFor(
   try {
     const { rows } = await getSnapshot();
     const { fastnum: propertyId, ...subject } = s.subject;
-    const e = estimate(rows, { ...subject, propertyId }, today, {
-      timeIndex: await timeIndexFor(subject.type),
-    });
+    const timeIndex = await timeIndexFor(subject.type);
+    // Blended with the trained trees like /verdmat (D36).
+    const e = blendEstimate(
+      estimate(rows, { ...subject, propertyId }, today, { timeIndex }),
+      subject,
+      {
+        model: await currentModel(),
+        timeIndex,
+        point:
+          unit.lon != null && unit.lat != null
+            ? { lon: Number(unit.lon), lat: Number(unit.lat) }
+            : null,
+        asOf: today,
+      },
+    );
     if (!e.available)
       return { value: null, reason: "Of fáar sambærilegar sölur" };
     return {
@@ -355,8 +369,8 @@ export default async function PropertyComparisonPage({ searchParams }: Props) {
       <p>
         Berðu saman allt að {MAX_COMPARE} eignir hlið við hlið. Ásett verð kemur
         úr auglýsingum, söluverð úr kaupskrá HMS og fasteignamat úr
-        fasteignaskrá; áætlað markaðsverð er samanburðarmat úr þinglýstum sölum,
-        ekki löggilt verðmat. Til að bera saman svæði, sjá{" "}
+        fasteignaskrá; áætlað markaðsverð er reiknað úr þinglýstum sölum, ekki
+        löggilt verðmat. Til að bera saman svæði, sjá{" "}
         <Link href="/samanburdur">samanburð svæða</Link>.
       </p>
 

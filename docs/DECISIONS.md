@@ -769,3 +769,27 @@ the headline estimate in `valuations_refresh` (model `ensemble-v1`) and
 /verdmat, keep the comparables as the visible evidence, and explain on
 /um-gognin which inputs the trees use. A model-change notification baseline
 (D25) must not fire on the switch itself.
+
+## D36 — The estimate is the ensemble of comparables and boosted trees (2026-12-22, session 9)
+
+Context: D35 found boosted trees better than the comparables model and
+proposed the ensemble; the owner approved it ("1) yes") on 2026-12-22.
+
+Decision: the headline estimate everywhere is the geometric mean of the
+comparable-sales estimate and the newest trained tree model, for centre and
+band (lib/valuation/blend.ts), when the comparables are available, the
+Hagstofa index is loaded and the model knows the postcode; otherwise the
+comparables alone. The worker trains the model weekly (job
+`valuation_model_train`, daily check, admin can force) and stores it as JSON
+in `analytics.valuation_models` (0020); the site reads the newest row
+(cached an hour). Stored valuations get model `ensemble-v1`. The comparables
+stay on screen as the evidence; /verdmat shows both parts, the ensemble's
+backtest beside the comparables', and /um-gognin explains the trees' inputs.
+The backtest script now runs the production code (5,21 % vs 5,83 % MdAPE).
+
+Consequences: the estimate needs the database (index and model), as the
+time adjustment already did; a file-only deployment shows the comparables.
+Verðmatssaga starts a new series at the switch (one model per chart; the
+table labels each row's method). No valuation-change notifications fire on
+the switch (same-model comparison, D25). Training costs about 15 s of CPU a
+week on the server; the model is about 0,6 MB in the database.

@@ -8,6 +8,7 @@ import { unitLabel } from "@/lib/units";
 import { PropertyLookup } from "./property-lookup";
 import { OwnAssumptions } from "./valuation-assumptions";
 import type { PropertyRecord } from "@/lib/properties";
+import type { Blend } from "@/lib/valuation/blend";
 import {
   Comparables,
   Evidence,
@@ -16,7 +17,12 @@ import {
   type Scenario,
   type Subject,
 } from "./valuation-evidence";
-type Result = Estimate & { scenarios?: Scenario[]; backtest: Backtest };
+type Result = Estimate & {
+  scenarios?: Scenario[];
+  backtest: Backtest;
+  // Comparables blended with the trained trees (D36); null when alone.
+  blend?: Blend | null;
+};
 export function Estimator() {
   const form = useRef<HTMLFormElement>(null);
   const request = useRef(0);
@@ -258,7 +264,11 @@ export function Estimator() {
           {result ? (
             result.available ? (
               <section className="estimate-result panel">
-                <span className="eyebrow">VERÐBIL ÚR SAMBÆRILEGUM SÖLUM</span>
+                <span className="eyebrow">
+                  {result.blend
+                    ? "VERÐBIL ÚR SAMBÆRILEGUM SÖLUM OG VERÐLÍKANI"
+                    : "VERÐBIL ÚR SAMBÆRILEGUM SÖLUM"}
+                </span>
                 <div className="estimate-range">
                   {num(Math.floor(result.low / 1e6))}–
                   {num(Math.ceil(result.high / 1e6))} m.kr.
@@ -277,26 +287,63 @@ export function Estimator() {
                     <strong>{num(result.count)}</strong>
                   </div>
                   <div>
-                    <span>Vegið miðgildi á m²</span>
+                    <span>
+                      {result.blend
+                        ? "Fermetraverð mats"
+                        : "Vegið miðgildi á m²"}
+                    </span>
                     <strong>{ppm(result.ppm)}</strong>
                   </div>
                 </div>
-                <p className="notice">
-                  Bilið nær frá 10. til 90. vegins hundraðshluta sambærilegs
-                  fermetraverðs. Það er ekki staðfest öryggisbil eða formlegt
-                  fasteignamat.
-                </p>
-                <p className="micro">
-                  Vægi ræðst af stærð, herbergjum, byggingarári og tíma frá
-                  sölu. Engin leiðrétting fyrir verðbólgu, ástandi eða nýlegum
-                  framkvæmdum.
-                </p>
+                {result.blend ? (
+                  <>
+                    <dl className="blend-parts" data-testid="blend-parts">
+                      <div>
+                        <dt>Sambærilegar sölur</dt>
+                        <dd>{money(result.blend.comparables.central)}</dd>
+                      </div>
+                      <div>
+                        <dt>Verðlíkan</dt>
+                        <dd>{money(result.blend.trees.central)}</dd>
+                      </div>
+                    </dl>
+                    <p className="notice">
+                      Miðpunkturinn er margfeldismeðaltal tveggja aðferða með
+                      jöfnu vægi: vegins miðgildis sambærilegra sala og
+                      verðlíkans (aukin ákvörðunartré) sem lært hefur af öllum
+                      sölum síðustu fimm ára á höfuðborgarsvæðinu. Bilið er
+                      meðaltal bila beggja á sama hátt. Það er ekki staðfest
+                      öryggisbil eða formlegt fasteignamat.
+                    </p>
+                    <p className="micro">
+                      Líkanið sér stærð, herbergi, byggingarár, tegund og
+                      staðsetningu, ekki ástand eða nýlegar framkvæmdir; það var
+                      þjálfað {date(result.blend.trainedOn)}. Í sögulegri prófun
+                      var samsetta matið nákvæmara en sambærilegar sölur einar
+                      (sjá neðar).
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="notice">
+                      Bilið nær frá 10. til 90. vegins hundraðshluta sambærilegs
+                      fermetraverðs. Það er ekki staðfest öryggisbil eða
+                      formlegt fasteignamat.
+                    </p>
+                    <p className="micro">
+                      Vægi ræðst af stærð, herbergjum, byggingarári og tíma frá
+                      sölu. Engin leiðrétting fyrir verðbólgu, ástandi eða
+                      nýlegum framkvæmdum.
+                    </p>
+                  </>
+                )}
                 {subject && (
                   <>
                     <Evidence
                       result={result}
                       subject={subject}
                       backtest={result.backtest}
+                      blended={Boolean(result.blend)}
                     />
                     {result.scenarios && (
                       <Sensitivity

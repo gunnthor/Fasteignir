@@ -75,7 +75,7 @@ export function valuationText(
   return {
     kind: "valuation_changed",
     title: `${to > from ? "Verðmat hækkaði" : "Verðmat lækkaði"}: ${address}`,
-    body: `Áætlað markaðsverð ${to > from ? "hækkaði" : "lækkaði"} úr ${kr(from)} í ${kr(to)} (${pct > 0 ? "+" : "−"}${numberIS(Math.abs(pct), 1)}%) í mati ${icelandicDate(valuedOn)}. Samanburðarmat úr þinglýstum sölum, ekki löggilt verðmat.`,
+    body: `Áætlað markaðsverð ${to > from ? "hækkaði" : "lækkaði"} úr ${kr(from)} í ${kr(to)} (${pct > 0 ? "+" : "−"}${numberIS(Math.abs(pct), 1)}%) í mati ${icelandicDate(valuedOn)}. Reiknað úr þinglýstum sölum, ekki löggilt verðmat.`,
   };
 }
 

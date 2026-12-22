@@ -105,6 +105,7 @@ test("units of interest in the scope are valued; missing inputs are explained", 
     unavailable: 2,
     kept: 4,
     unchanged: 0,
+    blended: 0, // no trained model in a fresh database (D36)
   });
   assert.equal(
     (await history("9200005"))[0].reason,

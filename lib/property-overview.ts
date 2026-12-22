@@ -19,14 +19,22 @@ import {
   maintenanceParts,
   partAges,
 } from "./maintenance-filters";
+import type { HistoryEntry } from "./history";
 import type { PropertyRecord } from "./properties";
 import { RENOVATION_GROUPS, type RenovationGroup } from "./renovation-filters";
 import { getSnapshot } from "./server";
+import {
+  blendEstimate,
+  MODEL_ENSEMBLE,
+  pointFor,
+  type Blended,
+} from "./valuation/blend";
+import { currentModel } from "./valuation/model-store";
 
 // --- Estimate --------------------------------------------------------------
 
 export type UnitEstimate =
-  | { result: Extract<Estimate, { available: true }>; reason: null }
+  | { result: Extract<Blended, { available: true }>; reason: null }
   | { result: null; reason: string };
 
 // Why the register facts cannot be valued, or null when they can.
@@ -56,7 +64,8 @@ export function unitSubjectProblem(
 }
 
 // The same estimate /verdmat?property= shows: register facts from the
-// property index, default lookback, index time adjustment when available.
+// property index, default lookback, index time adjustment when available,
+// blended with the trained trees when there is a model (D36).
 export async function estimateForUnit(
   unit: PropertyRecord,
   asOf: string,
@@ -65,22 +74,28 @@ export async function estimateForUnit(
   if (problem) return { result: null, reason: problem };
   try {
     const type = unit.type as "apartment" | "house";
-    const [{ rows }, timeIndex] = await Promise.all([
+    const [{ rows }, timeIndex, model] = await Promise.all([
       getSnapshot(),
       timeIndexFor(type),
+      currentModel(),
     ]);
-    const e = estimate(
-      rows,
+    const subject = {
+      propertyId: unit.propertyId,
+      postcode: unit.postcode,
+      type,
+      area: unit.area,
+      rooms: unit.rooms!,
+      built: unit.built!,
+    };
+    const e = blendEstimate(
+      estimate(rows, subject, asOf, { timeIndex }),
+      subject,
       {
-        propertyId: unit.propertyId,
-        postcode: unit.postcode,
-        type,
-        area: unit.area,
-        rooms: unit.rooms!,
-        built: unit.built!,
+        model,
+        timeIndex,
+        point: model ? pointFor(rows, unit.propertyId) : null,
+        asOf,
       },
-      asOf,
-      { timeIndex },
     );
     return e.available
       ? { result: e, reason: null }
@@ -106,6 +121,8 @@ export type Headline = {
   on: string;
   stored: boolean;
   timeAdjusted: boolean;
+  // Comparables blended with the trained trees (D36).
+  blended: boolean;
 };
 export function headlineEstimate(
   stored: {
@@ -137,7 +154,8 @@ export function headlineEstimate(
       confidence: s.confidence,
       on: s.on,
       stored: true,
-      timeAdjusted: s.model.endsWith("-index"),
+      timeAdjusted: s.model !== "comparables-v1",
+      blended: s.model === MODEL_ENSEMBLE,
     };
   const e = live?.result;
   return e
@@ -151,6 +169,7 @@ export function headlineEstimate(
         on: asOf,
         stored: false,
         timeAdjusted: e.timeAdjusted,
+        blended: e.blend !== null,
       }
     : null;
 }
@@ -209,6 +228,88 @@ export async function areaIndexChange(
 ) {
   if (type !== "apartment" && type !== "house") return null;
   return indexChangeSince(await timeIndexFor(type), from, asOf);
+}
+
+// The property's own registered sales against the area's house price index
+// (§19 "Price development"): the index path started at the property's first
+// sale whose month has an index value, so later sales and today's estimate
+// can be read against "had it followed the market". Only contracts whose
+// price is this unit's alone (one property, suitable for statistics).
+export type PriceDevelopment = {
+  anchor: { date: string; price: number };
+  // Index-implied value per month, from the anchor's month to the latest
+  // month published by asOf.
+  line: { month: string; value: number }[];
+  sales: {
+    id: string;
+    date: string;
+    price: number;
+    area: number;
+    // Index-implied value in the sale's month (null before the anchor or
+    // without an index value).
+    implied: number | null;
+  }[];
+  to: string;
+  // The registered floor area differs between the plotted sales.
+  areaChanged: boolean;
+};
+export function priceDevelopment(
+  sales: Pick<
+    HistoryEntry,
+    "id" | "date" | "price" | "area" | "bundle" | "unsuitable"
+  >[],
+  index: TimeIndex | undefined,
+  asOf: string,
+): PriceDevelopment | null {
+  if (!index) return null;
+  const known = shiftMonths(asOf.slice(0, 7) + "-01", -2).slice(0, 7);
+  let to: string | undefined;
+  for (
+    let m = known, i = 0;
+    i < 6 && to === undefined;
+    i++, m = shiftMonths(m + "-01", -1).slice(0, 7)
+  )
+    if (index.has(m)) to = m;
+  if (!to) return null;
+  const plotted = sales
+    .filter((x) => x.price > 0 && x.bundle === 0 && !x.unsuitable)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const anchor = plotted.find(
+    (x) => x.date.slice(0, 7) <= to && index.has(x.date.slice(0, 7)),
+  );
+  if (!anchor) return null;
+  const base = index.get(anchor.date.slice(0, 7))!;
+  const implied = (month: string) => {
+    const v = index.get(month);
+    return v && month >= anchor.date.slice(0, 7) && month <= to
+      ? (anchor.price * v) / base
+      : null;
+  };
+  const line: PriceDevelopment["line"] = [];
+  for (
+    let m = anchor.date.slice(0, 7);
+    m <= to;
+    m = shiftMonths(m + "-01", 1).slice(0, 7)
+  ) {
+    const value = implied(m);
+    if (value !== null) line.push({ month: m, value });
+  }
+  const area = anchor.area;
+  return {
+    anchor: { date: anchor.date, price: anchor.price },
+    line,
+    sales: plotted.map((x) => ({
+      id: x.id,
+      date: x.date,
+      price: x.price,
+      area: x.area,
+      implied: implied(x.date.slice(0, 7)),
+    })),
+    to,
+    areaChanged: plotted.some(
+      (x) => Math.abs(x.area - area) > Math.max(2, area * 0.05),
+    ),
+  };
 }
 
 // --- Maintenance need ------------------------------------------------------

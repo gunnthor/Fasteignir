@@ -11,6 +11,7 @@ import {
   partOutlook,
   unitSubjectProblem,
   type UnitEstimate,
+  priceDevelopment,
 } from "../lib/property-overview";
 
 const stored = (on: string, available = true) => ({
@@ -138,5 +139,74 @@ test("each major part reaches its life from the construction year or the latest 
   assert.equal(
     maintenanceLevel(parts.map((p) => ({ ...p, status: "due" as const }))),
     "mikil",
+  );
+});
+
+test("priceDevelopment follows the index from the first sale with an index month", () => {
+  const index = new Map([
+    ["2020-01", 100],
+    ["2020-02", 102],
+    ["2020-03", 104],
+    ["2021-06", 120],
+    ["2026-10", 150],
+  ]);
+  const sale = (
+    id: string,
+    date: string,
+    price: number,
+    extra: Partial<{ area: number; bundle: number; unsuitable: boolean }> = {},
+  ) => ({ id, date, price, area: 80, bundle: 0, unsuitable: false, ...extra });
+  const d = priceDevelopment(
+    [
+      sale("c", "2021-06-10", 70e6),
+      sale("a", "2019-05-01", 40e6), // no index month: plotted, not the anchor
+      sale("b", "2020-02-15", 51e6),
+      sale("x", "2020-03-01", 90e6, { bundle: 2 }), // several units: left out
+      sale("y", "2020-03-02", 10e6, { unsuitable: true }), // left out
+    ],
+    index,
+    "2026-12-22",
+  )!;
+  assert.deepEqual(d.anchor, { date: "2020-02-15", price: 51e6 });
+  assert.equal(d.to, "2026-10");
+  // Months with an index value only, from the anchor's month.
+  assert.deepEqual(
+    d.line.map((p) => [p.month, Math.round(p.value)]),
+    [
+      ["2020-02", 51e6],
+      ["2020-03", 52e6],
+      ["2021-06", 60e6],
+      ["2026-10", 75e6],
+    ],
+  );
+  assert.deepEqual(
+    d.sales.map((s) => [s.id, s.implied && Math.round(s.implied)]),
+    [
+      ["a", null],
+      ["b", 51e6],
+      ["c", 60e6],
+    ],
+  );
+  assert.equal(d.areaChanged, false);
+  const resized = priceDevelopment(
+    [
+      sale("b", "2020-02-15", 51e6),
+      sale("c", "2021-06-10", 70e6, { area: 95 }),
+    ],
+    index,
+    "2026-12-22",
+  )!;
+  assert.equal(resized.areaChanged, true);
+  assert.equal(
+    priceDevelopment([sale("b", "2020-02-15", 51e6)], undefined, "2026-12-22"),
+    null,
+  );
+  assert.equal(
+    priceDevelopment(
+      [sale("x", "2020-02-15", 51e6, { bundle: 1 })],
+      index,
+      "2026-12-22",
+    ),
+    null,
   );
 });

@@ -60,6 +60,12 @@ const ENTRY_STAGES = {
   recommended: "Mælt með",
   negated: "Aldrei gert (upprunalegt)",
 };
+// Valuation methods of analytics.property_valuations.model (D9, D36).
+const METHOD: Record<string, string> = {
+  "ensemble-v1": "Samsett",
+  "comparables-v1-index": "Sambærilegar sölur",
+  "comparables-v1": "Sambærilegar sölur án vísitölu",
+};
 const days = (a: string, b: string) =>
   Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000));
 const label = <T extends Record<string, string>>(m: T, k: string) =>
@@ -395,7 +401,7 @@ export function ValuationHistory({
   return (
     <>
       <h2 className="history-heading" id="verdmatssaga">
-        Verðmatssaga <small>samanburðarmat úr þinglýstum sölum</small>
+        Verðmatssaga <small>mat úr þinglýstum sölum</small>
       </h2>
       <p className="micro">
         {latest.available && latest.central !== null ? (
@@ -432,6 +438,14 @@ export function ValuationHistory({
         </p>
       )}
       {points.length > 0 && <ValuationChart points={points} asking={asking} />}
+      {points.length > 0 &&
+        valuations.some((v) => v.available && v.model !== latest.model) && (
+          <p className="micro">
+            Grafið sýnir mat með núverandi aðferð (
+            {METHOD[latest.model] ?? latest.model}
+            ); eldri línur töflunnar með annarri aðferð eru ekki á því.
+          </p>
+        )}
       {rows.length > 1 && (
         <div className="table-wrap">
           <table className="data-table" data-testid="valuation-history">
@@ -441,6 +455,7 @@ export function ValuationHistory({
                 <th scope="col">Mat</th>
                 <th scope="col">Bil</th>
                 <th scope="col">Sölur</th>
+                <th scope="col">Aðferð</th>
               </tr>
             </thead>
             <tbody>
@@ -454,6 +469,7 @@ export function ValuationHistory({
                       : (v.reason ?? "—")}
                   </td>
                   <td>{num(v.comparables)}</td>
+                  <td>{METHOD[v.model] ?? v.model}</td>
                 </tr>
               ))}
             </tbody>

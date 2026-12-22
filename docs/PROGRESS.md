@@ -2,9 +2,23 @@
 
 Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
-Last updated: 2026-12-22 (session 8 of the MASTER_PROMPT programme).
+Last updated: 2026-12-22 (session 9 of the MASTER_PROMPT programme).
 
-**Session 8 (2026-12-22, committed locally, not pushed or deployed):** the
+**Session 9 (2026-12-22 evening, committed locally, not pushed or
+deployed):** the owner approved the ensemble (D36): every estimate is now the
+geometric mean of the comparables and gradient-boosted trees that the worker
+trains weekly (job `valuation_model_train`, migration 0020,
+`analytics.valuation_models`), when the database has the index and a model;
+/verdmat shows both parts and the ensemble's backtest (MdAPE 5,21 % vs
+5,83 %, rerun with the production code). /eign overview gains "Verðþróun",
+the property's own sales against the area index with today's estimate
+(§19). Tests: npm test 315, test:db 78, browser 79 passed + 6 skipped
+(Eignavakt) serial against a build without `DATABASE_URL` run with the dev
+database (model trained locally).
+
+**Session 8 (2026-12-22; pushed and deployed with the owner's approval
+~17:05 UTC: worker with migration 0019, stored descriptions re-read, then the
+site):** the
 property page as one overview (§19, D33): /eign opens with "Yfirlit"
 (estimate per D26, asking price and gap, last sale and the area index since,
 fasteignamat and brunabótamat, characteristics, maintenance need, works, a
@@ -205,7 +219,8 @@ Verified at session start: `tsc --noEmit` clean, `npm test` 183/183 pass.
 | Features from advertisement descriptions (§15; D34; 0019)                                                                                 | VERIFIED                              | lib/listing-features.ts (negation, possibility, names, plural/street parking excluded); `described_features` + version re-read by listing_details without fetching; filter uses both lists, new "Svalir"; ad page marks "úr lýsingu". Locally Svalir 14 → 478 of 798 read ads. Unit + DB tests. Server: applies with the next worker deploy                                                                                                                                                                                                                            |
 | Quarterly, annual and inflation-adjusted price development (§17)                                                                          | VERIFIED                              | /markadur "Verðþróun eftir ársfjórðungum og árum": sales, median and mean kr./m², change, CPI-adjusted median and real change (with a database), sparse and partial periods marked; periods 3 and 10 years added. lib/explore.ts periodTrend; unit + browser test                                                                                                                                                                                                                                                                                                      |
 | Construction-year map layer (§17)                                                                                                         | VERIFIED                              | "Litur á korti sýnir: Byggingarár seldra íbúða" (median per area), `metric=built` in shared links; unit test, screenshot. Listing-based layers (reductions, renovation, maintenance) are the /auglysingar filters on its map                                                                                                                                                                                                                                                                                                                                           |
-| Advanced valuation models (§8.3; D35)                                                                                                     | IN PROGRESS                           | Ridge hedonic rejected earlier; gradient-boosted trees (scripts/evaluate-gbm.ts) beat the live model in every quarter (MdAPE 5,09 vs 5,83 %, within 10 % 78,5 vs 72,1 %); shown on /kerfisstjorn/verdmat. Not in production: adoption (ensemble in valuations_refresh and /verdmat) proposed for the owner. RF/CatBoost/LightGBM not run (no ML libraries)                                                                                                                                                                                                             |
+| Advanced valuation models (§8.3; D35, D36; 0020)                                                                                          | VERIFIED                              | Ridge hedonic rejected; gradient-boosted trees beat the comparables in every quarter. In use since D36 as the ensemble (geometric mean) on /verdmat, /eign, /samanburdur/eignir and `valuations_refresh` (`ensemble-v1`); trained weekly by `valuation_model_train`, stored in `analytics.valuation_models`; backtest rerun with the production code: 5,21 vs 5,83 % MdAPE, band 83,6 vs 81,4 %. Unit (7), database (4) and browser (session9) tests; admin "Þjálfuð líkön" with a retrain button. RF/CatBoost/LightGBM not run (no ML libraries)                      |
+| Property price development chart (§19)                                                                                                    | VERIFIED                              | /eign "Verðþróun": the unit's single-unit sales, the Hagstofa index path from its first sale, today's estimate with its range; tooltip, table view, legend; area-change caveat. lib/property-overview.ts priceDevelopment; unit + browser test, screenshots desktop/phone                                                                                                                                                                                                                                                                                              |
 | 10 Final verification                                                                                                                     | IN PROGRESS                           | Session 2 (2026-12-20 evening, local): tsc clean; npm test 260/260; test:db 39/39; `next build` with and without `DATABASE_URL` (identical 53-route tables); browser 47/47 against a local production build with the dev DB (all specs; Eignavakt not re-run with its fixture env) + maintenance-plans 3/3 after adding the admin test. Not deployed                                                                                                                                                                                                                   |
 
 ## Documentation

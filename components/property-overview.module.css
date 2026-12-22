@@ -128,6 +128,19 @@
   font-size: var(--font-small);
 }
 
+.development {
+  margin-top: 18px;
+}
+.development h3 {
+  margin: 0 0 4px;
+  font-size: 1.05rem;
+}
+.development h3 small {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: var(--font-small);
+}
+
 .sources {
   margin-top: 14px;
   font-size: var(--font-small);

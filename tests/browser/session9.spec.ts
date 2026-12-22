@@ -1,0 +1,113 @@
+// Session 9: the blended estimate (D36) — comparables and the trained trees
+// by geometric mean on /verdmat, /eign and the stored valuation history —
+// and the property's price development against the area index on /eign
+// (§19). Needs a server with DATABASE_URL whose database has a trained model
+// (job valuation_model_train) and ensemble-v1 valuations (valuations_refresh);
+// skipped otherwise. Read-only: creates no users.
+import { expect, test } from "@playwright/test";
+import pg from "pg";
+
+const url = process.env.DATABASE_URL;
+test.skip(!url, "DATABASE_URL not set");
+let db: pg.Pool;
+let modelId: number | null = null;
+// A unit with a stored ensemble valuation that the site's property index knows.
+let target: {
+  propertyId: string;
+  postcode: string;
+  type: string;
+  area: number;
+  rooms: number;
+  built: number;
+} | null = null;
+
+test.beforeAll(async ({ request }) => {
+  db = new pg.Pool({ connectionString: url, max: 2 });
+  const m = await db.query<{ model_id: string }>(
+    "SELECT model_id FROM analytics.valuation_models ORDER BY trained_on DESC, model_id DESC LIMIT 1",
+  );
+  modelId = m.rows[0] ? Number(m.rows[0].model_id) : null;
+  const r = await db.query<{ fastnum: string }>(
+    `SELECT DISTINCT ON (fastnum) fastnum FROM analytics.property_valuations
+     WHERE model = 'ensemble-v1' AND available ORDER BY fastnum, valued_on DESC LIMIT 60`,
+  );
+  for (const { fastnum } of r.rows) {
+    const res = await request.get(`/api/properties?id=${fastnum}`);
+    if (!res.ok()) continue;
+    const p = (await res.json()).property;
+    if (p?.rooms && p?.built && p?.area && !p.bundle) {
+      target = p;
+      break;
+    }
+  }
+});
+test.afterAll(async () => {
+  await db?.end();
+});
+
+test("the estimate API blends comparables and trees with the newest model", async ({
+  request,
+}) => {
+  test.skip(!modelId || !target, "no trained model or valued unit");
+  const t = target!;
+  const q = new URLSearchParams({
+    propertyId: t.propertyId,
+    postcode: t.postcode,
+    type: t.type,
+    area: String(t.area),
+    rooms: String(t.rooms),
+    built: String(t.built),
+  });
+  const e = await (await request.get(`/api/estimate?${q}`)).json();
+  expect(e.available).toBe(true);
+  expect(e.blend.model).toBe("ensemble-v1");
+  expect(e.blend.modelId).toBe(modelId);
+  const geo = Math.sqrt(e.blend.comparables.central * e.blend.trees.central);
+  expect(Math.abs(e.central - geo)).toBeLessThan(2);
+  expect(e.low).toBeLessThan(e.central);
+  expect(e.high).toBeGreaterThan(e.central);
+  // The evidence is the ensemble's backtest, with the comparables alone.
+  expect(e.backtest.baseline.medianAbsolutePercentageError).toBeGreaterThan(
+    e.backtest.medianAbsolutePercentageError,
+  );
+  // Another lookback is the comparables alone (not what was backtested).
+  q.set("lookback", "36");
+  const other = await (await request.get(`/api/estimate?${q}`)).json();
+  expect(other.blend).toBeNull();
+});
+
+test("/verdmat shows both parts of the blended estimate", async ({ page }) => {
+  test.skip(!modelId || !target, "no trained model or valued unit");
+  await page.goto(`/verdmat?property=${target!.propertyId}`);
+  await expect(
+    page.getByText("VERÐBIL ÚR SAMBÆRILEGUM SÖLUM OG VERÐLÍKANI"),
+  ).toBeVisible();
+  const parts = page.getByTestId("blend-parts");
+  await expect(parts).toContainText("Sambærilegar sölur");
+  await expect(parts).toContainText("Verðlíkan");
+  await expect(page.locator(".backtest")).toContainText(
+    "Sambærilegar sölur einar",
+  );
+  // The comparables stay on screen as the evidence.
+  await expect(page.getByText("Sölurnar á bak við matið")).toBeVisible();
+});
+
+test("/eign: price development against the index, and the method of each stored estimate", async ({
+  page,
+}) => {
+  test.skip(!modelId || !target, "no trained model or valued unit");
+  await page.goto(`/eign/${target!.propertyId}`);
+  const dev = page.getByTestId("price-development");
+  // Units without a single-unit sale with an index month have no chart.
+  if (await dev.count()) {
+    await expect(dev).toContainText("Ef eignin hefði fylgt vísitölunni");
+    await dev.getByText("Sýna sem töflu").click();
+    await expect(dev.getByTestId("price-development-table")).toContainText(
+      "Eftir vísitölu",
+    );
+  }
+  await page.getByTestId("overview-sources").locator("summary").click();
+  await expect(page.getByTestId("overview-sources")).toContainText("verðlíkan");
+  const history = page.getByTestId("valuation-history");
+  if (await history.count()) await expect(history).toContainText("Samsett");
+});

@@ -23,17 +23,26 @@ export async function requestJob(form: FormData) {
   const admin = await requireAdmin();
   const job = text(form, "job");
   const dryRun = form.get("dryRun") === "1";
+  // force: run even when the job would skip (valuation_model_train retrains
+  // a model younger than a week).
+  const force = form.get("force") === "1";
   await getPool().query(
     `INSERT INTO ops.job_requests (job_name, params, requested_by)
      SELECT job_name, $2, $3 FROM ops.job_definitions WHERE job_name = $1
        AND NOT EXISTS (SELECT 1 FROM ops.job_requests WHERE job_name = $1 AND status IN ('pending', 'started'))`,
     [
       job,
-      JSON.stringify(dryRun ? { dryRun: true } : {}),
+      JSON.stringify({
+        ...(dryRun ? { dryRun: true } : {}),
+        ...(force ? { force: true } : {}),
+      }),
       `user:${admin.userId}`,
     ],
   );
-  await audit(getPool(), admin.userId, "job_requested", "job", job, { dryRun });
+  await audit(getPool(), admin.userId, "job_requested", "job", job, {
+    dryRun,
+    force,
+  });
   refresh();
 }
 

@@ -30,6 +30,8 @@ export type Backtest = {
   within10Percent: number;
   bandCoverage: number;
   availability: number;
+  // With the blended estimate (D36): the comparables alone in the same test.
+  baseline?: { medianAbsolutePercentageError: number; within10Percent: number };
 };
 export type Scenario = {
   key: string;
@@ -55,10 +57,12 @@ export function Evidence({
   result,
   subject,
   backtest,
+  blended = false,
 }: {
   result: Available;
   subject: Subject;
   backtest: Backtest;
+  blended?: boolean;
 }) {
   const d = result.diagnostics;
   const outside = {
@@ -137,11 +141,19 @@ export function Evidence({
           . Um {pct(backtest.within10Percent)} matanna voru innan 10% frá
           raunverði og raunverð lenti innan birta bilsins í um{" "}
           {pct(backtest.bandCoverage)} tilvika.
+          {backtest.baseline && (
+            <>
+              {" "}
+              Sambærilegar sölur einar: miðgildi frávika{" "}
+              {numberIS(backtest.baseline.medianAbsolutePercentageError, 1)}% og{" "}
+              {pct(backtest.baseline.within10Percent)} innan 10%.
+            </>
+          )}
         </p>
         <p className="micro">
-          Þetta er meðaltal yfir margar eignir. Verðbilið lýsir dreifingu
-          sambærilegra sala; það er ekki kvarðað öryggisbil fyrir þína eign og
-          þrengist ekki við að prófa sviðsmyndir.
+          {blended
+            ? "Þetta er meðaltal yfir margar eignir. Verðbilið sameinar dreifingu sambærilegra sala og skekkju verðlíkansins í prófun; það er ekki kvarðað öryggisbil fyrir þína eign og þrengist ekki við að prófa sviðsmyndir."
+            : "Þetta er meðaltal yfir margar eignir. Verðbilið lýsir dreifingu sambærilegra sala; það er ekki kvarðað öryggisbil fyrir þína eign og þrengist ekki við að prófa sviðsmyndir."}
         </p>
       </div>
     </section>

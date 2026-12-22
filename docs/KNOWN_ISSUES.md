@@ -28,6 +28,14 @@ Updated 2026-12-22 (session 8).
   existed. Coverage grows as the `listing_details` backlog is read. The extractor is tested on synthetic text only.
   Its own limitations: docs/RENOVATION_EXTRACTION.md. Conflict detection is
   a heuristic (negation after the work year; completed years 3–7 apart).
+- **Ensemble estimate (D36).** Needs the database (index and a trained
+  model); without one, or for a postcode the model has no sales in, or at a
+  12/36-month lookback, the estimate is the comparables alone, so /verdmat
+  on a file-only deployment differs from the server's. Verðmatssaga starts a
+  new chart series at the switch (one model per chart; the table labels
+  each row). A newly trained model moves estimates a little each week; the
+  history keeps a row only for moves ≥ 0,5 %. Neither model sees condition,
+  floor or view.
 - **Features from descriptions (D34).** Balcony, garden, elevator, garage
   and own parking are read from advertisement text by word rules. Project
   descriptions of new buildings ("bílskúr fylgir tveimur íbúðum", "stæði í

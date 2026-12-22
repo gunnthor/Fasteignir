@@ -205,8 +205,8 @@ export default async function MyPropertiesPage() {
           <h2>Kaupverð, eignarhlutur og athugasemdir</h2>
           <p>
             Upplýsingarnar eru aðeins þínar og breyta engu í opinberum gögnum.
-            Áætlað verð er samanburðarmat úr þinglýstum sölum, reiknað daglega
-            fyrir eignir á listanum; það er ekki löggilt verðmat.
+            Áætlað verð er reiknað daglega úr þinglýstum sölum fyrir eignir á
+            listanum; það er ekki löggilt verðmat.
           </p>
           {props.map((p) => {
             const plan = plans.find(

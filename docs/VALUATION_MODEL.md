@@ -1,8 +1,11 @@
 # Valuation model
 
-The estimator is the pre-existing transparent comparable-sales method in
-`lib/analytics.ts` (`estimate`), described in ARCHITECTURE.md; this file
-records the method and its evidence in one place.
+Since D36 (2026-12-22) the estimate the site shows is an ensemble: the
+transparent comparable-sales method in `lib/analytics.ts` (`estimate`) and
+gradient-boosted trees (`lib/valuation/gbm.ts`), combined by geometric mean
+in `lib/valuation/blend.ts` (section "In use" below). The comparables remain
+the evidence shown with every estimate. This file records the methods and
+their evidence in one place.
 
 ## Method
 
@@ -79,7 +82,8 @@ December 2026, so it fills as those units sell.
   can be checked against outcomes.
 - Hedonic or machine-learned models: not adopted until a time-based evaluation
   beats this baseline. The ridge hedonic model did not (data/evaluation/
-  hedonic.json). Gradient-boosted trees did (below, D35); not yet in use.
+  hedonic.json). Gradient-boosted trees did (below, D35) and are in use in the
+  ensemble since D36.
 
 ## Gradient boosting investigation (§8.3, session 8, D35)
 
@@ -105,4 +109,44 @@ test sales. Limitations: present-day revised data and index; outlier
 screening of training sales uses whole-history fences (as for the
 baseline); no condition, floor or view features; random forest, CatBoost
 and LightGBM not run (no ML libraries on the build machine). Results are on
-/kerfisstjorn/verdmat. Adoption is proposed, not done (D35).
+/kerfisstjorn/verdmat. Adopted as an ensemble in D36 (next section).
+
+## In use: the ensemble (D36)
+
+- Training: worker job `valuation_model_train` (daily, before
+  `valuations_refresh`; trains when the newest model is a week old, or on
+  "Þjálfa líkan núna" on /kerfisstjorn/verdmat). Sales: the current Kaupskrá
+  rows cleaned as for the comparables (usable, capital area, flats and
+  houses with size, rooms and construction year), staðfang points from
+  Staðfangaskrá, the last 60 months. Target log kr./m² minus log index of the
+  contract month. Tree count chosen on the last 6 months (held out), then
+  refit on the whole window; the band is the 10th–90th percentile of the
+  held-out log residuals. Stored as JSON in `analytics.valuation_models`
+  (0020); the newest three are kept. Locally: 27 958 sales, 1 103 trees,
+  held-out MdAPE 5,1 %, 14 s, 0,6 MB.
+- Valuing: tree value = exp(prediction + log index of the latest month
+  published by the valuation date (two months back)) × area; the property's
+  own staðfang point, else the postcode's centre. No tree value for a
+  postcode without training sales.
+- Blend: centre, low and high are each the geometric mean of the comparables'
+  and the trees' values; price/m² = centre / area; the leave-one-out range
+  is blended the same way. Only when the comparables are available, the
+  house price index is in the database (so only at the default 24-month
+  lookback on /verdmat) and a model exists. Otherwise the comparables alone,
+  exactly as before (also without a database).
+- Where: /verdmat (and its scenarios and exclusions), /eign (headline and
+  computed fallback), /samanburdur/eignir and `valuations_refresh` (model
+  `ensemble-v1`; `comparables-v1-index` when not blended). Mínar eignir,
+  /auglysingar and notifications use the stored rows. Notifications compare
+  rows of the same model only, so the switch itself raises no
+  valuation-change alert.
+- Evidence: `scripts/evaluate-gbm.ts` now trains and values with this
+  production code; rerun 2026-12-22 on the same 11 304 paired sales: ensemble
+  MdAPE 5,21 % (comparables 5,83 %), 77,0 % within 10 % (72,1 %), band
+  coverage 83,6 % (81,4 %), better in all 8 quarters and 20 of 21 postcodes;
+  trees alone 5,07 %. /verdmat shows the ensemble's numbers with the
+  comparables' beside them.
+- Why the ensemble rather than the trees alone (which had the lowest MdAPE):
+  its band held the sale price more often, the comparables keep every
+  estimate explainable by real sales, and half the weight stays on the
+  method users can inspect and adjust.

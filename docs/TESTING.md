@@ -70,9 +70,15 @@ LISTINGS_FIXTURES=1 EIGNAVAKT_DEV_DIR=.eignavakt-test` (otherwise they fail or
   Innlestrar batch → run, Keyrslusaga status filter and duration sort;
   /markadur quarterly/annual development with the CPI column).
   Needs a database with matched advertisements whose page was read.
+- session9: 3 (/api/estimate blends with the newest model and drops the
+  blend at another lookback; /verdmat shows both parts and the comparables'
+  backtest; /eign price development chart and table, sources mention the
+  model, Verðmatssaga labels the method). Needs a database with a trained
+  model and `ensemble-v1` valuations; skips otherwise.
 - til-solu-db: 2; start the server with `EIGNAVAKT_DEV=0 LISTINGS_VISIR=0`
   (otherwise it skips). The feed may report "stale" when the local
   listings_sync is older than 3 h; the test accepts that.
+- Session 9 (2026-12-22): 79 pass + 6 skipped, same setup as session 8.
 - Session 8 (2026-12-22): 75 pass + 6 skipped (Eignavakt fixture server)
   with `--workers=1` against a build without `DATABASE_URL`
   (`FASTEIGN_DIST_DIR=.next-nodb`) started with `.env.local`,

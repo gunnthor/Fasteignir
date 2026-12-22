@@ -1,7 +1,7 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D34). Sessions 1–3 are committed and pushed (177a074,
+docs/DECISIONS.md (D1–D36). Sessions 1–3 are committed and pushed (177a074,
 af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
 2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
@@ -24,10 +24,43 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
+## Session 9 (2026-12-22 evening) — the ensemble estimate (D36), price development chart
+
+The owner answered the session 8 report: adopt the ensemble ("yes"), add the
+price development chart ("yes please"), push and deploy session 8 (done
+17:05 UTC, below). Committed locally; **not pushed or deployed**.
+
+- D36, migration 0020: `analytics.valuation_models`; worker job
+  `valuation_model_train` (daily, runOrder 44, trains when the newest model
+  is ≥ 7 days old or with `force`; ~15 s locally) in lib/valuation/model-job.ts;
+  model code lib/valuation/gbm.ts; blend lib/valuation/blend.ts used by
+  /api/estimate (incl. scenarios and exclusions), /eign, /samanburdur/eignir
+  and `valuations_refresh` (`ensemble-v1`, inputs carry model_id,
+  comparables, trees). /verdmat shows "Sambærilegar sölur" and "Verðlíkan"
+  and the ensemble's backtest beside the comparables'. Admin
+  /kerfisstjorn/verdmat: "Þjálfuð líkön" table and "Þjálfa líkan núna".
+  scripts/evaluate-gbm.ts now runs the production code (gbm.json rerun).
+- /eign overview "Verðþróun" (§19): components/price-development-chart.tsx.
+- Wording "samanburðarmat" → "reiknað úr þinglýstum sölum" on /auglysingar,
+  Mínar eignir, the comparison page and the valuation email.
+- **Deploy order when approved:** worker first (`push-worker.sh`, then
+  `install-worker.sh` applies 0020 and registers `valuation_model_train`),
+  then run `valuation_model_train` once and `valuations_refresh` (else the
+  first model arrives at the next daily run, 04:40), then the site
+  (`deploy/push.sh`). Without a model the site shows the comparables alone.
+- Tests: npm test 315, test:db 78, browser 79 passed + 6 skipped (Eignavakt)
+  serial against a build without `DATABASE_URL` started with `.env.local`.
+
 ## Session 8 (2026-12-22) — property overview, Innlestrar, description features
 
-Committed locally (0089d09, c26dcdb, 899587d, 3ce1f1f, 3e741c5, c337201 and
-a docs commit); **not pushed or deployed** — both need the owner's approval.
+Committed (0089d09 … f245891), pushed and **deployed 2026-12-22 ~17:05 UTC
+with the owner's approval**: worker (installer applied 0019; a one-off
+`refreshDescribed` re-read 7 585 stored descriptions in 1,6 s: Svalir 4 246,
+Bílastæði 3 293, Lyfta 2 081, Garður 1 770, Bílskúr 1 113), then the site
+(.next-a). Smoke checks: /, /markadur, /eign, /api/explore (CPI to
+2026-11), signed-out admin and /auglysingar redirect. Server health then: no
+failed job runs in 48 h; `listing_details` backlog 174 of 7 963 active ads;
+`fasteign-worker@monthly.service` still shows the old Hagstofa failure.
 
 - /eign is one overview (§19, D33): "Yfirlit" (estimate per D26, asking
   price and gap, last sale and the Hagstofa index since, fasteignamat,
@@ -360,11 +393,11 @@ root@2.29.204.202`, then `ssh … bash
 9. §9 monitoring of neighbourhoods/municipalities as watch types: a saved
    search with `sveitarfelag` or an area already covers it; a dedicated
    watch type is optional.
-10. Remaining spec gaps after session 8: adopting the boosted-tree
-    ensemble (D35, owner's call); §19 a chart of the property's own sales
-    against the area index (the overview gives the index change as a
-    number); random forest/CatBoost/LightGBM comparisons need an ML
-    toolchain. §17 dimensions (neighbourhood, street via search, size and
+10. Remaining spec gaps after session 9: random forest/CatBoost/LightGBM
+    comparisons need an ML toolchain (Python or native libraries; the
+    histogram trees in lib/valuation/gbm.ts are LightGBM's method in plain
+    TypeScript). The tree count hit its 1 500 cap in some backtest quarters;
+    a higher cap or learning rate could be tested. §17 dimensions (neighbourhood, street via search, size and
     construction-period filters, periods, CPI) are covered. Server checks
     (first unattended runs, listing_details backlog) need SSH, i.e. the
     owner's approval.

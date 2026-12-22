@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-22T16:31:56.596Z",
+  "generatedAt": "2026-12-22T17:17:15.735Z",
   "method": "Rolling origin, 8 quarters; training = sales registered before each quarter (60-month window for the trees); no future data, predicted sale never in training",
   "params": {
     "learningRate": 0.05,
@@ -14,16 +14,26 @@
     "postcodePrior": 20
   },
   "chosenTrees": {
-    "2024-10": 1285,
-    "2025-01": 1385,
-    "2025-04": 933,
+    "2024-10": 1498,
+    "2025-01": 1497,
+    "2025-04": 1291,
     "2025-07": 1500,
-    "2025-10": 1474,
-    "2026-01": 1418,
+    "2025-10": 1472,
+    "2026-01": 1336,
     "2026-04": 1500,
-    "2026-07": 1496
+    "2026-07": 1500
   },
   "tested": 11411,
+  "quarters": [
+    "2024-10",
+    "2025-01",
+    "2025-04",
+    "2025-07",
+    "2025-10",
+    "2026-01",
+    "2026-04",
+    "2026-07"
+  ],
   "unpaired": {
     "baseline": {
       "tested": 11411,
@@ -40,14 +50,26 @@
     "gbm": {
       "tested": 11411,
       "estimated": 11411,
-      "meanAbsoluteError": 6491372,
-      "medianAbsoluteError": 3866641,
-      "medianAbsolutePercentageError": 5.1252627490652545,
-      "within5Percent": 0.4894400140215581,
-      "within10Percent": 0.7817018666199281,
-      "within15Percent": 0.9066690035930243,
-      "medianSignedPercentageError": 0.8431141087441099,
-      "bandCoverage": 0.7943212689510122
+      "meanAbsoluteError": 6503065,
+      "medianAbsoluteError": 3851933,
+      "medianAbsolutePercentageError": 5.092055157150767,
+      "within5Percent": 0.4927701340811498,
+      "within10Percent": 0.7818771360967488,
+      "within15Percent": 0.9067566383314346,
+      "medianSignedPercentageError": 0.8322503401835376,
+      "bandCoverage": 0.7965997721496801
+    },
+    "ensemble": {
+      "tested": 11411,
+      "estimated": 11304,
+      "meanAbsoluteError": 6606369,
+      "medianAbsoluteError": 3930971,
+      "medianAbsolutePercentageError": 5.21480971537704,
+      "within5Percent": 0.4831917905166313,
+      "within10Percent": 0.7704352441613588,
+      "within15Percent": 0.9019815994338287,
+      "medianSignedPercentageError": 0.18121926010586242,
+      "bandCoverage": 0.8358103326256192
     }
   },
   "paired": {
@@ -67,26 +89,26 @@
     "gbm": {
       "tested": 11304,
       "estimated": 11304,
-      "meanAbsoluteError": 6370134,
-      "medianAbsoluteError": 3845372,
-      "medianAbsolutePercentageError": 5.091231866577591,
-      "within5Percent": 0.49168435951875444,
+      "meanAbsoluteError": 6387934,
+      "medianAbsoluteError": 3829585,
+      "medianAbsolutePercentageError": 5.067024482749856,
+      "within5Percent": 0.4948690728945506,
       "within10Percent": 0.7845010615711253,
-      "within15Percent": 0.9083510261854211,
-      "medianSignedPercentageError": 0.8433063676835968,
-      "bandCoverage": 0.7968860580325549
+      "within15Percent": 0.9082625619249823,
+      "medianSignedPercentageError": 0.837697190765994,
+      "bandCoverage": 0.7990976645435244
     },
     "ensemble": {
       "tested": 11304,
       "estimated": 11304,
-      "meanAbsoluteError": 6603030,
-      "medianAbsoluteError": 3930780,
-      "medianAbsolutePercentageError": 5.172708577674365,
-      "within5Percent": 0.4860226468506723,
-      "within10Percent": 0.7699044585987261,
-      "within15Percent": 0.9003007784854918,
-      "medianSignedPercentageError": 0.20210593771083712,
-      "bandCoverage": 0.8366065109695683
+      "meanAbsoluteError": 6606369,
+      "medianAbsoluteError": 3930971,
+      "medianAbsolutePercentageError": 5.21480971537704,
+      "within5Percent": 0.4831917905166313,
+      "within10Percent": 0.7704352441613588,
+      "within15Percent": 0.9019815994338287,
+      "medianSignedPercentageError": 0.18121926010586242,
+      "bandCoverage": 0.8358103326256192
     }
   },
   "byType": {
@@ -106,26 +128,26 @@
       "gbm": {
         "tested": 9766,
         "estimated": 9766,
-        "meanAbsoluteError": 5301021,
-        "medianAbsoluteError": 3448164,
-        "medianAbsolutePercentageError": 4.892684379500327,
-        "within5Percent": 0.5077821011673151,
-        "within10Percent": 0.8024779848453819,
-        "within15Percent": 0.9194142944910916,
-        "medianSignedPercentageError": 0.8509887209208108,
-        "bandCoverage": 0.8137415523243907
+        "meanAbsoluteError": 5311568,
+        "medianAbsoluteError": 3465467,
+        "medianAbsolutePercentageError": 4.897389348882684,
+        "within5Percent": 0.5108539832070449,
+        "within10Percent": 0.8033995494573009,
+        "within15Percent": 0.9191071062871186,
+        "medianSignedPercentageError": 0.8253732319641461,
+        "bandCoverage": 0.8165062461601474
       },
       "ensemble": {
         "tested": 9766,
         "estimated": 9766,
-        "meanAbsoluteError": 5526057,
-        "medianAbsoluteError": 3522983,
-        "medianAbsolutePercentageError": 4.992170437700496,
-        "within5Percent": 0.5006143764079459,
-        "within10Percent": 0.7871185746467335,
-        "within15Percent": 0.9113250051198034,
-        "medianSignedPercentageError": 0.17694773304423814,
-        "bandCoverage": 0.8449723530616424
+        "meanAbsoluteError": 5527056,
+        "medianAbsoluteError": 3536556,
+        "medianAbsolutePercentageError": 5.022433943738189,
+        "within5Percent": 0.4980544747081712,
+        "within10Percent": 0.7879377431906615,
+        "within15Percent": 0.9128609461396683,
+        "medianSignedPercentageError": 0.15068398143967315,
+        "bandCoverage": 0.8438459963137416
       }
     },
     "house": {
@@ -144,26 +166,26 @@
       "gbm": {
         "tested": 1538,
         "estimated": 1538,
-        "meanAbsoluteError": 13158791,
-        "medianAbsoluteError": 9225593,
-        "medianAbsolutePercentageError": 6.679568604365414,
-        "within5Percent": 0.3894668400520156,
-        "within10Percent": 0.6703511053315995,
-        "within15Percent": 0.8381014304291288,
-        "medianSignedPercentageError": 0.8207094365048853,
-        "bandCoverage": 0.6898569570871261
+        "meanAbsoluteError": 13222645,
+        "medianAbsoluteError": 9406020,
+        "medianAbsolutePercentageError": 6.691834132963843,
+        "within5Percent": 0.3933680104031209,
+        "within10Percent": 0.6644993498049415,
+        "within15Percent": 0.8394018205461639,
+        "medianSignedPercentageError": 0.9598968716583807,
+        "bandCoverage": 0.688556566970091
       },
       "ensemble": {
         "tested": 1538,
         "estimated": 1538,
-        "meanAbsoluteError": 13441598,
-        "medianAbsoluteError": 9151361,
-        "medianAbsolutePercentageError": 6.672777658583104,
-        "within5Percent": 0.3933680104031209,
-        "within10Percent": 0.6605981794538361,
-        "within15Percent": 0.8302990897269181,
-        "medianSignedPercentageError": 0.30377887405841386,
-        "bandCoverage": 0.783485045513654
+        "meanAbsoluteError": 13459797,
+        "medianAbsoluteError": 9313451,
+        "medianAbsolutePercentageError": 6.592048116050056,
+        "within5Percent": 0.38881664499349805,
+        "within10Percent": 0.659297789336801,
+        "within15Percent": 0.8328998699609883,
+        "medianSignedPercentageError": 0.30991929997797457,
+        "bandCoverage": 0.7847854356306893
       }
     }
   },
@@ -184,26 +206,26 @@
       "gbm": {
         "tested": 1466,
         "estimated": 1466,
-        "meanAbsoluteError": 6141282,
-        "medianAbsoluteError": 3830187,
-        "medianAbsolutePercentageError": 4.996018858080866,
-        "within5Percent": 0.5006821282401092,
-        "within10Percent": 0.776944065484311,
-        "within15Percent": 0.907912687585266,
-        "medianSignedPercentageError": 1.6118235425803742,
-        "bandCoverage": 0.7974079126875853
+        "meanAbsoluteError": 6127381,
+        "medianAbsoluteError": 3892132,
+        "medianAbsolutePercentageError": 5.058170483715267,
+        "within5Percent": 0.4945429740791269,
+        "within10Percent": 0.7803547066848567,
+        "within15Percent": 0.9120054570259208,
+        "medianSignedPercentageError": 1.529023479979729,
+        "bandCoverage": 0.796043656207367
       },
       "ensemble": {
         "tested": 1466,
         "estimated": 1466,
-        "meanAbsoluteError": 6166722,
-        "medianAbsoluteError": 3750993,
-        "medianAbsolutePercentageError": 4.941537574286261,
-        "within5Percent": 0.5054570259208732,
-        "within10Percent": 0.7803547066848567,
-        "within15Percent": 0.9092769440654843,
-        "medianSignedPercentageError": 1.3020991761556657,
-        "bandCoverage": 0.8512960436562074
+        "meanAbsoluteError": 6149630,
+        "medianAbsoluteError": 3709569,
+        "medianAbsolutePercentageError": 4.961829596719737,
+        "within5Percent": 0.504774897680764,
+        "within10Percent": 0.7837653478854024,
+        "within15Percent": 0.9140518417462483,
+        "medianSignedPercentageError": 1.255770017597579,
+        "bandCoverage": 0.8533424283765347
       }
     },
     "2025-01": {
@@ -222,26 +244,26 @@
       "gbm": {
         "tested": 1519,
         "estimated": 1519,
-        "meanAbsoluteError": 6714475,
-        "medianAbsoluteError": 3936841,
-        "medianAbsolutePercentageError": 5.209146096780668,
-        "within5Percent": 0.4799210006583278,
-        "within10Percent": 0.7722185648452929,
-        "within15Percent": 0.9052007899934167,
-        "medianSignedPercentageError": 0.5597080903313545,
-        "bandCoverage": 0.7886767610269915
+        "meanAbsoluteError": 6730035,
+        "medianAbsoluteError": 3911750,
+        "medianAbsolutePercentageError": 5.141546415569202,
+        "within5Percent": 0.4911125740618828,
+        "within10Percent": 0.7709019091507571,
+        "within15Percent": 0.9065174456879526,
+        "medianSignedPercentageError": 0.6197796258155067,
+        "bandCoverage": 0.7880184331797235
       },
       "ensemble": {
         "tested": 1519,
         "estimated": 1519,
-        "meanAbsoluteError": 6881306,
-        "medianAbsoluteError": 3934738,
-        "medianAbsolutePercentageError": 5.158131932063769,
-        "within5Percent": 0.48518762343647137,
-        "within10Percent": 0.7603686635944701,
-        "within15Percent": 0.9012508229098091,
-        "medianSignedPercentageError": 0.11995459769719291,
-        "bandCoverage": 0.8110599078341014
+        "meanAbsoluteError": 6893415,
+        "medianAbsoluteError": 3930973,
+        "medianAbsolutePercentageError": 5.233782850684059,
+        "within5Percent": 0.4825543120473996,
+        "within10Percent": 0.7583936800526663,
+        "within15Percent": 0.9005924950625411,
+        "medianSignedPercentageError": -0.01806971416228967,
+        "bandCoverage": 0.8123765635286373
       }
     },
     "2025-04": {
@@ -260,26 +282,26 @@
       "gbm": {
         "tested": 1554,
         "estimated": 1554,
-        "meanAbsoluteError": 6402412,
-        "medianAbsoluteError": 3733824,
-        "medianAbsolutePercentageError": 5.1070557278996525,
-        "within5Percent": 0.48841698841698844,
-        "within10Percent": 0.787001287001287,
-        "within15Percent": 0.9009009009009009,
-        "medianSignedPercentageError": -0.010389083403025148,
-        "bandCoverage": 0.7985842985842986
+        "meanAbsoluteError": 6364006,
+        "medianAbsoluteError": 3794144,
+        "medianAbsolutePercentageError": 5.078347669492423,
+        "within5Percent": 0.4929214929214929,
+        "within10Percent": 0.788931788931789,
+        "within15Percent": 0.9041184041184042,
+        "medianSignedPercentageError": -0.1411487248517098,
+        "bandCoverage": 0.797940797940798
       },
       "ensemble": {
         "tested": 1554,
         "estimated": 1554,
-        "meanAbsoluteError": 6753067,
-        "medianAbsoluteError": 3857352,
-        "medianAbsolutePercentageError": 5.286981360173598,
-        "within5Percent": 0.48133848133848134,
-        "within10Percent": 0.7644787644787645,
-        "within15Percent": 0.8931788931788932,
-        "medianSignedPercentageError": -0.6218395954022193,
-        "bandCoverage": 0.8191763191763192
+        "meanAbsoluteError": 6722773,
+        "medianAbsoluteError": 3888698,
+        "medianAbsolutePercentageError": 5.190747183924907,
+        "within5Percent": 0.4774774774774775,
+        "within10Percent": 0.7696267696267697,
+        "within15Percent": 0.8944658944658944,
+        "medianSignedPercentageError": -0.5865214469105728,
+        "bandCoverage": 0.8211068211068211
       }
     },
     "2025-07": {
@@ -298,26 +320,26 @@
       "gbm": {
         "tested": 1579,
         "estimated": 1579,
-        "meanAbsoluteError": 6361947,
-        "medianAbsoluteError": 3782822,
-        "medianAbsolutePercentageError": 4.97887818816197,
-        "within5Percent": 0.5009499683343889,
+        "meanAbsoluteError": 6358744,
+        "medianAbsoluteError": 3774769,
+        "medianAbsolutePercentageError": 4.966378733202098,
+        "within5Percent": 0.5047498416719443,
         "within10Percent": 0.7929069031032299,
-        "within15Percent": 0.9126029132362254,
-        "medianSignedPercentageError": 0.6996757941199248,
-        "bandCoverage": 0.8081063964534515
+        "within15Percent": 0.9119696010132996,
+        "medianSignedPercentageError": 0.7001161570405345,
+        "bandCoverage": 0.8087397086763775
       },
       "ensemble": {
         "tested": 1579,
         "estimated": 1579,
-        "meanAbsoluteError": 6620185,
-        "medianAbsoluteError": 3876886,
-        "medianAbsolutePercentageError": 5.182241671803633,
-        "within5Percent": 0.48068397720075995,
-        "within10Percent": 0.7713742875237493,
+        "meanAbsoluteError": 6615137,
+        "medianAbsoluteError": 3892405,
+        "medianAbsolutePercentageError": 5.249501731050926,
+        "within5Percent": 0.47688410386320457,
+        "within10Percent": 0.7720075997466751,
         "within15Percent": 0.9050031665611147,
-        "medianSignedPercentageError": 0.12219500709572714,
-        "bandCoverage": 0.8467384420519316
+        "medianSignedPercentageError": 0.10802255657213526,
+        "bandCoverage": 0.8397720075997467
       }
     },
     "2025-10": {
@@ -336,26 +358,26 @@
       "gbm": {
         "tested": 1556,
         "estimated": 1556,
-        "meanAbsoluteError": 6652886,
-        "medianAbsoluteError": 3975367,
-        "medianAbsolutePercentageError": 5.268284589767801,
-        "within5Percent": 0.4768637532133676,
-        "within10Percent": 0.7686375321336761,
-        "within15Percent": 0.9087403598971723,
-        "medianSignedPercentageError": 0.7657084097608209,
-        "bandCoverage": 0.7969151670951157
+        "meanAbsoluteError": 6693366,
+        "medianAbsoluteError": 3992097,
+        "medianAbsolutePercentageError": 5.252738487102516,
+        "within5Percent": 0.4813624678663239,
+        "within10Percent": 0.7699228791773779,
+        "within15Percent": 0.9061696658097687,
+        "medianSignedPercentageError": 0.872692278685135,
+        "bandCoverage": 0.7982005141388174
       },
       "ensemble": {
         "tested": 1556,
         "estimated": 1556,
-        "meanAbsoluteError": 6880056,
-        "medianAbsoluteError": 4168390,
-        "medianAbsolutePercentageError": 5.461593456485741,
+        "meanAbsoluteError": 6895512,
+        "medianAbsoluteError": 4151370,
+        "medianAbsolutePercentageError": 5.483604569407928,
         "within5Percent": 0.4607969151670951,
-        "within10Percent": 0.7673521850899743,
-        "within15Percent": 0.8933161953727506,
-        "medianSignedPercentageError": -0.1896561374039149,
-        "bandCoverage": 0.8367609254498715
+        "within10Percent": 0.7654241645244216,
+        "within15Percent": 0.8946015424164524,
+        "medianSignedPercentageError": -0.20100461982684406,
+        "bandCoverage": 0.8374035989717223
       }
     },
     "2026-01": {
@@ -374,26 +396,26 @@
       "gbm": {
         "tested": 1176,
         "estimated": 1176,
-        "meanAbsoluteError": 6118339,
-        "medianAbsoluteError": 3628901,
-        "medianAbsolutePercentageError": 4.778552040664249,
-        "within5Percent": 0.5195578231292517,
-        "within10Percent": 0.8120748299319728,
-        "within15Percent": 0.9166666666666666,
-        "medianSignedPercentageError": 0.3468522682892247,
-        "bandCoverage": 0.8154761904761905
+        "meanAbsoluteError": 6195079,
+        "medianAbsoluteError": 3644385,
+        "medianAbsolutePercentageError": 4.717115128181796,
+        "within5Percent": 0.5297619047619048,
+        "within10Percent": 0.8069727891156463,
+        "within15Percent": 0.9124149659863946,
+        "medianSignedPercentageError": 0.10966006366081074,
+        "bandCoverage": 0.8180272108843537
       },
       "ensemble": {
         "tested": 1176,
         "estimated": 1176,
-        "meanAbsoluteError": 6502384,
-        "medianAbsoluteError": 3819641,
-        "medianAbsolutePercentageError": 4.98867431327122,
-        "within5Percent": 0.5017006802721088,
-        "within10Percent": 0.782312925170068,
-        "within15Percent": 0.9081632653061225,
-        "medianSignedPercentageError": -0.4740992906801985,
-        "bandCoverage": 0.8596938775510204
+        "meanAbsoluteError": 6542926,
+        "medianAbsoluteError": 3835905,
+        "medianAbsolutePercentageError": 5.0974082526752085,
+        "within5Percent": 0.4923469387755102,
+        "within10Percent": 0.7848639455782312,
+        "within15Percent": 0.9098639455782312,
+        "medianSignedPercentageError": -0.49127661227389663,
+        "bandCoverage": 0.8579931972789115
       }
     },
     "2026-04": {
@@ -412,26 +434,26 @@
       "gbm": {
         "tested": 1206,
         "estimated": 1206,
-        "meanAbsoluteError": 6003249,
-        "medianAbsoluteError": 3859612,
-        "medianAbsolutePercentageError": 5.012017002082768,
-        "within5Percent": 0.49917081260364843,
-        "within10Percent": 0.7943615257048093,
-        "within15Percent": 0.912106135986733,
-        "medianSignedPercentageError": 1.4807643873189713,
-        "bandCoverage": 0.7985074626865671
+        "meanAbsoluteError": 6040641,
+        "medianAbsoluteError": 3799342,
+        "medianAbsolutePercentageError": 5.060098379786477,
+        "within5Percent": 0.49502487562189057,
+        "within10Percent": 0.7935323383084577,
+        "within15Percent": 0.9137645107794361,
+        "medianSignedPercentageError": 1.4807908082043428,
+        "bandCoverage": 0.8109452736318408
       },
       "ensemble": {
         "tested": 1206,
         "estimated": 1206,
-        "meanAbsoluteError": 6280164,
-        "medianAbsoluteError": 3994002,
-        "medianAbsolutePercentageError": 4.984645775628195,
-        "within5Percent": 0.5016583747927031,
-        "within10Percent": 0.7777777777777778,
-        "within15Percent": 0.8988391376451078,
-        "medianSignedPercentageError": 1.0401635130339253,
-        "bandCoverage": 0.8524046434494196
+        "meanAbsoluteError": 6296383,
+        "medianAbsoluteError": 3968995,
+        "medianAbsolutePercentageError": 5.040532919565112,
+        "within5Percent": 0.49834162520729686,
+        "within10Percent": 0.7728026533996684,
+        "within15Percent": 0.9038142620232172,
+        "medianSignedPercentageError": 1.1108285065323815,
+        "bandCoverage": 0.8499170812603648
       }
     },
     "2026-07": {
@@ -450,26 +472,26 @@
       "gbm": {
         "tested": 1248,
         "estimated": 1248,
-        "meanAbsoluteError": 6429286,
-        "medianAbsoluteError": 3910435,
-        "medianAbsolutePercentageError": 5.294316212963399,
-        "within5Percent": 0.47275641025641024,
-        "within10Percent": 0.7788461538461539,
-        "within15Percent": 0.9046474358974359,
-        "medianSignedPercentageError": 1.6917804622429706,
-        "bandCoverage": 0.7708333333333334
+        "meanAbsoluteError": 6480858,
+        "medianAbsoluteError": 3850575,
+        "medianAbsolutePercentageError": 5.302945488575222,
+        "within5Percent": 0.4735576923076923,
+        "within10Percent": 0.7780448717948718,
+        "within15Percent": 0.8998397435897436,
+        "medianSignedPercentageError": 1.4699607181542844,
+        "bandCoverage": 0.7772435897435898
       },
       "ensemble": {
         "tested": 1248,
         "estimated": 1248,
-        "meanAbsoluteError": 6629767,
-        "medianAbsoluteError": 3984314,
-        "medianAbsolutePercentageError": 5.319920257516859,
+        "meanAbsoluteError": 6636313,
+        "medianAbsoluteError": 3906459,
+        "medianAbsolutePercentageError": 5.293722921799217,
         "within5Percent": 0.47836538461538464,
-        "within10Percent": 0.7580128205128205,
-        "within15Percent": 0.8942307692307693,
-        "medianSignedPercentageError": 0.7458396430136478,
-        "bandCoverage": 0.8221153846153846
+        "within10Percent": 0.7588141025641025,
+        "within15Percent": 0.8950320512820513,
+        "medianSignedPercentageError": 0.6738554375318935,
+        "bandCoverage": 0.8205128205128205
       }
     }
   },
@@ -490,26 +512,26 @@
       "gbm": {
         "tested": 791,
         "estimated": 791,
-        "meanAbsoluteError": 8131436,
-        "medianAbsoluteError": 4797965,
-        "medianAbsolutePercentageError": 6.618782494521566,
-        "within5Percent": 0.37041719342604296,
-        "within10Percent": 0.6510745891276865,
-        "within15Percent": 0.8192161820480405,
-        "medianSignedPercentageError": 0.2895302243489256,
-        "bandCoverage": 0.6675094816687737
+        "meanAbsoluteError": 8191865,
+        "medianAbsoluteError": 4887974,
+        "medianAbsolutePercentageError": 6.839027392451623,
+        "within5Percent": 0.3843236409608091,
+        "within10Percent": 0.6586599241466498,
+        "within15Percent": 0.8230088495575221,
+        "medianSignedPercentageError": 0.14668506602561207,
+        "bandCoverage": 0.6637168141592921
       },
       "ensemble": {
         "tested": 791,
         "estimated": 791,
-        "meanAbsoluteError": 8597101,
-        "medianAbsoluteError": 4971379,
-        "medianAbsolutePercentageError": 6.846850790894636,
-        "within5Percent": 0.3805309734513274,
-        "within10Percent": 0.6523388116308471,
-        "within15Percent": 0.8128950695322377,
-        "medianSignedPercentageError": -0.22013444475451655,
-        "bandCoverage": 0.786346396965866
+        "meanAbsoluteError": 8634418,
+        "medianAbsoluteError": 4872369,
+        "medianAbsolutePercentageError": 6.672173142264694,
+        "within5Percent": 0.3780025284450063,
+        "within10Percent": 0.6460176991150443,
+        "within15Percent": 0.8141592920353983,
+        "medianSignedPercentageError": -0.23827495139906352,
+        "bandCoverage": 0.7838179519595448
       }
     },
     "102": {
@@ -528,26 +550,26 @@
       "gbm": {
         "tested": 126,
         "estimated": 126,
-        "meanAbsoluteError": 6846480,
-        "medianAbsoluteError": 4951912,
-        "medianAbsolutePercentageError": 6.205880086083646,
+        "meanAbsoluteError": 6905482,
+        "medianAbsoluteError": 5278437,
+        "medianAbsolutePercentageError": 6.569435304802733,
         "within5Percent": 0.4365079365079365,
         "within10Percent": 0.7063492063492064,
         "within15Percent": 0.9126984126984127,
-        "medianSignedPercentageError": 3.6833281388866195,
-        "bandCoverage": 0.7698412698412699
+        "medianSignedPercentageError": 3.835420631563153,
+        "bandCoverage": 0.7619047619047619
       },
       "ensemble": {
         "tested": 126,
         "estimated": 126,
-        "meanAbsoluteError": 6671759,
-        "medianAbsoluteError": 3833582,
-        "medianAbsolutePercentageError": 5.082012674483185,
-        "within5Percent": 0.5,
-        "within10Percent": 0.7380952380952381,
-        "within15Percent": 0.9126984126984127,
-        "medianSignedPercentageError": 2.9333651084213868,
-        "bandCoverage": 0.7936507936507936
+        "meanAbsoluteError": 6777958,
+        "medianAbsoluteError": 3796325,
+        "medianAbsolutePercentageError": 5.155659500390463,
+        "within5Percent": 0.49206349206349204,
+        "within10Percent": 0.746031746031746,
+        "within15Percent": 0.9047619047619048,
+        "medianSignedPercentageError": 2.9824573049782224,
+        "bandCoverage": 0.8015873015873016
       }
     },
     "103": {
@@ -566,25 +588,25 @@
       "gbm": {
         "tested": 120,
         "estimated": 120,
-        "meanAbsoluteError": 6957439,
-        "medianAbsoluteError": 5982324,
-        "medianAbsolutePercentageError": 6.9009427482816665,
-        "within5Percent": 0.39166666666666666,
-        "within10Percent": 0.625,
-        "within15Percent": 0.8333333333333334,
-        "medianSignedPercentageError": 1.4808541119791228,
-        "bandCoverage": 0.625
+        "meanAbsoluteError": 7016691,
+        "medianAbsoluteError": 5996497,
+        "medianAbsolutePercentageError": 7.419927695065136,
+        "within5Percent": 0.35,
+        "within10Percent": 0.6416666666666667,
+        "within15Percent": 0.825,
+        "medianSignedPercentageError": 1.6770428643309307,
+        "bandCoverage": 0.6416666666666667
       },
       "ensemble": {
         "tested": 120,
         "estimated": 120,
-        "meanAbsoluteError": 7427083,
-        "medianAbsoluteError": 6085962,
-        "medianAbsolutePercentageError": 7.87830794787487,
-        "within5Percent": 0.3333333333333333,
+        "meanAbsoluteError": 7438416,
+        "medianAbsoluteError": 6276378,
+        "medianAbsolutePercentageError": 7.812342518956943,
+        "within5Percent": 0.30833333333333335,
         "within10Percent": 0.6333333333333333,
         "within15Percent": 0.8083333333333333,
-        "medianSignedPercentageError": 0.3093380417374031,
+        "medianSignedPercentageError": 0.6188638367369343,
         "bandCoverage": 0.825
       }
     },
@@ -604,25 +626,25 @@
       "gbm": {
         "tested": 550,
         "estimated": 550,
-        "meanAbsoluteError": 6143659,
-        "medianAbsoluteError": 4297375,
-        "medianAbsolutePercentageError": 5.989862645561784,
-        "within5Percent": 0.4109090909090909,
+        "meanAbsoluteError": 6072200,
+        "medianAbsoluteError": 4257429,
+        "medianAbsolutePercentageError": 6.112119572873725,
+        "within5Percent": 0.41818181818181815,
         "within10Percent": 0.7436363636363637,
-        "within15Percent": 0.8909090909090909,
-        "medianSignedPercentageError": 1.0393717836651184,
-        "bandCoverage": 0.7472727272727273
+        "within15Percent": 0.8927272727272727,
+        "medianSignedPercentageError": 1.3190782027696848,
+        "bandCoverage": 0.7636363636363637
       },
       "ensemble": {
         "tested": 550,
         "estimated": 550,
-        "meanAbsoluteError": 5866277,
-        "medianAbsoluteError": 4108061,
-        "medianAbsolutePercentageError": 5.80200613358721,
-        "within5Percent": 0.44727272727272727,
-        "within10Percent": 0.7636363636363637,
-        "within15Percent": 0.9018181818181819,
-        "medianSignedPercentageError": 0.39248676052775655,
+        "meanAbsoluteError": 5842350,
+        "medianAbsoluteError": 4175054,
+        "medianAbsolutePercentageError": 5.748681123122303,
+        "within5Percent": 0.44181818181818183,
+        "within10Percent": 0.7545454545454545,
+        "within15Percent": 0.9036363636363637,
+        "medianSignedPercentageError": 0.41632635006721774,
         "bandCoverage": 0.8163636363636364
       }
     },
@@ -642,26 +664,26 @@
       "gbm": {
         "tested": 1003,
         "estimated": 1003,
-        "meanAbsoluteError": 6591363,
-        "medianAbsoluteError": 4287297,
-        "medianAbsolutePercentageError": 6.151483939229239,
-        "within5Percent": 0.4307078763708873,
+        "meanAbsoluteError": 6603769,
+        "medianAbsoluteError": 4244710,
+        "medianAbsolutePercentageError": 6.175495744027546,
+        "within5Percent": 0.42971086739780656,
         "within10Percent": 0.7148554336989033,
-        "within15Percent": 0.872382851445663,
-        "medianSignedPercentageError": -0.2892914132302876,
-        "bandCoverage": 0.7168494516450648
+        "within15Percent": 0.8733798604187437,
+        "medianSignedPercentageError": -0.40959851824004306,
+        "bandCoverage": 0.7238285144566301
       },
       "ensemble": {
         "tested": 1003,
         "estimated": 1003,
-        "meanAbsoluteError": 6633514,
-        "medianAbsoluteError": 4198055,
-        "medianAbsolutePercentageError": 5.936208348172866,
-        "within5Percent": 0.42572283150548357,
-        "within10Percent": 0.7228315054835494,
-        "within15Percent": 0.872382851445663,
-        "medianSignedPercentageError": -0.780704647635772,
-        "bandCoverage": 0.7906281156530409
+        "meanAbsoluteError": 6629558,
+        "medianAbsoluteError": 4180789,
+        "medianAbsolutePercentageError": 5.941937273031579,
+        "within5Percent": 0.4307078763708873,
+        "within10Percent": 0.7178464606181456,
+        "within15Percent": 0.8753738783649053,
+        "medianSignedPercentageError": -0.6468978532174244,
+        "bandCoverage": 0.7816550348953141
       }
     },
     "107": {
@@ -680,26 +702,26 @@
       "gbm": {
         "tested": 419,
         "estimated": 419,
-        "meanAbsoluteError": 7435363,
-        "medianAbsoluteError": 4200206,
-        "medianAbsolutePercentageError": 5.915334606506876,
-        "within5Percent": 0.4439140811455847,
-        "within10Percent": 0.7613365155131265,
+        "meanAbsoluteError": 7549343,
+        "medianAbsoluteError": 4323648,
+        "medianAbsolutePercentageError": 5.685515835845725,
+        "within5Percent": 0.4343675417661098,
+        "within10Percent": 0.7517899761336515,
         "within15Percent": 0.883054892601432,
-        "medianSignedPercentageError": -0.667597607419784,
-        "bandCoverage": 0.7494033412887828
+        "medianSignedPercentageError": -1.1656616072228427,
+        "bandCoverage": 0.7446300715990454
       },
       "ensemble": {
         "tested": 419,
         "estimated": 419,
-        "meanAbsoluteError": 7542262,
-        "medianAbsoluteError": 4703045,
-        "medianAbsolutePercentageError": 6.022454116446297,
-        "within5Percent": 0.39856801909307876,
-        "within10Percent": 0.7231503579952268,
+        "meanAbsoluteError": 7607326,
+        "medianAbsoluteError": 4699876,
+        "medianAbsolutePercentageError": 6.035785004893295,
+        "within5Percent": 0.3818615751789976,
+        "within10Percent": 0.7279236276849642,
         "within15Percent": 0.8711217183770883,
-        "medianSignedPercentageError": -1.0414643635787462,
-        "bandCoverage": 0.8114558472553699
+        "medianSignedPercentageError": -1.248135297750855,
+        "bandCoverage": 0.8090692124105012
       }
     },
     "108": {
@@ -718,26 +740,26 @@
       "gbm": {
         "tested": 565,
         "estimated": 565,
-        "meanAbsoluteError": 7323924,
-        "medianAbsoluteError": 4197178,
-        "medianAbsolutePercentageError": 5.623595873648796,
-        "within5Percent": 0.4389380530973451,
-        "within10Percent": 0.7451327433628319,
-        "within15Percent": 0.8654867256637168,
-        "medianSignedPercentageError": -0.6940997298964486,
-        "bandCoverage": 0.7539823008849558
+        "meanAbsoluteError": 7351999,
+        "medianAbsoluteError": 4189458,
+        "medianAbsolutePercentageError": 5.533554498502676,
+        "within5Percent": 0.44601769911504424,
+        "within10Percent": 0.7433628318584071,
+        "within15Percent": 0.8619469026548673,
+        "medianSignedPercentageError": -0.6475873067570067,
+        "bandCoverage": 0.7610619469026548
       },
       "ensemble": {
         "tested": 565,
         "estimated": 565,
-        "meanAbsoluteError": 8103916,
-        "medianAbsoluteError": 4454946,
-        "medianAbsolutePercentageError": 6.160736569639216,
-        "within5Percent": 0.40707964601769914,
-        "within10Percent": 0.6973451327433628,
-        "within15Percent": 0.8371681415929203,
-        "medianSignedPercentageError": -0.7026653569400708,
-        "bandCoverage": 0.7946902654867256
+        "meanAbsoluteError": 8105180,
+        "medianAbsoluteError": 4519961,
+        "medianAbsolutePercentageError": 6.091580246892004,
+        "within5Percent": 0.40530973451327434,
+        "within10Percent": 0.7061946902654868,
+        "within15Percent": 0.8477876106194691,
+        "medianSignedPercentageError": -0.66915583960267,
+        "bandCoverage": 0.8
       }
     },
     "109": {
@@ -756,26 +778,26 @@
       "gbm": {
         "tested": 424,
         "estimated": 424,
-        "meanAbsoluteError": 5651222,
-        "medianAbsoluteError": 3053198,
-        "medianAbsolutePercentageError": 4.401899989224452,
-        "within5Percent": 0.5448113207547169,
+        "meanAbsoluteError": 5608884,
+        "medianAbsoluteError": 3016332,
+        "medianAbsolutePercentageError": 4.337068027083452,
+        "within5Percent": 0.5589622641509434,
         "within10Percent": 0.8254716981132075,
-        "within15Percent": 0.9268867924528302,
-        "medianSignedPercentageError": 0.924917937478884,
-        "bandCoverage": 0.8490566037735849
+        "within15Percent": 0.9292452830188679,
+        "medianSignedPercentageError": 0.9546665194583834,
+        "bandCoverage": 0.8584905660377359
       },
       "ensemble": {
         "tested": 424,
         "estimated": 424,
-        "meanAbsoluteError": 6172057,
-        "medianAbsoluteError": 3422322,
-        "medianAbsolutePercentageError": 5.123569057518017,
-        "within5Percent": 0.49292452830188677,
-        "within10Percent": 0.7712264150943396,
+        "meanAbsoluteError": 6125779,
+        "medianAbsoluteError": 3425847,
+        "medianAbsolutePercentageError": 5.313073511814299,
+        "within5Percent": 0.47877358490566035,
+        "within10Percent": 0.7806603773584906,
         "within15Percent": 0.9198113207547169,
-        "medianSignedPercentageError": 0.17813605344124495,
-        "bandCoverage": 0.8561320754716981
+        "medianSignedPercentageError": 0.0940681002976639,
+        "bandCoverage": 0.8632075471698113
       }
     },
     "110": {
@@ -794,26 +816,26 @@
       "gbm": {
         "tested": 585,
         "estimated": 585,
-        "meanAbsoluteError": 5198557,
-        "medianAbsoluteError": 3342194,
-        "medianAbsolutePercentageError": 4.6391548166550365,
-        "within5Percent": 0.535042735042735,
-        "within10Percent": 0.8341880341880342,
-        "within15Percent": 0.9264957264957265,
-        "medianSignedPercentageError": 0.24030312515340352,
-        "bandCoverage": 0.8512820512820513
+        "meanAbsoluteError": 5190195,
+        "medianAbsoluteError": 3317543,
+        "medianAbsolutePercentageError": 4.669320593317861,
+        "within5Percent": 0.5521367521367522,
+        "within10Percent": 0.8376068376068376,
+        "within15Percent": 0.9230769230769231,
+        "medianSignedPercentageError": -0.06508024446030951,
+        "bandCoverage": 0.8564102564102564
       },
       "ensemble": {
         "tested": 585,
         "estimated": 585,
-        "meanAbsoluteError": 5006214,
-        "medianAbsoluteError": 3184899,
-        "medianAbsolutePercentageError": 4.344784606611347,
-        "within5Percent": 0.5504273504273505,
-        "within10Percent": 0.8239316239316239,
-        "within15Percent": 0.9299145299145299,
-        "medianSignedPercentageError": -0.1815089530966649,
-        "bandCoverage": 0.8700854700854701
+        "meanAbsoluteError": 5005245,
+        "medianAbsoluteError": 3204724,
+        "medianAbsolutePercentageError": 4.3224375696572555,
+        "within5Percent": 0.558974358974359,
+        "within10Percent": 0.8256410256410256,
+        "within15Percent": 0.935042735042735,
+        "medianSignedPercentageError": -0.1824188890884089,
+        "bandCoverage": 0.864957264957265
       }
     },
     "111": {
@@ -832,25 +854,25 @@
       "gbm": {
         "tested": 402,
         "estimated": 402,
-        "meanAbsoluteError": 3611657,
-        "medianAbsoluteError": 2481968,
-        "medianAbsolutePercentageError": 4.289959596263223,
-        "within5Percent": 0.5696517412935324,
-        "within10Percent": 0.8407960199004975,
-        "within15Percent": 0.9402985074626866,
-        "medianSignedPercentageError": 1.0840774436430456,
-        "bandCoverage": 0.8582089552238806
+        "meanAbsoluteError": 3582044,
+        "medianAbsoluteError": 2530251,
+        "medianAbsolutePercentageError": 4.327869534533235,
+        "within5Percent": 0.5447761194029851,
+        "within10Percent": 0.8482587064676617,
+        "within15Percent": 0.945273631840796,
+        "medianSignedPercentageError": 1.0184082372830163,
+        "bandCoverage": 0.8532338308457711
       },
       "ensemble": {
         "tested": 402,
         "estimated": 402,
-        "meanAbsoluteError": 3730095,
-        "medianAbsoluteError": 2492805,
-        "medianAbsolutePercentageError": 4.442069206679863,
-        "within5Percent": 0.5572139303482587,
+        "meanAbsoluteError": 3690629,
+        "medianAbsoluteError": 2559421,
+        "medianAbsolutePercentageError": 4.390515676450812,
+        "within5Percent": 0.5522388059701493,
         "within10Percent": 0.8383084577114428,
-        "within15Percent": 0.917910447761194,
-        "medianSignedPercentageError": 0.725765013963054,
+        "within15Percent": 0.9253731343283582,
+        "medianSignedPercentageError": 0.5639480097751248,
         "bandCoverage": 0.8557213930348259
       }
     },
@@ -870,26 +892,26 @@
       "gbm": {
         "tested": 693,
         "estimated": 693,
-        "meanAbsoluteError": 5069433,
-        "medianAbsoluteError": 3212452,
-        "medianAbsolutePercentageError": 4.483091980779974,
-        "within5Percent": 0.5627705627705628,
-        "within10Percent": 0.8441558441558441,
-        "within15Percent": 0.9422799422799423,
-        "medianSignedPercentageError": 0.5928489150224483,
-        "bandCoverage": 0.847041847041847
+        "meanAbsoluteError": 5037108,
+        "medianAbsoluteError": 3170437,
+        "medianAbsolutePercentageError": 4.266018862327005,
+        "within5Percent": 0.5613275613275613,
+        "within10Percent": 0.8455988455988456,
+        "within15Percent": 0.9437229437229437,
+        "medianSignedPercentageError": 0.5598514587874956,
+        "bandCoverage": 0.8455988455988456
       },
       "ensemble": {
         "tested": 693,
         "estimated": 693,
-        "meanAbsoluteError": 5330466,
-        "medianAbsoluteError": 3147155,
-        "medianAbsolutePercentageError": 4.406521429800197,
-        "within5Percent": 0.5627705627705628,
-        "within10Percent": 0.8427128427128427,
-        "within15Percent": 0.9321789321789322,
-        "medianSignedPercentageError": 0.20724703368557276,
-        "bandCoverage": 0.8556998556998557
+        "meanAbsoluteError": 5325876,
+        "medianAbsoluteError": 3248982,
+        "medianAbsolutePercentageError": 4.377623873622775,
+        "within5Percent": 0.556998556998557,
+        "within10Percent": 0.8398268398268398,
+        "within15Percent": 0.9336219336219336,
+        "medianSignedPercentageError": 0.2290277727389365,
+        "bandCoverage": 0.86002886002886
       }
     },
     "113": {
@@ -908,26 +930,26 @@
       "gbm": {
         "tested": 319,
         "estimated": 319,
-        "meanAbsoluteError": 4722468,
-        "medianAbsoluteError": 3107295,
-        "medianAbsolutePercentageError": 4.170171645929545,
-        "within5Percent": 0.5768025078369906,
-        "within10Percent": 0.8620689655172413,
-        "within15Percent": 0.9623824451410659,
-        "medianSignedPercentageError": 2.039075645959441,
-        "bandCoverage": 0.8808777429467085
+        "meanAbsoluteError": 4798882,
+        "medianAbsoluteError": 3335294,
+        "medianAbsolutePercentageError": 4.372233629933527,
+        "within5Percent": 0.5736677115987461,
+        "within10Percent": 0.8589341692789969,
+        "within15Percent": 0.9561128526645768,
+        "medianSignedPercentageError": 2.0215787359129553,
+        "bandCoverage": 0.877742946708464
       },
       "ensemble": {
         "tested": 319,
         "estimated": 319,
-        "meanAbsoluteError": 4823957,
-        "medianAbsoluteError": 3058782,
-        "medianAbsolutePercentageError": 4.014096324082312,
-        "within5Percent": 0.5987460815047022,
-        "within10Percent": 0.8495297805642633,
-        "within15Percent": 0.9592476489028213,
-        "medianSignedPercentageError": 0.9312549565636036,
-        "bandCoverage": 0.8871473354231975
+        "meanAbsoluteError": 4854180,
+        "medianAbsoluteError": 3161922,
+        "medianAbsolutePercentageError": 4.070325378978833,
+        "within5Percent": 0.5830721003134797,
+        "within10Percent": 0.8463949843260188,
+        "within15Percent": 0.9623824451410659,
+        "medianSignedPercentageError": 0.8225407449835387,
+        "bandCoverage": 0.8840125391849529
       }
     },
     "170": {
@@ -946,26 +968,26 @@
       "gbm": {
         "tested": 197,
         "estimated": 197,
-        "meanAbsoluteError": 12369348,
-        "medianAbsoluteError": 7310444,
-        "medianAbsolutePercentageError": 6.994039947973738,
-        "within5Percent": 0.37055837563451777,
+        "meanAbsoluteError": 12362862,
+        "medianAbsoluteError": 7508802,
+        "medianAbsolutePercentageError": 6.918069757527211,
+        "within5Percent": 0.3756345177664975,
         "within10Percent": 0.6294416243654822,
-        "within15Percent": 0.8223350253807107,
-        "medianSignedPercentageError": -1.2278184012378712,
-        "bandCoverage": 0.6345177664974619
+        "within15Percent": 0.8324873096446701,
+        "medianSignedPercentageError": -1.5153496086503173,
+        "bandCoverage": 0.6446700507614214
       },
       "ensemble": {
         "tested": 197,
         "estimated": 197,
-        "meanAbsoluteError": 13038650,
-        "medianAbsoluteError": 8599001,
-        "medianAbsolutePercentageError": 7.504796753492486,
-        "within5Percent": 0.3299492385786802,
-        "within10Percent": 0.6243654822335025,
-        "within15Percent": 0.7715736040609137,
-        "medianSignedPercentageError": -2.3119396745476766,
-        "bandCoverage": 0.7868020304568528
+        "meanAbsoluteError": 13053475,
+        "medianAbsoluteError": 8535107,
+        "medianAbsolutePercentageError": 7.8653110947860885,
+        "within5Percent": 0.34517766497461927,
+        "within10Percent": 0.6192893401015228,
+        "within15Percent": 0.7766497461928934,
+        "medianSignedPercentageError": -2.6459471845023947,
+        "bandCoverage": 0.7969543147208121
       }
     },
     "200": {
@@ -984,26 +1006,26 @@
       "gbm": {
         "tested": 883,
         "estimated": 883,
-        "meanAbsoluteError": 6903529,
-        "medianAbsoluteError": 4109229,
-        "medianAbsolutePercentageError": 5.535297226956306,
+        "meanAbsoluteError": 7022399,
+        "medianAbsoluteError": 4241887,
+        "medianAbsolutePercentageError": 5.627413207491652,
         "within5Percent": 0.45300113250283125,
-        "within10Percent": 0.7723669309173273,
-        "within15Percent": 0.9014722536806342,
-        "medianSignedPercentageError": 0.6850602098936086,
-        "bandCoverage": 0.7848244620611552
+        "within10Percent": 0.7610419026047565,
+        "within15Percent": 0.8958097395243488,
+        "medianSignedPercentageError": 0.7858227465764435,
+        "bandCoverage": 0.7814269535673839
       },
       "ensemble": {
         "tested": 883,
         "estimated": 883,
-        "meanAbsoluteError": 7204559,
-        "medianAbsoluteError": 4716892,
-        "medianAbsolutePercentageError": 6.206046247911885,
-        "within5Percent": 0.4099660249150623,
-        "within10Percent": 0.7327293318233296,
-        "within15Percent": 0.8958097395243488,
-        "medianSignedPercentageError": -0.09115293175234149,
-        "bandCoverage": 0.8482446206115515
+        "meanAbsoluteError": 7233393,
+        "medianAbsoluteError": 4679635,
+        "medianAbsolutePercentageError": 6.1904760609836975,
+        "within5Percent": 0.4144960362400906,
+        "within10Percent": 0.7315968289920725,
+        "within15Percent": 0.8969422423556059,
+        "medianSignedPercentageError": -0.14499181889814408,
+        "bandCoverage": 0.8459796149490374
       }
     },
     "201": {
@@ -1022,26 +1044,26 @@
       "gbm": {
         "tested": 602,
         "estimated": 602,
-        "meanAbsoluteError": 5396525,
-        "medianAbsoluteError": 3764507,
-        "medianAbsolutePercentageError": 4.540966231858922,
-        "within5Percent": 0.5332225913621262,
-        "within10Percent": 0.8289036544850499,
+        "meanAbsoluteError": 5385362,
+        "medianAbsoluteError": 3743168,
+        "medianAbsolutePercentageError": 4.46691318384177,
+        "within5Percent": 0.5465116279069767,
+        "within10Percent": 0.8272425249169435,
         "within15Percent": 0.9601328903654485,
-        "medianSignedPercentageError": 2.1985221337985097,
+        "medianSignedPercentageError": 2.1201582618049626,
         "bandCoverage": 0.8571428571428571
       },
       "ensemble": {
         "tested": 602,
         "estimated": 602,
-        "meanAbsoluteError": 5168250,
-        "medianAbsoluteError": 3602283,
-        "medianAbsolutePercentageError": 4.32340604184361,
-        "within5Percent": 0.5647840531561462,
-        "within10Percent": 0.8504983388704319,
+        "meanAbsoluteError": 5160665,
+        "medianAbsoluteError": 3605423,
+        "medianAbsolutePercentageError": 4.270874254263536,
+        "within5Percent": 0.5730897009966778,
+        "within10Percent": 0.8521594684385382,
         "within15Percent": 0.9651162790697675,
-        "medianSignedPercentageError": 0.8184072136809979,
-        "bandCoverage": 0.8903654485049833
+        "medianSignedPercentageError": 0.9360650501289455,
+        "bandCoverage": 0.8853820598006644
       }
     },
     "203": {
@@ -1060,26 +1082,26 @@
       "gbm": {
         "tested": 293,
         "estimated": 293,
-        "meanAbsoluteError": 6400491,
-        "medianAbsoluteError": 4166576,
-        "medianAbsolutePercentageError": 4.277217517055835,
-        "within5Percent": 0.5494880546075085,
+        "meanAbsoluteError": 6432476,
+        "medianAbsoluteError": 4061445,
+        "medianAbsolutePercentageError": 4.43185887360415,
+        "within5Percent": 0.5597269624573379,
         "within10Percent": 0.8532423208191127,
-        "within15Percent": 0.9488054607508533,
-        "medianSignedPercentageError": 1.7738585069262909,
+        "within15Percent": 0.9453924914675768,
+        "medianSignedPercentageError": 1.6753053889994614,
         "bandCoverage": 0.8668941979522184
       },
       "ensemble": {
         "tested": 293,
         "estimated": 293,
-        "meanAbsoluteError": 6473913,
-        "medianAbsoluteError": 3963577,
-        "medianAbsolutePercentageError": 3.9742145939784876,
-        "within5Percent": 0.5631399317406144,
+        "meanAbsoluteError": 6484351,
+        "medianAbsoluteError": 3861898,
+        "medianAbsolutePercentageError": 4.14124380268145,
+        "within5Percent": 0.5699658703071673,
         "within10Percent": 0.8361774744027304,
-        "within15Percent": 0.9488054607508533,
-        "medianSignedPercentageError": 0.5120523509391495,
-        "bandCoverage": 0.863481228668942
+        "within15Percent": 0.9453924914675768,
+        "medianSignedPercentageError": 0.42484461728902095,
+        "bandCoverage": 0.8668941979522184
       }
     },
     "210": {
@@ -1098,26 +1120,26 @@
       "gbm": {
         "tested": 927,
         "estimated": 927,
-        "meanAbsoluteError": 8196869,
-        "medianAbsoluteError": 4684735,
-        "medianAbsolutePercentageError": 4.9926403994747774,
-        "within5Percent": 0.5005393743257821,
-        "within10Percent": 0.790722761596548,
-        "within15Percent": 0.9158576051779935,
-        "medianSignedPercentageError": 0.7083780948751062,
-        "bandCoverage": 0.7971952535059331
+        "meanAbsoluteError": 8186394,
+        "medianAbsoluteError": 4787623,
+        "medianAbsolutePercentageError": 4.873812967457708,
+        "within5Percent": 0.5134843581445523,
+        "within10Percent": 0.7864077669902912,
+        "within15Percent": 0.9147788565264293,
+        "medianSignedPercentageError": 0.5837113268539935,
+        "bandCoverage": 0.7874865156418555
       },
       "ensemble": {
         "tested": 927,
         "estimated": 927,
-        "meanAbsoluteError": 8969716,
-        "medianAbsoluteError": 5027515,
-        "medianAbsolutePercentageError": 5.489381367137764,
-        "within5Percent": 0.45738942826321466,
-        "within10Percent": 0.7464940668824164,
+        "meanAbsoluteError": 8961937,
+        "medianAbsoluteError": 5060817,
+        "medianAbsolutePercentageError": 5.458773109281342,
+        "within5Percent": 0.4563106796116505,
+        "within10Percent": 0.756202804746494,
         "within15Percent": 0.8964401294498382,
-        "medianSignedPercentageError": 0.1805647152449297,
-        "bandCoverage": 0.8241639697950378
+        "medianSignedPercentageError": 0.14102843651610503,
+        "bandCoverage": 0.8220064724919094
       }
     },
     "220": {
@@ -1136,26 +1158,26 @@
       "gbm": {
         "tested": 723,
         "estimated": 723,
-        "meanAbsoluteError": 6721219,
-        "medianAbsoluteError": 3975993,
-        "medianAbsolutePercentageError": 5.472092613577256,
-        "within5Percent": 0.46196403872752423,
-        "within10Percent": 0.7510373443983402,
-        "within15Percent": 0.8865836791147994,
-        "medianSignedPercentageError": -0.23128500509093353,
-        "bandCoverage": 0.7676348547717843
+        "meanAbsoluteError": 6774733,
+        "medianAbsoluteError": 3957460,
+        "medianAbsolutePercentageError": 5.636760906891596,
+        "within5Percent": 0.44951590594744123,
+        "within10Percent": 0.7565698478561549,
+        "within15Percent": 0.8879668049792531,
+        "medianSignedPercentageError": -0.40772681153208423,
+        "bandCoverage": 0.7704011065006916
       },
       "ensemble": {
         "tested": 723,
         "estimated": 723,
-        "meanAbsoluteError": 7434815,
-        "medianAbsoluteError": 4382698,
-        "medianAbsolutePercentageError": 6.068774833944256,
-        "within5Percent": 0.4218533886583679,
-        "within10Percent": 0.7275242047026279,
+        "meanAbsoluteError": 7434430,
+        "medianAbsoluteError": 4430408,
+        "medianAbsolutePercentageError": 5.882346736182656,
+        "within5Percent": 0.4190871369294606,
+        "within10Percent": 0.7178423236514523,
         "within15Percent": 0.8686030428769018,
-        "medianSignedPercentageError": -1.3476534068829304,
-        "bandCoverage": 0.8229598893499308
+        "medianSignedPercentageError": -1.2801587811661599,
+        "bandCoverage": 0.8215767634854771
       }
     },
     "221": {
@@ -1174,26 +1196,26 @@
       "gbm": {
         "tested": 1004,
         "estimated": 1004,
-        "meanAbsoluteError": 4611396,
-        "medianAbsoluteError": 2968536,
-        "medianAbsolutePercentageError": 4.104129551855314,
-        "within5Percent": 0.5786852589641435,
-        "within10Percent": 0.8715139442231076,
-        "within15Percent": 0.9621513944223108,
-        "medianSignedPercentageError": 2.2535941920119784,
-        "bandCoverage": 0.8904382470119522
+        "meanAbsoluteError": 4591823,
+        "medianAbsoluteError": 3066024,
+        "medianAbsolutePercentageError": 4.164697770018391,
+        "within5Percent": 0.5806772908366534,
+        "within10Percent": 0.8774900398406374,
+        "within15Percent": 0.9641434262948207,
+        "medianSignedPercentageError": 2.0550649136524783,
+        "bandCoverage": 0.9043824701195219
       },
       "ensemble": {
         "tested": 1004,
         "estimated": 1004,
-        "meanAbsoluteError": 4499069,
-        "medianAbsoluteError": 2772906,
-        "medianAbsolutePercentageError": 3.8452290598589514,
-        "within5Percent": 0.6274900398406374,
-        "within10Percent": 0.8585657370517928,
-        "within15Percent": 0.9601593625498008,
-        "medianSignedPercentageError": 1.1804217460693347,
-        "bandCoverage": 0.8735059760956175
+        "meanAbsoluteError": 4483852,
+        "medianAbsoluteError": 2806821,
+        "medianAbsolutePercentageError": 3.7482923626933737,
+        "within5Percent": 0.6125498007968128,
+        "within10Percent": 0.8675298804780877,
+        "within15Percent": 0.9621513944223108,
+        "medianSignedPercentageError": 1.0584291346170889,
+        "bandCoverage": 0.8754980079681275
       }
     },
     "225": {
@@ -1212,26 +1234,26 @@
       "gbm": {
         "tested": 189,
         "estimated": 189,
-        "meanAbsoluteError": 6306689,
-        "medianAbsoluteError": 4471328,
-        "medianAbsolutePercentageError": 4.744859570000496,
-        "within5Percent": 0.5291005291005291,
-        "within10Percent": 0.8677248677248677,
-        "within15Percent": 0.9629629629629629,
-        "medianSignedPercentageError": 2.2415665804480773,
-        "bandCoverage": 0.8783068783068783
+        "meanAbsoluteError": 6341799,
+        "medianAbsoluteError": 4494356,
+        "medianAbsolutePercentageError": 4.707557860884186,
+        "within5Percent": 0.5343915343915344,
+        "within10Percent": 0.8624338624338624,
+        "within15Percent": 0.9682539682539683,
+        "medianSignedPercentageError": 2.140701301697723,
+        "bandCoverage": 0.873015873015873
       },
       "ensemble": {
         "tested": 189,
         "estimated": 189,
-        "meanAbsoluteError": 6042301,
-        "medianAbsoluteError": 4411835,
-        "medianAbsolutePercentageError": 4.588242651773136,
+        "meanAbsoluteError": 6066325,
+        "medianAbsoluteError": 4132255,
+        "medianAbsolutePercentageError": 4.384504747317476,
         "within5Percent": 0.5608465608465608,
-        "within10Percent": 0.8783068783068783,
+        "within10Percent": 0.873015873015873,
         "within15Percent": 0.9629629629629629,
-        "medianSignedPercentageError": 1.8651213741154593,
-        "bandCoverage": 0.8783068783068783
+        "medianSignedPercentageError": 1.8109213646207964,
+        "bandCoverage": 0.873015873015873
       }
     },
     "270": {
@@ -1250,26 +1272,26 @@
       "gbm": {
         "tested": 484,
         "estimated": 484,
-        "meanAbsoluteError": 5736400,
-        "medianAbsoluteError": 3254314,
-        "medianAbsolutePercentageError": 4.21119321051499,
-        "within5Percent": 0.5909090909090909,
-        "within10Percent": 0.8512396694214877,
-        "within15Percent": 0.9318181818181818,
-        "medianSignedPercentageError": 1.2067028167403497,
-        "bandCoverage": 0.8677685950413223
+        "meanAbsoluteError": 5765156,
+        "medianAbsoluteError": 3388890,
+        "medianAbsolutePercentageError": 4.078038398452803,
+        "within5Percent": 0.6012396694214877,
+        "within10Percent": 0.8471074380165289,
+        "within15Percent": 0.9276859504132231,
+        "medianSignedPercentageError": 1.12250590406736,
+        "bandCoverage": 0.8698347107438017
       },
       "ensemble": {
         "tested": 484,
         "estimated": 484,
-        "meanAbsoluteError": 5997425,
-        "medianAbsoluteError": 3297130,
-        "medianAbsolutePercentageError": 4.264394694987338,
-        "within5Percent": 0.5888429752066116,
-        "within10Percent": 0.8202479338842975,
-        "within15Percent": 0.9214876033057852,
-        "medianSignedPercentageError": 1.0260992885404234,
-        "bandCoverage": 0.8533057851239669
+        "meanAbsoluteError": 6006532,
+        "medianAbsoluteError": 3254861,
+        "medianAbsolutePercentageError": 4.26865973064464,
+        "within5Percent": 0.5805785123966942,
+        "within10Percent": 0.8243801652892562,
+        "within15Percent": 0.9173553719008265,
+        "medianSignedPercentageError": 0.9063175546996666,
+        "bandCoverage": 0.8553719008264463
       }
     }
   },
@@ -1277,6 +1299,7 @@
     "Present-day revised Kaupskrá and index, not the data as known at each date.",
     "One fixed set of hyperparameters (not tuned on test quarters); only the number of trees is chosen on a time-based validation split inside each training window.",
     "No condition, renovation, floor or view features: neither model sees them.",
-    "Random forest, CatBoost and LightGBM were not run: no Python or native ML libraries on the build machine; this implementation is a plain histogram GBM."
+    "Random forest, CatBoost and LightGBM were not run: no Python or native ML libraries on the build machine; this implementation is a plain histogram GBM.",
+    "The trees value only postcodes they had training sales in; elsewhere the ensemble is the comparables alone."
   ]
 }

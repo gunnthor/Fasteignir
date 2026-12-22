@@ -6,10 +6,14 @@ import {
   sensitivity,
   LOOKBACKS,
   DEFAULT_LOOKBACK,
+  type Subject,
 } from "@/lib/analytics";
 import backtest from "@/data/evaluation/comparables.json";
 import adjusted from "@/data/evaluation/time-adjustment.json";
+import blended from "@/data/evaluation/gbm.json";
 import { timeIndexFor } from "@/lib/index-series";
+import { blendEstimate, pointFor } from "@/lib/valuation/blend";
+import { currentModel } from "@/lib/valuation/model-store";
 export async function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams,
     propertyId = p.get("propertyId") || undefined,
@@ -61,29 +65,61 @@ export async function GET(request: NextRequest) {
       lookback === DEFAULT_LOOKBACK
         ? await timeIndexFor(subject.type)
         : undefined;
-    const evidence = timeIndex
+    // The ensemble with the trained trees (D36) where the time-adjusted
+    // estimate applies; the comparables alone otherwise.
+    const model = timeIndex ? await currentModel() : null;
+    const point = model ? pointFor(rows, propertyId) : null;
+    const adjust = (e: ReturnType<typeof estimate>, s: Subject) =>
+      blendEstimate(e, s, { model, timeIndex, point, asOf });
+    const result = adjust(
+      estimate(rows, subject, asOf, { lookback, timeIndex, exclude }),
+      subject,
+    );
+    const evidence = result.blend
       ? {
-          ...adjusted.overall.index_adjusted,
+          ...blended.unpaired.ensemble,
           availability:
-            adjusted.overall.index_adjusted.estimated /
-            adjusted.overall.index_adjusted.tested,
+            blended.unpaired.ensemble.estimated /
+            blended.unpaired.ensemble.tested,
         }
-      : backtest.byLookback[
-          String(lookback) as keyof typeof backtest.byLookback
-        ];
+      : timeIndex
+        ? {
+            ...adjusted.overall.index_adjusted,
+            availability:
+              adjusted.overall.index_adjusted.estimated /
+              adjusted.overall.index_adjusted.tested,
+          }
+        : backtest.byLookback[
+            String(lookback) as keyof typeof backtest.byLookback
+          ];
     return NextResponse.json(
       {
-        ...estimate(rows, subject, asOf, { lookback, timeIndex, exclude }),
+        ...result,
         ...(p.get("sensitivity") === "1"
-          ? { scenarios: sensitivity(rows, subject, asOf, timeIndex) }
+          ? {
+              scenarios: sensitivity(rows, subject, asOf, timeIndex, adjust),
+            }
           : {}),
         backtest: {
-          quarters: timeIndex ? adjusted.quarters : backtest.quarters,
+          quarters: result.blend
+            ? blended.quarters
+            : timeIndex
+              ? adjusted.quarters
+              : backtest.quarters,
           tested: evidence.tested,
           medianAbsolutePercentageError: evidence.medianAbsolutePercentageError,
           within10Percent: evidence.within10Percent,
           bandCoverage: evidence.bandCoverage,
           availability: evidence.availability,
+          ...(result.blend
+            ? {
+                baseline: {
+                  medianAbsolutePercentageError:
+                    blended.paired.baseline.medianAbsolutePercentageError,
+                  within10Percent: blended.paired.baseline.within10Percent,
+                },
+              }
+            : {}),
         },
       },
       { headers: { "Cache-Control": "public, s-maxage=3600" } },

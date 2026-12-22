@@ -329,8 +329,7 @@ export default async function AdPage({ params }: Props) {
         notendum þessa vefs. Myndirnar eru birtar beint af vef auglýsandans og
         ekki afritaðar.
         {d ? ` Auglýsingasíðan var lesin ${date(d.fetchedAt)}.` : ""} Áætlað
-        verð er samanburðarmat úr þinglýstum sölum og þekkir ekki ástand
-        eignarinnar.
+        verð er reiknað úr þinglýstum sölum og þekkir ekki ástand eignarinnar.
       </p>
     </main>
   );

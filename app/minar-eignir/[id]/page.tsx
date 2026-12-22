@@ -238,7 +238,7 @@ export default async function MyPropertyPage({
         </table>
       </div>
       <p>
-        Áætlað verð er samanburðarmat úr þinglýstum sölum, ekki löggilt verðmat.
+        Áætlað verð er reiknað úr þinglýstum sölum, ekki löggilt verðmat.
         Nafnverðsbreyting er án verðbólgu, kostnaðar og endurbóta.{" "}
         {verdmat && (
           <Link className="primary-link" href={verdmat}>

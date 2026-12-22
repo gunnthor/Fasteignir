@@ -11,6 +11,7 @@ import type { Job } from "./runner";
 import { hagstofaJob } from "./sources/hagstofa";
 import { kaupskraJob, stadfangaskraJob } from "./sources/hms-jobs";
 import { valuationsJob } from "../valuation/jobs";
+import { valuationModelJob } from "../valuation/model-job";
 
 export const JOBS: Job[] = [
   listingsJob,
@@ -19,6 +20,7 @@ export const JOBS: Job[] = [
   kaupskraJob,
   confirmSalesJob,
   listingsMatchJob,
+  valuationModelJob,
   valuationsJob,
   qualityJob,
   hagstofaJob,

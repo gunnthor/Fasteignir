@@ -8,19 +8,20 @@ logging, watermarks committed in the same transaction as the data, dry runs
 (everything rolled back) and retries with backoff (5 min × 2^(attempt−1), up
 to `max_attempts`).
 
-| Job                        | Schedule               | Source                       | What it does                                                                                                                                     |
-| -------------------------- | ---------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `listings_sync`            | every 3 h              | configured listing providers | snapshot → `core.listings`, observations, price/status history, renovation claims, matching                                                      |
-| `listing_details`          | every 3 h              | fasteignir.visir.is pages    | photos, description, features, fastanúmer, fasteignamat of new/changed advertisements → `core.listing_details`; rematch; renovation claims (D31) |
-| `notifications_generate`   | every 3 h              | internal                     | listing events (also for saved searches, D21) + newly registered sales → `app.notifications`; instant emails and daily/weekly digests → outbox   |
-| `notifications_send`       | every 3 h              | internal                     | delivers the outbox (development: file `.notifications-dev/outbox.json`; live only with `NOTIFY_EMAIL_LIVE=1`, Resend key and the admin setting) |
-| `hms_stadfangaskra_import` | weekly                 | HMS Staðfangaskrá CSV        | parcels, addresses, points, aliases, buildings                                                                                                   |
-| `hms_kaupskra_import`      | daily                  | HMS Kaupskrá CSV             | raw versions → staging → transactions, units, assessments, buildings                                                                             |
-| `listings_confirm_sales`   | daily                  | core                         | `sold_confirmed` from a single registered sale in the window                                                                                     |
-| `valuations_refresh`       | daily                  | raw Kaupskrá + core          | comparable-sales estimates for advertised, owned and watched units → `analytics.property_valuations` (changes only; D20)                         |
-| `data_quality_checks`      | daily                  | core                         | 12 checks → `ops.data_quality_issues` (auto-resolve, accepted kept)                                                                              |
-| `listings_rematch`         | weekly                 | core                         | re-match all listings not reviewed by hand                                                                                                       |
-| `hagstofa_indices`         | monthly (1st and 16th) | Hagstofa PX-Web              | CPI, building cost, 4 house price indices; revisions logged                                                                                      |
+| Job                        | Schedule               | Source                       | What it does                                                                                                                                             |
+| -------------------------- | ---------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listings_sync`            | every 3 h              | configured listing providers | snapshot → `core.listings`, observations, price/status history, renovation claims, matching                                                              |
+| `listing_details`          | every 3 h              | fasteignir.visir.is pages    | photos, description, features, fastanúmer, fasteignamat of new/changed advertisements → `core.listing_details`; rematch; renovation claims (D31)         |
+| `notifications_generate`   | every 3 h              | internal                     | listing events (also for saved searches, D21) + newly registered sales → `app.notifications`; instant emails and daily/weekly digests → outbox           |
+| `notifications_send`       | every 3 h              | internal                     | delivers the outbox (development: file `.notifications-dev/outbox.json`; live only with `NOTIFY_EMAIL_LIVE=1`, Resend key and the admin setting)         |
+| `hms_stadfangaskra_import` | weekly                 | HMS Staðfangaskrá CSV        | parcels, addresses, points, aliases, buildings                                                                                                           |
+| `hms_kaupskra_import`      | daily                  | HMS Kaupskrá CSV             | raw versions → staging → transactions, units, assessments, buildings                                                                                     |
+| `listings_confirm_sales`   | daily                  | core                         | `sold_confirmed` from a single registered sale in the window                                                                                             |
+| `valuation_model_train`    | daily (trains weekly)  | raw Kaupskrá + core          | boosted trees on five years of sales → `analytics.valuation_models` when the newest is ≥ 7 days old (`force` param retrains; keeps 3; D36)               |
+| `valuations_refresh`       | daily                  | raw Kaupskrá + core          | estimates (comparables blended with the newest model, D36) for advertised, owned and watched units → `analytics.property_valuations` (changes only; D20) |
+| `data_quality_checks`      | daily                  | core                         | 12 checks → `ops.data_quality_issues` (auto-resolve, accepted kept)                                                                                      |
+| `listings_rematch`         | weekly                 | core                         | re-match all listings not reviewed by hand                                                                                                               |
+| `hagstofa_indices`         | monthly (1st and 16th) | Hagstofa PX-Web              | CPI, building cost, 4 house price indices; revisions logged                                                                                              |
 
 ## Postcode scope (D14)
 

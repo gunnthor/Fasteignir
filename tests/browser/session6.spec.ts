@@ -213,15 +213,19 @@ test("Verðmatslíkön shows the backtest and queues a recalculation", async ({
   ).toBeVisible();
   const variants = page
     .getByRole("table")
-    .filter({ hasText: "Með vísitölu (í notkun)" });
+    .filter({ hasText: "Með vísitölu (hluti samsetta matsins)" });
   await expect(variants).toContainText("Innan 15 %");
-  await expect(variants).toContainText(/5,8\d %/u); // MdAPE of the model in use
+  await expect(variants).toContainText(/5,8\d %/u); // MdAPE, comparables with the index
   await expect(page.getByTestId("valuation-outcomes")).toBeVisible();
   // §8.3 investigation (D35): boosted trees against the model in use.
   await expect(page.getByTestId("gbm-evaluation")).toContainText("D35");
   await expect(
     page.getByRole("table").filter({ hasText: "Aukin ákvörðunartré" }).first(),
-  ).toContainText("Sambærilegar sölur (í notkun)");
+  ).toContainText("Samsett (í notkun)");
+  // D36: the trained tree models and a button to retrain.
+  await expect(
+    page.getByRole("button", { name: "Þjálfa líkan núna" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Prufukeyrsla" }).click();
   await expect(page.getByText("Í biðröð")).toBeVisible();
 });

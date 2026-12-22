@@ -732,6 +732,21 @@ label {
   font-size: 1.125rem;
   letter-spacing: -0.5px;
 }
+/* The two parts of the blended estimate (D36). */
+.blend-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  margin: 14px 0 0;
+  font-size: var(--font-small);
+}
+.blend-parts dt {
+  color: var(--muted);
+}
+.blend-parts dd {
+  margin: 2px 0 0;
+  font-weight: 650;
+}
 .green {
   color: var(--accent);
 }
@@ -1992,6 +2007,42 @@ input::placeholder {
 }
 .insight-chart .chart {
   height: 260px;
+}
+/* Price development of one property (components/price-development-chart). */
+.price-development {
+  margin: 8px 0 0;
+}
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-small);
+  color: var(--muted);
+}
+.chart-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend-line {
+  width: 18px;
+  height: 2px;
+  background: var(--series-a);
+}
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--series-b);
+}
+.legend-diamond {
+  width: 9px;
+  height: 9px;
+  background: var(--text);
+  transform: rotate(45deg);
 }
 .chart-tooltip .swatch {
   width: 8px;

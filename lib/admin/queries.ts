@@ -540,6 +540,24 @@ export const valuationModels = () =>
       max(valued_on)::text AS latest
     FROM analytics.property_valuations GROUP BY model ORDER BY latest DESC, model`);
 
+// Trained tree models of the valuation ensemble (0020, D36), newest first.
+export const trainedModels = () =>
+  q<{
+    model_id: string;
+    trained_on: string;
+    sales: number;
+    trees: number;
+    validation_sales: number;
+    validation_mdape: string | null;
+    band_low: string;
+    band_high: string;
+    seconds: number | null;
+    run_id: string | null;
+  }>(`
+    SELECT model_id, trained_on::text, sales, trees, validation_sales, validation_mdape, band_low, band_high,
+      (info->>'seconds')::float8 AS seconds, run_id
+    FROM analytics.valuation_models ORDER BY trained_on DESC, model_id DESC LIMIT 5`);
+
 export const valuationGaps = () =>
   q<{ reason: string; units: number }>(`
     SELECT reason, count(*)::int AS units FROM (

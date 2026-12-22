@@ -1,5 +1,6 @@
 // Valuation history from the database (migration 0013, D20): the same
-// comparable-sales estimate as /verdmat (lib/analytics.ts estimate), run by
+// estimate as /verdmat (comparables, lib/analytics.ts, blended with the
+// newest trained tree model when there is one, D36), run by
 // the worker for units someone has a reason to look at — advertised now,
 // in Mínar eignir, or watched — and stored when it changes.
 //
@@ -9,6 +10,8 @@
 import type pg from "pg";
 import { estimate, type Estimate, type TimeIndex } from "../analytics";
 import type { Queryable } from "../db/pool";
+import { blendEstimate, MODEL_ENSEMBLE } from "./blend";
+import { latestModel, type StoredModel } from "./model-store";
 import type { Job, JobContext } from "../etl/runner";
 import { postcodeScope } from "../etl/scope";
 import { cleanSales } from "../sale-cleaning";
@@ -16,6 +19,7 @@ import type { Sale } from "../types";
 
 export const MODEL = "comparables-v1";
 export const MODEL_INDEXED = "comparables-v1-index";
+export { MODEL_ENSEMBLE };
 // Keep a new row when the centre moves this much (or availability changes,
 // or the last row is this old).
 export const CHANGE_SHARE = 0.005;
@@ -40,6 +44,9 @@ export type UnitRow = {
   // The register's size came only from a contract covering several units,
   // where Kaupskrá gives the whole contract's floor area (D20).
   bundle_only?: boolean;
+  // The staðfang's point (Staðfangaskrá), for the tree model.
+  lon?: number | null;
+  lat?: number | null;
 };
 
 // Register characteristics to an estimate subject, or the reason there is none.
@@ -108,7 +115,7 @@ export async function loadSales(db: pg.Pool, today: string): Promise<Sale[]> {
   );
 }
 
-async function timeIndexes(db: pg.Pool) {
+export async function timeIndexes(db: Queryable) {
   const r = await db.query<{
     series_code: string;
     period: string;
@@ -137,7 +144,8 @@ export async function unitRows(db: Queryable, fastnums: string[]) {
        CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.area_m2 ELSE single.area_m2 END AS area_m2,
        CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.rooms ELSE single.rooms END AS rooms,
        coalesce(u.built_year, b.built_year) AS built_year,
-       (src.property_count > 1 AND single.area_m2 IS NULL) AS bundle_only
+       (src.property_count > 1 AND single.area_m2 IS NULL) AS bundle_only,
+       ST_X(a.geom) AS lon, ST_Y(a.geom) AS lat
      FROM core.property_units u
      LEFT JOIN core.addresses a ON a.heinum = u.heinum
      LEFT JOIN core.buildings b ON b.building_id = u.building_id
@@ -215,7 +223,13 @@ const stored = (e: Estimate): Stored =>
 
 export async function refreshValuations(
   ctx: Pick<JobContext, "db" | "runId" | "dryRun" | "throwIfAborted">,
-  opts: { today?: string; only?: string[]; sales?: Sale[] } = {},
+  opts: {
+    today?: string;
+    only?: string[];
+    sales?: Sale[];
+    // Undefined: the newest stored model; null: comparables alone.
+    model?: StoredModel | null;
+  } = {},
 ) {
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
   const units = await targets(ctx.db, opts.only);
@@ -225,10 +239,13 @@ export async function refreshValuations(
     unavailable: 0,
     kept: 0,
     unchanged: 0,
+    blended: 0,
   };
   if (!units.length) return counts;
   const sales = opts.sales ?? (await loadSales(ctx.db, today));
   const index = await timeIndexes(ctx.db);
+  const trees =
+    opts.model === undefined ? await latestModel(ctx.db) : opts.model;
   const prev = await ctx.db.query<
     Previous & { fastnum: string; model: string }
   >(
@@ -262,14 +279,33 @@ export async function refreshValuations(
       };
     } else {
       const timeIndex = index[s.subject.type];
-      model = timeIndex ? MODEL_INDEXED : MODEL;
       const { fastnum, ...subject } = s.subject;
-      inputs = subject;
-      result = stored(
+      const e = blendEstimate(
         estimate(sales, { ...subject, propertyId: fastnum }, today, {
           timeIndex,
         }),
+        subject,
+        {
+          model: trees,
+          timeIndex,
+          point:
+            u.lon != null && u.lat != null
+              ? { lon: Number(u.lon), lat: Number(u.lat) }
+              : null,
+          asOf: today,
+        },
       );
+      model = e.blend ? MODEL_ENSEMBLE : timeIndex ? MODEL_INDEXED : MODEL;
+      inputs = e.blend
+        ? {
+            ...subject,
+            model_id: e.blend.modelId,
+            comparables: Math.round(e.blend.comparables.central),
+            trees: Math.round(e.blend.trees.central),
+          }
+        : subject;
+      if (e.blend) counts.blended++;
+      result = stored(e);
     }
     if (result.available) counts.available++;
     else counts.unavailable++;
@@ -333,7 +369,7 @@ export async function refreshValuations(
 export const valuationsJob: Job = {
   name: "valuations_refresh",
   description:
-    "Verðmat: reiknar samanburðarmat fyrir auglýstar, eigin og vaktaðar eignir úr kaupskrá og geymir breytingar í verðmatssögu.",
+    "Verðmat: reiknar verðmat (sambærilegar sölur og verðlíkan) fyrir auglýstar, eigin og vaktaðar eignir úr kaupskrá og geymir breytingar í verðmatssögu.",
   frequency: "daily",
   runOrder: 45,
   async run(ctx) {
