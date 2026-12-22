@@ -8,7 +8,9 @@ export const PERIODS: [string, string][] = [
   ["6", "6 mán."],
   ["12", "12 mán."],
   ["24", "2 ár"],
+  ["36", "3 ár"],
   ["60", "5 ár"],
+  ["120", "10 ár"],
   ["0", "Allt"],
   ["custom", "Velja daga"],
 ];

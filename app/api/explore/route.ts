@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSnapshot } from "@/lib/server";
 import { parseFilters } from "@/lib/analytics";
 import { explore } from "@/lib/explore";
+import { cpiIndex } from "@/lib/index-series";
 import { snapshotIncompleteMonths } from "@/lib/registration";
 export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
@@ -12,7 +13,10 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: (e as Error).message }, { status: 400 });
   }
   try {
-    const { rows, report, version } = await getSnapshot(),
+    const [{ rows, report, version }, cpi] = await Promise.all([
+        getSnapshot(),
+        cpiIndex(), // undefined without a database: no inflation adjustment
+      ]),
       today = new Date().toISOString().slice(0, 10);
     const body = {
       ...explore(
@@ -20,6 +24,7 @@ export async function GET(request: NextRequest) {
         f,
         today,
         request.nextUrl.searchParams.get("points") === "1",
+        cpi,
       ),
       downloadedAt: report.sources.kaupskra.downloadedAt,
       latestSale: report.latestSale,

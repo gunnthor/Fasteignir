@@ -64,6 +64,7 @@ import {
   type TrendKind,
 } from "@/lib/exports";
 import { PriceDistribution } from "./price-distribution";
+import { PeriodDevelopment } from "./period-development";
 import { MedianExplain } from "./explain";
 import { syncUrl } from "./filter-bar";
 const SalesMap = dynamic(() => import("./map"), {
@@ -1195,6 +1196,11 @@ export function Explorer({
                   </button>
                 )}
               </article>
+              <PeriodDevelopment
+                quarters={data.quarters ?? []}
+                years={data.years ?? []}
+                cpiMonth={data.cpiMonth ?? null}
+              />
             </>
           )}
           {extra}

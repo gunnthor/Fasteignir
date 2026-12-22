@@ -218,3 +218,23 @@ test("administration: import batches with their checks, and runs filtered, sorte
       fullPage: true,
     });
 });
+
+test("market: quarterly and annual development, in today's money with a database", async ({
+  page,
+}) => {
+  await page.goto("/markadur?months=120");
+  const panel = page.getByTestId("period-development");
+  await expect(panel).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "10 ár" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(panel.locator("tbody tr").first()).toContainText(/ársfj\./u);
+  await panel.getByRole("button", { name: "Ár", exact: true }).click();
+  await expect(panel.locator("tbody tr").first()).toContainText(/^\d{4}/u);
+  // Ten years of sales: at least ten year rows (the first ones partial).
+  expect(await panel.locator("tbody tr").count()).toBeGreaterThanOrEqual(10);
+  await expect(
+    panel.getByRole("columnheader", { name: "Raunverð / m²" }),
+  ).toBeVisible();
+});
