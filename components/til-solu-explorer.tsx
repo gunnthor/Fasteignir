@@ -1148,8 +1148,7 @@ export function TilSoluExplorer({ initialKey }: { initialKey: string | null }) {
               <div>
                 <strong>Engar auglýsingar tengdar enn</strong>
                 <p>
-                  Fasteign birtir aðeins auglýsingar frá veitum sem hafa veitt
-                  leyfi til þess, og engin slík veita er tengd enn. Þú getur
+                  Engin auglýsingaveita er tengd í þessari uppsetningu. Þú getur
                   samt teiknað vaktarsvæði og geymt þau í þessum vafra.
                 </p>
                 <Link className="inline-link" href="/eignavakt">

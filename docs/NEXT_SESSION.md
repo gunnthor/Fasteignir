@@ -24,6 +24,26 @@ Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
 
+## 2026-12-22 — /til-solu from the database (D32)
+
+The owner reported /til-solu empty on the server (no Eignavakt store there).
+lib/til-solu-db.ts now feeds /api/til-solu and /api/til-solu/saga from
+`core.listings` when `DATABASE_URL` is set and no store is configured; the
+page needs sign-in then. Locally (.env.local has EIGNAVAKT_DEV=1, a file
+store) the store path is still used; start a server with `EIGNAVAKT_DEV=0
+LISTINGS_VISIR=0` to see the database path, which
+tests/browser/til-solu-db.spec.ts needs (it skips otherwise). Email alerts
+for drawn areas still need Upstash + Resend.
+
+Also fixed: `parseSearch` pushed `eiginleiki` values into the shared
+`DEFAULT_FILTERS.features` array (session 7), so after one feature search
+every later search in the same server process filtered on that feature
+until a restart (deployed 2026-12-21 22:45 → fixed 2026-12-22). Regression
+test in tests/listing-search.test.ts. session6.spec now also skips
+properties with advertisement claims (D31). Tests: npm test 296, test:db 71,
+browser 71 passed + 6 skipped (Eignavakt) against a server with
+`EIGNAVAKT_DEV=0`.
+
 ## Session 7 (2026-12-21 night) — advertisements in full (D31), committed 2026-12-22
 
 The owner asked: "we need housing ads displayed on site so I can use it.

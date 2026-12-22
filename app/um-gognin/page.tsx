@@ -269,13 +269,14 @@ export default function About() {
 
       <h2>Vöktunarkort og eignavakt</h2>
       <p>
-        Síðan „Vöktunarkort“ er ætluð auglýstum eignum með ásettu verði. Hún
-        birtir aðeins auglýsingar frá veitum sem hafa veitt leyfi til birtingar,
-        geymslu og tilkynninga; engin slík veita er tengd enn. Ásett verð er
-        aldrei blandað við þinglýst kaupverð eða tölur sem af þeim eru
-        reiknaðar. Eign sem hverfur úr auglýsingum er merkt „Ekki lengur
-        auglýst“, aldrei „seld“ nema auglýsandinn segi það. Vöktun nær aðeins
-        til eigna með nákvæma staðsetningu.
+        Síðan „Til sölu“ sýnir auglýstar eignir með ásettu verði af
+        fasteignir.visir.is, uppfærðar á þriggja klukkustunda fresti og aðeins
+        fyrir innskráða notendur. Auglýsingar sem voru þegar á markaði þegar
+        söfnun hófst eru ekki merktar nýjar. Ásett verð er aldrei blandað við
+        þinglýst kaupverð eða tölur sem af þeim eru reiknaðar. Eign sem hverfur
+        úr auglýsingum er merkt „Ekki lengur auglýst“, aldrei „seld“ nema
+        auglýsandinn segi það. Vöktun nær aðeins til eigna með nákvæma
+        staðsetningu.
       </p>
 
       <h2>Eignir til sölu (Eignaleit)</h2>

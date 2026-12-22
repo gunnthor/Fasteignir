@@ -400,3 +400,11 @@ test("search areas: SQL binds coordinates and treats missing locations as unknow
     ),
   );
 });
+
+test("parsed filters never share arrays with the defaults (D31 feature filter)", () => {
+  const garage = parseSearch({ eiginleiki: ["bilskur", "lyfta"] }).filters;
+  assert.deepEqual(garage.features, ["bilskur", "lyfta"]);
+  assert.deepEqual(parseSearch({}).filters.features, []);
+  assert.deepEqual(DEFAULT_FILTERS.features, []);
+  assert.equal(parseSearch({ eiginleiki: "sundlaug" }).errors.length, 1);
+});

@@ -5,6 +5,9 @@ import { publicListing, type ArchivedListing } from "@/lib/listing-api";
 import { confirmedSale } from "@/lib/listing-history";
 import { configuredProviders } from "@/lib/listing-providers";
 import { cachedSnapshot } from "@/lib/listing-store";
+import { currentUser } from "@/lib/auth/session";
+import { getPool } from "@/lib/db/pool";
+import { databaseHistory, tilSoluFromDatabase } from "@/lib/til-solu-db";
 
 export const runtime = "nodejs";
 
@@ -19,6 +22,23 @@ export async function GET(request: NextRequest) {
       (key !== null && !/^[\w.-]{1,38}:[\w.:-]{1,100}$/.test(key)))
     return json({error:"Tilgreindu auðkenni auglýsingar eða sjö stafa fastanúmer."},400);
   try {
+    // From the database (D32): every advertisement listings_sync has seen,
+    // for signed-in users only.
+    if (tilSoluFromDatabase()) {
+      if (!(await currentUser()))
+        return json({ error: "Innskráning þarf." }, 401);
+      const { listings, truncated } = await databaseHistory(
+        getPool(),
+        key !== null ? { key } : { fastnum: fastnum! },
+      );
+      const items: ArchivedListing[] = listings.map((l) => ({
+        listing: publicListing(l),
+        sourceName: "Fasteignir.is",
+        syncedAt: l.lastSeen,
+        sale: null,
+      }));
+      return json({ items, truncated });
+    }
     // History permission is separate from current-inventory access. Recheck
     // current configuration even if a previously enabled feed is still cached.
     const allowed = new Map(configuredProviders().filter(p => p.info.retainHistory === true)

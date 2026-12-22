@@ -13,6 +13,8 @@ import { loadKaupskra } from "../../lib/etl/sources/kaupskra";
 import { buildAddresses } from "../../lib/etl/sources/stadfangaskra";
 import { loadAd } from "../../lib/listing-ad";
 import { parseSearch, searchListings } from "../../lib/listing-search";
+import { buildListingsResponse } from "../../lib/listing-api";
+import { databaseHistory, databaseSnapshot } from "../../lib/til-solu-db";
 import type {
   FetchResult,
   ListingProvider,
@@ -337,4 +339,82 @@ test("feature filter: certain with the feature, unknown without a read page", as
   // 9000002 and 9000003 have no page yet: possible matches.
   const unknown = await search({ eiginleiki: "bilskur", othekkt: "1" });
   assert.equal(unknown.total, 2);
+});
+
+test("/til-solu from the database: listings, photos, works and history (D32)", async (t) => {
+  if (!db) return t.skip("no database");
+  // A fourth advertisement appears after the first sync.
+  await sync(
+    [
+      listing("9000001", 62_900_000),
+      listing("9000002", 59_900_000),
+      listing("9000003", 55_000_000),
+      listing("9000004", 49_900_000, {
+        address: {
+          street: "Prófunargata",
+          number: "7",
+          unit: null,
+          postcode: "108",
+          municipality: "Reykjavík",
+        },
+      }),
+    ],
+    "2026-12-21T15:00:00Z",
+  );
+  const snap = await databaseSnapshot(db, { source: SOURCE, scope: "101-299" });
+  const a = snap.listings.find((l) => l.providerId === "9000001");
+  assert.ok(a);
+  assert.equal(a.key, "visir:9000001");
+  assert.equal(a.canonical, "fn:2012345");
+  assert.equal(a.adPage, `/auglysingar/${await id("9000001")}`);
+  assert.equal(a.status, "active");
+  assert.equal(a.price, 62_900_000);
+  assert.deepEqual(
+    a.priceHistory.map((p) => p.price),
+    [64_900_000, 62_900_000],
+  );
+  assert.equal(a.location?.precision, "exact");
+  assert.equal(a.built, 1962); // from the advertisement page
+  assert.match(a.image ?? "", /^https:\/\/api-beta\.fasteignir\.is\//u);
+  assert.ok(
+    a.renovations?.some((w) => w.component === "roof" && w.to === 2019),
+  );
+  // In the first sync: on the market already, so not "new" and no day count.
+  assert.equal(a.baseline, true);
+  assert.equal(a.statusHistory, undefined);
+  const later = snap.listings.find((l) => l.providerId === "9000004");
+  assert.equal(later?.baseline, undefined);
+  assert.deepEqual(later?.statusHistory, [
+    { at: "2026-12-21T15:00:00.000Z", status: "active" },
+  ]);
+  // The last sync observed at 15:00; stale after six hours.
+  const r = buildListingsResponse(snap, false, "2026-12-21T16:00:00Z");
+  assert.equal(
+    buildListingsResponse(snap, false, "2026-12-21T22:00:00Z").state,
+    "stale",
+  );
+  assert.equal(r.state, "ok");
+  assert.equal(r.sources[0].id, "visir");
+  assert.equal(r.listings.length, snap.listings.length);
+
+  const byNumber = await databaseHistory(
+    db,
+    { fastnum: "2012345" },
+    { source: SOURCE },
+  );
+  assert.deepEqual(
+    byNumber.listings.map((l) => l.key),
+    ["visir:9000001"],
+  );
+  const byKey = await databaseHistory(
+    db,
+    { key: "visir:9000002" },
+    { source: SOURCE },
+  );
+  assert.equal(byKey.listings.length, 1);
+  assert.equal(
+    (await databaseHistory(db, { key: "profun:1" }, { source: SOURCE }))
+      .listings.length,
+    0,
+  );
 });

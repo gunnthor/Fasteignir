@@ -5,15 +5,30 @@ import { isListed, type Listing, type ListingSnapshot } from "./listing-types";
 import { inventory, observedDays, type ConfirmedSale } from "./listing-history";
 
 export const MAX_LISTINGS = 5000;
+// From the database (D32): every advertisement in the postcode scope (~7 600).
+export const MAX_DB_LISTINGS = 12000;
 
 // Fields the browser never needs are dropped (about a fifth of the payload).
 export type PublicListing = Omit<
   Listing,
-  "missingRuns" | "providerId" | "canonical" | "lastSeen" | "sourceUpdated" | "contractId"
+  | "missingRuns"
+  | "providerId"
+  | "canonical"
+  | "lastSeen"
+  | "sourceUpdated"
+  | "contractId"
 > & { observedDays: number | null };
 export function publicListing(listing: Listing): PublicListing {
-  const {missingRuns: _m, providerId: _p, canonical: _c, lastSeen: _l, sourceUpdated: _s, contractId: _id, ...l} = listing;
-  return {...l, observedDays: observedDays(listing)};
+  const {
+    missingRuns: _m,
+    providerId: _p,
+    canonical: _c,
+    lastSeen: _l,
+    sourceUpdated: _s,
+    contractId: _id,
+    ...l
+  } = listing;
+  return { ...l, observedDays: observedDays(listing) };
 }
 export type SourceStatus = {
   id: string;
@@ -49,6 +64,7 @@ export function buildListingsResponse(
   snapshot: ListingSnapshot | null,
   monitoring: boolean,
   now: string,
+  max = MAX_LISTINGS,
 ): ListingsResponse {
   if (!snapshot || !snapshot.providers.length)
     return {
@@ -87,8 +103,8 @@ export function buildListingsResponse(
     sources,
     fixture: sources.some((s) => s.fixture),
     monitoring,
-    truncated: listed.length > MAX_LISTINGS,
+    truncated: listed.length > max,
     inventory: inventory(listed),
-    listings: listed.slice(0, MAX_LISTINGS).map(publicListing),
+    listings: listed.slice(0, max).map(publicListing),
   };
 }

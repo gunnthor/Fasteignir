@@ -4,7 +4,10 @@ A map of properties currently advertised for sale (`/til-solu`), user-drawn
 monitoring areas, and email alerts when a newly advertised property matching an
 area's filters appears (`/eignavakt`).
 
-**Status (2026-10-18): built and tested; real listings enabled locally only.**
+**Status (2026-12-22): on the server /til-solu shows the Vísir advertisements
+from the database to signed-in users (D32); email alerts need a store and a
+mailer, which are not provisioned there.** Earlier status (2026-10-18): built
+and tested; real listings enabled locally only.
 No licensed listing source exists. On 2026-10-18 the owner chose to use the
 unlicensed public search endpoint behind fasteignir.visir.is
 (`visirProvider`, section 1a), accepting the legal and terms-of-service risk.

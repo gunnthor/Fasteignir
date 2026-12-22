@@ -42,6 +42,9 @@ test.beforeAll(async () => {
      WHERE NOT l.fixture AND l.status = 'active' AND l.match_status IN ('auto_accepted', 'accepted')
        AND l.postcode BETWEEN '101' AND '112' AND l.property_type = 'apartment'
        AND NOT EXISTS (SELECT 1 FROM core.renovation_events r WHERE r.building_id = u.building_id OR r.fastnum = l.fastnum)
+       -- Advertisement descriptions add claims too since D31.
+       AND NOT EXISTS (SELECT 1 FROM analytics.renovation_evidence e
+                       WHERE e.building_id = u.building_id OR e.fastnum = l.fastnum OR e.heinum = l.heinum)
      ORDER BY l.fastnum LIMIT 1`,
   );
   target = r.rows[0] ?? null;

@@ -47,10 +47,10 @@ export default function EignavaktPage() {
       <section className="ev-card panel" aria-labelledby="ev-data">
         <h2 id="ev-data">Hvaðan koma auglýsingarnar?</h2>
         <p>
-          Fasteign birtir aðeins auglýsingar frá veitum sem hafa veitt skriflegt
-          leyfi til birtingar, geymslu og tilkynninga. Við söfnum ekki gögnum af
-          auglýsingavefjum án leyfis. Á meðan samningur um aðgang er ekki í höfn
-          eru engar auglýsingar á kortinu og tilkynningar eru ekki sendar.
+          Auglýsingarnar koma af fasteignir.visir.is, eru uppfærðar á þriggja
+          klukkustunda fresti og eru aðeins sýndar innskráðum notendum.
+          Tilkynningar í tölvupósti eru aðeins sendar þegar póstþjónusta hefur
+          verið tengd; þangað til geymast vaktarsvæðin í vafranum þínum.
         </p>
         <p>
           Ásett verð er verð seljanda í auglýsingu og er alltaf aðskilið frá

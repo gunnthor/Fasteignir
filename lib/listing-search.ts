@@ -378,7 +378,13 @@ export function parseSearch(p: Params): {
   filters: SearchFilters;
   errors: string[];
 } {
-  const f: SearchFilters = { ...DEFAULT_FILTERS, postcodes: [], types: [] };
+  // Fresh arrays: pushing into the defaults' would leak between requests.
+  const f: SearchFilters = {
+    ...DEFAULT_FILTERS,
+    postcodes: [],
+    types: [],
+    features: [],
+  };
   const errors: string[] = [];
 
   const codes = all(p, "pnr")

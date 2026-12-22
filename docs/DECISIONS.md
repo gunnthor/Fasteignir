@@ -633,3 +633,33 @@ job (or remove the Vísir switches, which also stops listings_sync); the
 stored text and URLs stay until deleted. Not done: the source's own
 "Verðsaga" tab (older price history), and photos are not shown to anyone
 signed out.
+
+## D32 — /til-solu reads the database when there is no Eignavakt store (2026-12-22)
+
+Context: the owner reported that /til-solu (the Eignavakt map) showed no
+advertisements on the server: "ég þarf ekki leyfi þar sem þetta er einka
+verkefni" (a private project, not published or monetised). The page reads a
+snapshot from the Eignavakt store (Upstash), which is not provisioned on the
+server, so its feed answered `state: "none"` although `listings_sync` keeps
+~7 600 Vísir advertisements in `core.listings` (D27).
+
+Decision: with `DATABASE_URL` set and no Eignavakt store configured (as on
+the server), /api/til-solu serves active and reserved `listings_visir`
+advertisements in the postcode scope from the database
+(lib/til-solu-db.ts), one per `property_key` as on /eignaleit (D28), in the
+snapshot's `Listing` shape so the explorer, filters and cards are unchanged:
+keys `visir:<id>`, staðfang point when the advertisement has none, price
+history (12 newest), renovation claims from the advertisement page (D31),
+construction year from the page when the search has none, cover photo, and
+`adPage` so "Skoða auglýsingu" opens /auglysingar/[id]. The page, the feed
+and /api/til-solu/saga need sign-in (D18, D28). Freshness comes from the
+newest observation (stale after 6 h). Advertisements first seen within an
+hour of the source's first sync are marked `baseline`: not "Ný" and no day
+count, since they were on the market already. With a store (local
+development, fixtures, a future Upstash) the store's snapshot is used as
+before. Text on /eignavakt, /um-gognin and the empty-state card no longer
+claims that only licensed sources are shown.
+
+Consequences: Eignavakt email alerts still need a store and a mailer; until
+then drawn areas stay in the browser. The response is ~6 MB of JSON
+(~0,5 MB compressed) for ~6 700 properties, cached ten minutes.

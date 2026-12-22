@@ -78,6 +78,12 @@ export type Listing = Omit<ProviderListing, "status"> & {
   renovations?: Renovation[];
   // Operator-provided candidate, checked independently against HMS.
   contractId?: string;
+  // This site's advertisement page (/auglysingar/[id]) when the listing comes
+  // from the database (D32); the card links there instead of the source.
+  adPage?: string;
+  // Already advertised when the source's first sync ran, so when it first
+  // appeared is unknown: never shown as new (D32).
+  baseline?: boolean;
   // Development fixtures are flagged on every record so they can never pass as
   // real inventory.
   fixture: boolean;

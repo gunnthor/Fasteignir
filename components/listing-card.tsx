@@ -10,6 +10,27 @@ import { ListingHistory } from "./listing-history";
 import type { ConfirmedSale } from "@/lib/listing-history";
 import { date, money, num, ppm } from "@/lib/format";
 
+// The advertisement: this site's page when the listing comes from the
+// database (D31, D32), otherwise the source's page in a new tab.
+function AdLink({ l }: { l: PublicListing }) {
+  if (l.adPage)
+    return (
+      <Link className="primary-link" href={l.adPage} data-testid="ad-page-link">
+        Skoða auglýsingu
+      </Link>
+    );
+  return (
+    <a
+      className="primary-link"
+      href={l.url}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Skoða auglýsingu <ExternalLink size={15} aria-hidden />
+    </a>
+  );
+}
+
 const DAY = 86_400_000;
 export const street = (l: PublicListing) =>
   [l.address.street, l.address.number].filter(Boolean).join(" ");
@@ -30,7 +51,8 @@ export const dateTime = (s: string | null) =>
 export function Badges({ l, now }: { l: PublicListing; now: number }) {
   const out: [string, string][] = [];
   if (l.fixture) out.push(["fixture", "Prófunargögn"]);
-  if (isListed(l) && now - Date.parse(l.firstSeen) < 3 * DAY) out.push(["new", "Ný"]);
+  if (isListed(l) && !l.baseline && now - Date.parse(l.firstSeen) < 3 * DAY)
+    out.push(["new", "Ný"]);
   if (l.status === "reserved") out.push(["muted", "Í söluferli"]);
   if (l.status === "unknown") out.push(["muted", "Staða óstaðfest"]);
   if (l.openHouse && Date.parse(l.openHouse.start) > now - DAY)
@@ -173,14 +195,7 @@ export function ListingPreview({
         {l.lastVerified ? date(l.lastVerified) : "—"}
       </p>
       <div className="ls-preview-actions">
-        <a
-          className="primary-link"
-          href={l.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Skoða auglýsingu <ExternalLink size={15} aria-hidden />
-        </a>
+        <AdLink l={l} />
         <button className="text-button" onClick={() => onDetails(l.key)}>
           Nánar og söguleg gögn
         </button>
@@ -421,14 +436,7 @@ export function ListingDetail({
         )}
       </div>
       <div className="ls-preview-actions">
-        <a
-          className="primary-link"
-          href={l.url}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Skoða auglýsingu <ExternalLink size={15} aria-hidden />
-        </a>
+        <AdLink l={l} />
         {onShowOnMap && (
           <button className="text-button" onClick={onShowOnMap}>
             <MapPin size={15} aria-hidden /> Sýna á korti
