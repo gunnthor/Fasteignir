@@ -4,6 +4,7 @@
 import Link from "next/link";
 import styles from "@/components/admin.module.css";
 import lookbacks from "@/data/evaluation/comparables.json";
+import gbm from "@/data/evaluation/gbm.json";
 import hedonic from "@/data/evaluation/hedonic.json";
 import backtest from "@/data/evaluation/time-adjustment.json";
 import { dateTime, STATUS_LABEL } from "@/lib/admin/format";
@@ -242,6 +243,34 @@ export default async function ValuationModelsPage() {
           </tbody>
         </table>
       </div>
+      <h3>Í skoðun: aukin ákvörðunartré (gradient boosting)</h3>
+      <p data-testid="gbm-evaluation">
+        Sama prófun og að ofan (8 ársfjórðungar, {num(gbm.paired.n)} sölur sem
+        öll líkönin meta). Trén læra log fermetraverðs leiðrétt með vísitölu af
+        stærð, herbergjum, byggingarári, tegund, hnitum og meðalverði
+        póstnúmersins; fjöldi trjáa er valinn á síðustu 6 mánuðum hvers
+        þjálfunartímabils. Samsett líkan er margfeldismeðaltal trjánna og
+        sambærilegra sölu. Ekki í notkun á vefnum (D35).
+      </p>
+      <MetricsTable
+        first="Líkan"
+        rows={[
+          ["Sambærilegar sölur (í notkun)", gbm.paired.baseline],
+          ["Aukin ákvörðunartré", gbm.paired.gbm],
+          ["Samsett", gbm.paired.ensemble],
+        ]}
+      />
+      <MetricsTable
+        first="Tegund og líkan"
+        rows={Object.entries(gbm.byType).flatMap(
+          ([type, m]) =>
+            [
+              [`${TYPE[type] ?? type}: sambærilegar sölur`, m.baseline],
+              [`${TYPE[type] ?? type}: aukin tré`, m.gbm],
+              [`${TYPE[type] ?? type}: samsett`, m.ensemble],
+            ] as [string, Metrics][],
+        )}
+      />
 
       <h2>Eftirfylgni: verðmat og síðari sala</h2>
       <p>

@@ -78,4 +78,31 @@ December 2026, so it fills as those units sell.
 - Renovation claims: unverified advertisement text; no adjustment until claims
   can be checked against outcomes.
 - Hedonic or machine-learned models: not adopted until a time-based evaluation
-  beats this baseline.
+  beats this baseline. The ridge hedonic model did not (data/evaluation/
+  hedonic.json). Gradient-boosted trees did (below, D35); not yet in use.
+
+## Gradient boosting investigation (§8.3, session 8, D35)
+
+`scripts/evaluate-gbm.ts` (never imported by the site) runs the same
+rolling-origin test as the time-adjustment backtest: 8 quarters
+(2024-10 … 2026-07), each valued with only sales registered before the
+quarter began. Models: the live baseline (comparables, 24 months, Hagstofa
+index); boosted regression trees on log kr./m² deflated by the same index
+(log area, rooms, construction year, house/flat, coordinates, smoothed
+postcode mean; depth 5, learning rate 0.05, subsample 0.8, ≥ 40 per leaf;
+tree count chosen on the last 6 months of each training window, ≤ 1 500);
+and their geometric mean. 11 304 test sales valued by all three:
+
+| Model                | MdAPE  | Within 5 % | Within 10 % | Within 15 % | MAE        | Band coverage         |
+| -------------------- | ------ | ---------- | ----------- | ----------- | ---------- | --------------------- |
+| Comparables (in use) | 5,83 % | 44,0 %     | 72,1 %      | 86,2 %      | 7,55 m.kr. | 81,4 %                |
+| Boosted trees        | 5,09 % | 49,2 %     | 78,5 %      | 90,8 %      | 6,37 m.kr. | 79,7 % (10–90 % band) |
+| Ensemble             | 5,17 % | 48,6 %     | 77,0 %      | 90,0 %      | 6,60 m.kr. | 83,7 %                |
+
+The trees beat the baseline in all 8 quarters, for flats (4,89 % vs
+5,63 %) and houses (6,68 % vs 7,59 %) and in 18 of 21 postcodes with ≥ 30
+test sales. Limitations: present-day revised data and index; outlier
+screening of training sales uses whole-history fences (as for the
+baseline); no condition, floor or view features; random forest, CatBoost
+and LightGBM not run (no ML libraries on the build machine). Results are on
+/kerfisstjorn/verdmat. Adoption is proposed, not done (D35).

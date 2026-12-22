@@ -744,3 +744,28 @@ Consequences: locally the description adds Svalir to 478 of 798
 advertisements, Garður to ~200, Bílskúr to ~130 and own parking to ~360.
 Project descriptions of new buildings ("bílskúr fylgir tveimur íbúðum")
 can still mark a flat that has none; the label says where it came from.
+
+## D35 — Gradient boosting beats the comparable-sales baseline; adoption proposed (2026-12-22, session 8)
+
+Context: §8.3 asks to investigate hedonic regression, random forests,
+gradient boosting and ensembles, and to adopt one only on a measurable
+improvement. The ridge hedonic model was rejected earlier (MdAPE ~12 % vs
+~6 %).
+
+Finding: plain histogram gradient-boosted trees (scripts/evaluate-gbm.ts,
+docs/VALUATION_MODEL.md) on the same 8-quarter rolling-origin test, with no
+future data and tree count chosen on a time-based validation split, value
+sales with MdAPE 5,09 % against 5,83 % for the live comparables model,
+78,5 % within 10 % against 72,1 %, MAE 6,37 against 7,55 m.kr., better in
+every quarter, both property types and 18 of 21 postcodes. Their 10–90 %
+residual band covers 79,7 % of sales. An ensemble (geometric mean) is close
+(5,17 %) with the best band coverage (83,7 %).
+
+Decision: not switched on in this session. The estimate on /eign, /verdmat,
+Mínar eignir and in notifications stays the transparent comparables model.
+Proposed next step, for the owner to confirm: train the ensemble in the
+worker (monthly, after Kaupskrá; model as JSON in the database), use it as
+the headline estimate in `valuations_refresh` (model `ensemble-v1`) and
+/verdmat, keep the comparables as the visible evidence, and explain on
+/um-gognin which inputs the trees use. A model-change notification baseline
+(D25) must not fire on the switch itself.

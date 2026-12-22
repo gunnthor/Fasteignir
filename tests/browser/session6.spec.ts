@@ -217,6 +217,11 @@ test("Verðmatslíkön shows the backtest and queues a recalculation", async ({
   await expect(variants).toContainText("Innan 15 %");
   await expect(variants).toContainText(/5,8\d %/u); // MdAPE of the model in use
   await expect(page.getByTestId("valuation-outcomes")).toBeVisible();
+  // §8.3 investigation (D35): boosted trees against the model in use.
+  await expect(page.getByTestId("gbm-evaluation")).toContainText("D35");
+  await expect(
+    page.getByRole("table").filter({ hasText: "Aukin ákvörðunartré" }).first(),
+  ).toContainText("Sambærilegar sölur (í notkun)");
   await page.getByRole("button", { name: "Prufukeyrsla" }).click();
   await expect(page.getByText("Í biðröð")).toBeVisible();
 });
