@@ -62,7 +62,10 @@ Only structured fields go into the payload hash and history. Since D31
 then pages older than 30 days) and stores the description, photo URLs
 (hotlinked, never copied), features and stated facts in
 `core.listing_details`; the cover photo URL from the search is on
-`core.listings.image_url`.
+`core.listings.image_url`. Since 0019 each run first re-reads stored
+descriptions whose `described_version` is older than `DESCRIBED_VERSION`
+(lib/listing-features.ts) for balcony, garden, elevator, garage and own
+parking, without fetching pages (`described` in the run summary).
 
 ## Adding a source
 

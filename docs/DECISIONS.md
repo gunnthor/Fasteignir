@@ -715,3 +715,32 @@ Consequences: without a database the overview keeps the snapshot facts and
 the estimate and leaves out the map, maintenance, nearby and advertisement
 parts. The page makes three more small queries (~10–60 ms) and the
 neighbourhood query (~100–260 ms locally).
+
+## D34 — Balcony, garden, elevator, garage and parking read from the description (2026-12-22, session 8)
+
+Context: §15 asks for filters on elevator, garage, balcony, garden and
+parking. The advertisement page's own feature list (D31) is short and
+inconsistent: locally Svalir was ticked on 14 of 798 read pages and Garður
+on 6, while most descriptions of flats mention a balcony. A filter on the
+page's list alone hid most matching advertisements.
+
+Decision: lib/listing-features.ts reads the description with deterministic
+word rules, no model: each sentence's words are matched against the
+features' word forms (svalir/suðursvalir/svölum, garður/garði/inngarður,
+lyfta/lyftuhús, bílskúr, bílskýli/sérbílastæði or "stæði í bílageymslu" /
+"merkt bílastæði"). Negations next to the word ("engar svalir", "Lyfta:
+nei", "lyfta er ekki"), possibilities ("möguleiki á svölum",
+bílskúrsréttur), names and places (Svala, Ásgarði, Garðabæ), access
+balconies (svalagangur), detached ("sérstæður") and plural or street parking
+("44 bílskúrum fyrir 86 íbúðir", "næg bílastæði") do not count. Only the
+labels are stored (migration 0019, `described_features`, with
+`described_version`); the listing_details job re-reads stored descriptions
+when the rules' version rises, without fetching pages. The search filter
+("Eiginleikar", new "Svalir") matches a feature from either list; the
+advertisement page marks the description's ones "úr lýsingu"; /um-gognin
+explains the rule.
+
+Consequences: locally the description adds Svalir to 478 of 798
+advertisements, Garður to ~200, Bílskúr to ~130 and own parking to ~360.
+Project descriptions of new buildings ("bílskúr fylgir tveimur íbúðum")
+can still mark a flat that has none; the label says where it came from.

@@ -7,7 +7,8 @@
 //
 // What a page adds: the fastanúmer (exact match to the register), the
 // advertised construction year and agency, the photos and description shown
-// to signed-in users, features (Bílskúr, Lyfta …) and renovation claims
+// to signed-in users, features (Bílskúr, Lyfta …) from the page and from the
+// description (lib/listing-features.ts, 0019) and renovation claims
 // extracted from the description (lib/listing-renovations.ts).
 import type pg from "pg";
 import {
@@ -16,6 +17,7 @@ import {
   visirPropertyUrl,
   type ListingDetails,
 } from "../../listing-details";
+import { DESCRIBED_VERSION, describedFeatures } from "../../listing-features";
 import { USER_AGENT, visirProvider } from "../../listing-providers";
 import { extractRenovations } from "../../listing-renovations";
 import type { Job, JobContext } from "../runner";
@@ -97,14 +99,15 @@ export async function storeDetails(
   await client.query(
     `INSERT INTO core.listing_details (listing_id, fetched_at, fetch_status, http_status, failures, error, price_at_fetch,
        content_hash, description, images, thumbnails, features, source_fastnum, built_year, bathrooms, fasteignamat,
-       brunabotamat, encumbrances, listed_on, agency, updated_at)
-     VALUES ($1, now(), 'ok', $2, 0, NULL, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, now())
+       brunabotamat, encumbrances, listed_on, agency, described_features, described_version, updated_at)
+     VALUES ($1, now(), 'ok', $2, 0, NULL, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, now())
      ON CONFLICT (listing_id) DO UPDATE SET fetched_at = now(), fetch_status = 'ok', http_status = excluded.http_status,
        failures = 0, error = NULL, price_at_fetch = excluded.price_at_fetch, content_hash = excluded.content_hash,
        description = excluded.description, images = excluded.images, thumbnails = excluded.thumbnails,
        features = excluded.features, source_fastnum = excluded.source_fastnum, built_year = excluded.built_year,
        bathrooms = excluded.bathrooms, fasteignamat = excluded.fasteignamat, brunabotamat = excluded.brunabotamat,
        encumbrances = excluded.encumbrances, listed_on = excluded.listed_on, agency = excluded.agency,
+       described_features = excluded.described_features, described_version = excluded.described_version,
        updated_at = CASE WHEN core.listing_details.content_hash IS DISTINCT FROM excluded.content_hash THEN now()
                          ELSE core.listing_details.updated_at END`,
     [
@@ -124,6 +127,8 @@ export async function storeDetails(
       d.encumbrances,
       d.listedOn,
       d.agency,
+      describedFeatures(d.description),
+      DESCRIBED_VERSION,
     ],
   );
   // The stated fastanúmer re-runs matching unless an administrator decided.
@@ -172,6 +177,39 @@ export async function storeDetails(
   return { changed, claims, rematch: Boolean(l.rows[0]?.rematch) };
 }
 
+// Stored descriptions read by older rules (or before 0019) are read again,
+// without fetching their pages. Returns how many were read.
+export async function refreshDescribed(db: pg.Pool | pg.ClientBase) {
+  let read = 0;
+  for (;;) {
+    const rows = (
+      await db.query<{ listing_id: number; description: string | null }>(
+        `SELECT listing_id, description FROM core.listing_details
+         WHERE described_version <> $1 AND content_hash IS NOT NULL
+         ORDER BY listing_id LIMIT 500`,
+        [DESCRIBED_VERSION],
+      )
+    ).rows;
+    if (!rows.length) return read;
+    await db.query(
+      `UPDATE core.listing_details d
+       SET described_features = ARRAY(SELECT jsonb_array_elements_text(x.f)), described_version = $2
+       FROM jsonb_to_recordset($1::jsonb) AS x(id bigint, f jsonb)
+       WHERE d.listing_id = x.id`,
+      [
+        JSON.stringify(
+          rows.map((x) => ({
+            id: x.listing_id,
+            f: describedFeatures(x.description),
+          })),
+        ),
+        DESCRIBED_VERSION,
+      ],
+    );
+    read += rows.length;
+  }
+}
+
 export async function storeFailure(
   client: pg.ClientBase,
   t: Target,
@@ -214,8 +252,11 @@ export async function readDetails(
   const pages = opts.pages ?? DEFAULT_PAGES;
   const deadline = Date.now() + (opts.minutes ?? DEFAULT_MINUTES) * 60_000;
   const pause = opts.pauseMs ?? PAUSE_MS;
+  // Descriptions already stored, read by older rules: no fetching needed.
+  const described = ctx.dryRun ? 0 : await refreshDescribed(ctx.db);
   const targets = await detailTargets(ctx.db, pages, source);
   const summary = {
+    described,
     targets: targets.length,
     read: 0,
     added: 0,

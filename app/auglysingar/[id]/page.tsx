@@ -178,7 +178,7 @@ export default async function AdPage({ params }: Props) {
             <p className="notice">Engar myndir fylgja auglýsingunni.</p>
           )}
           <Facts ad={ad} />
-          {d && d.features.length > 0 && (
+          {d && d.features.length + d.described.length > 0 && (
             <ul
               className={styles.features}
               aria-label="Eiginleikar"
@@ -186,6 +186,15 @@ export default async function AdPage({ params }: Props) {
             >
               {d.features.map((f) => (
                 <li key={f}>{f}</li>
+              ))}
+              {d.described.map((f) => (
+                <li
+                  key={f}
+                  className={styles.described}
+                  title="Nefnt í lýsingunni, ekki merkt sem eiginleiki í auglýsingunni"
+                >
+                  {f} <small>(úr lýsingu)</small>
+                </li>
               ))}
             </ul>
           )}

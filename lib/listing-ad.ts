@@ -50,6 +50,8 @@ export type AdView = {
     fetchedAt: string;
     description: string | null;
     features: string[];
+    // Named in the description only (lib/listing-features.ts).
+    described: string[];
     builtYear: number | null;
     bathrooms: number | null;
     fasteignamat: number | null;
@@ -80,7 +82,7 @@ export async function loadAd(
        l.first_seen_at, l.last_seen_at, l.removed_at, l.original_price, l.current_price, l.agency,
        l.source_fastnum, l.image_url, l.sold_price, l.sold_date, l.property_key,
        f.price_per_m2, f.days_on_market, f.days_known, f.reductions, f.fastnum, f.built_year,
-       d.fetched_at, d.description, d.images, d.thumbnails, d.features, d.built_year AS ad_built_year,
+       d.fetched_at, d.description, d.images, d.thumbnails, d.features, d.described_features, d.built_year AS ad_built_year,
        d.bathrooms, d.fasteignamat, d.brunabotamat, d.encumbrances, d.listed_on::text AS listed_on,
        d.agency AS ad_agency
      FROM core.listings l
@@ -91,30 +93,30 @@ export async function loadAd(
   );
   const x = r.rows[0];
   if (!x) return null;
-  const [prices, events, estimate, works, others] = await Promise.all([
-    db.query(
-      `SELECT observed_at AS at, price FROM core.listing_price_history WHERE listing_id = $1 ORDER BY observed_at`,
-      [listingId],
-    ),
-    db.query(
-      `SELECT at, event FROM core.listing_status_history WHERE listing_id = $1 ORDER BY at, event_id`,
-      [listingId],
-    ),
-    x.fastnum
-      ? db.query(
-          `SELECT central, low, high, valued_on::text AS on FROM analytics.property_valuations
-           WHERE fastnum = $1 AND available ORDER BY valued_on DESC, model DESC LIMIT 1`,
-          [x.fastnum],
-        )
-      : Promise.resolve({ rows: [] as Record<string, unknown>[] }),
-    renovationSummaries(db, [listingId]),
-    db.query(
-      `SELECT listing_id, agency, status, current_price FROM core.listings
-       WHERE property_key = $1 AND listing_id <> $2 AND NOT fixture AND property_key NOT LIKE 'src:%'
-       ORDER BY last_seen_at DESC LIMIT 10`,
-      [x.property_key, listingId],
-    ),
-  ]);
+  // One after another: the caller may pass one read-only client, and pg
+  // will refuse overlapping queries on a client (pg@9).
+  const prices = await db.query(
+    `SELECT observed_at AS at, price FROM core.listing_price_history WHERE listing_id = $1 ORDER BY observed_at`,
+    [listingId],
+  );
+  const events = await db.query(
+    `SELECT at, event FROM core.listing_status_history WHERE listing_id = $1 ORDER BY at, event_id`,
+    [listingId],
+  );
+  const estimate = x.fastnum
+    ? await db.query(
+        `SELECT central, low, high, valued_on::text AS on FROM analytics.property_valuations
+         WHERE fastnum = $1 AND available ORDER BY valued_on DESC, model DESC LIMIT 1`,
+        [x.fastnum],
+      )
+    : { rows: [] as Record<string, unknown>[] };
+  const works = await renovationSummaries(db, [listingId]);
+  const others = await db.query(
+    `SELECT listing_id, agency, status, current_price FROM core.listings
+     WHERE property_key = $1 AND listing_id <> $2 AND NOT fixture AND property_key NOT LIKE 'src:%'
+     ORDER BY last_seen_at DESC LIMIT 10`,
+    [x.property_key, listingId],
+  );
   const images: string[] = x.images ?? [];
   const thumbs: string[] = x.thumbnails ?? [];
   const photos: AdPhoto[] = images.length
@@ -167,6 +169,9 @@ export async function loadAd(
           fetchedAt: x.fetched_at,
           description: x.description,
           features: x.features ?? [],
+          described: ((x.described_features ?? []) as string[]).filter(
+            (f) => !(x.features ?? []).includes(f),
+          ),
           builtYear: n(x.ad_built_year),
           bathrooms: n(x.bathrooms),
           fasteignamat: n(x.fasteignamat),

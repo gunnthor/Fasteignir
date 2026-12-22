@@ -6,7 +6,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import type pg from "pg";
-import { readDetails, type PageFetcher } from "../../lib/etl/listings/details";
+import {
+  readDetails,
+  refreshDescribed,
+  type PageFetcher,
+} from "../../lib/etl/listings/details";
+import { DESCRIBED_VERSION } from "../../lib/listing-features";
 import { syncProvider } from "../../lib/etl/listings/sync";
 import { runJob, syncJobDefinitions, type Job } from "../../lib/etl/runner";
 import { loadKaupskra } from "../../lib/etl/sources/kaupskra";
@@ -222,13 +227,16 @@ test("search covers are stored; pages are read, matched and mined for renovation
     agency: "Prófun fasteignasala",
   });
   const d = await db.query(
-    "SELECT fetch_status, array_length(images, 1) AS n, features, fasteignamat, listed_on::text AS listed_on FROM core.listing_details WHERE listing_id = $1",
+    "SELECT fetch_status, array_length(images, 1) AS n, features, described_features, described_version, fasteignamat, listed_on::text AS listed_on FROM core.listing_details WHERE listing_id = $1",
     [a],
   );
   assert.deepEqual(d.rows[0], {
     fetch_status: "ok",
     n: 3,
     features: ["Lyfta", "Sameiginl. inngangur"],
+    // Named in the description (lib/listing-features.ts, 0019).
+    described_features: ["Svalir"],
+    described_version: DESCRIBED_VERSION,
     fasteignamat: 58150000,
     listed_on: "2026-07-04",
   });
@@ -256,6 +264,7 @@ test("search covers are stored; pages are read, matched and mined for renovation
   assert.equal(ad.photos.length, 3);
   assert.match(ad.photos[0].thumb, /-310x200\.jpg$/u);
   assert.equal(ad.details?.features.includes("Lyfta"), true);
+  assert.deepEqual(ad.details?.described, ["Svalir"]);
   assert.equal(ad.fastnum, "2012345");
   assert.ok(ad.works.some((w) => w.label === "Þak" && w.year === 2019));
   // Without a page, the search cover is the only photo.
@@ -328,7 +337,7 @@ test("refused requests stop the run and fail it", async (t) => {
 
 test("feature filter: certain with the feature, unknown without a read page", async (t) => {
   if (!db) return t.skip("no database");
-  const search = (p: Record<string, string>) =>
+  const search = (p: Record<string, string | string[]>) =>
     searchListings(db!, parseSearch(p).filters, { scope: "101-299" });
   const lift = await search({ eiginleiki: "lyfta" });
   assert.equal(lift.total, 1);
@@ -336,6 +345,16 @@ test("feature filter: certain with the feature, unknown without a read page", as
   assert.ok(lift.rows[0].photoCount >= 3);
   const garage = await search({ eiginleiki: "bilskur" });
   assert.equal(garage.total, 0);
+  // Svalir is only in the description; with Lyfta from the page, both hold.
+  assert.equal((await search({ eiginleiki: "svalir" })).total, 1);
+  assert.equal((await search({ eiginleiki: ["svalir", "lyfta"] })).total, 1);
+  // Descriptions read by older rules are read again without fetching.
+  await db.query(
+    "UPDATE core.listing_details SET described_features = '{}', described_version = 0 WHERE content_hash IS NOT NULL",
+  );
+  assert.equal((await search({ eiginleiki: "svalir" })).total, 0);
+  assert.ok((await refreshDescribed(db)) >= 1);
+  assert.equal((await search({ eiginleiki: "svalir" })).total, 1);
   // 9000002 and 9000003 have no page yet: possible matches.
   const unknown = await search({ eiginleiki: "bilskur", othekkt: "1" });
   assert.equal(unknown.total, 2);

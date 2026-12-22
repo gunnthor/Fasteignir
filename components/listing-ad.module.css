@@ -372,3 +372,12 @@
   object-fit: cover;
   display: block;
 }
+.features li.described {
+  background: transparent;
+  border: 1px dashed var(--line);
+  font-weight: 500;
+}
+.features li.described small {
+  color: var(--muted);
+  font-weight: 400;
+}

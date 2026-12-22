@@ -381,7 +381,9 @@ function SearchForm({
         names={["fm_fra", "fm_til"]}
       />
       <fieldset className={styles.wide} data-testid="feature-filter">
-        <legend>Eiginleikar (úr auglýsingunni)</legend>
+        <legend>
+          Eiginleikar (merktir í auglýsingu eða nefndir í lýsingu)
+        </legend>
         <div className={styles.checks}>
           {(Object.entries(FEATURES) as [FeatureKey, string][]).map(
             ([k, label]) => (

@@ -302,7 +302,12 @@ export default function About() {
         Myndirnar eru birtar beint af fasteignir.visir.is og aldrei afritaðar.
         Fastanúmer auglýsingarinnar tengir hana við íbúð í fasteignaskrá, og
         framkvæmdir sem lýsingin nefnir eru lesnar úr henni sem óstaðfestar
-        upplýsingar auglýsanda.
+        upplýsingar auglýsanda. Svalir, garður, lyfta, bílskúr og eigið
+        bílastæði eru líka lesin úr lýsingunni, því auglýsendur merkja þau oft
+        ekki sem eiginleika: orð sem eru neituð („engar svalir“) eða aðeins
+        möguleiki („möguleiki á svölum“) teljast ekki með. Á auglýsingasíðunni
+        eru þau merkt „úr lýsingu“. Lýsing sem segir að bílskúr fylgi sumum
+        íbúðum í húsinu getur því ranglega merkt íbúð með bílskúr.
       </p>
 
       <h2>Persónuvernd og endurnotkun</h2>

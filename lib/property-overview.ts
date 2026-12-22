@@ -353,7 +353,8 @@ export async function overviewData(
                f.reductions, f.reduced_by::float8 AS reduced_by, f.first_seen_at, f.last_seen_at,
                coalesce(d.agency, f.agency) AS agency,
                coalesce(d.images[1], l.image_url) AS image, coalesce(cardinality(d.images), 0) AS photos,
-               coalesce(d.features, '{}') AS features, d.bathrooms::float8 AS bathrooms,
+               coalesce(d.features, '{}') || ARRAY(SELECT x FROM unnest(d.described_features) x
+                 WHERE NOT x = ANY(coalesce(d.features, '{}'))) AS features, d.bathrooms::float8 AS bathrooms,
                d.brunabotamat::float8 AS brunabotamat, coalesce(l.source_fastnum = f.fastnum, false) AS exact
              FROM analytics.listing_facts f
              JOIN core.listings l ON l.listing_id = f.listing_id AND NOT l.fixture

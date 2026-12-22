@@ -111,10 +111,13 @@ export type SortKey = keyof typeof SORTS;
 // Features the advertiser ticks on the advertisement page (D31), read by the
 // listing_details job. An advertisement whose page has not been read yet is
 // unknown; one that was read and does not list the feature does not match.
+// Ticked on the advertisement page or named in its description
+// (lib/listing-features.ts: Svalir, Garður, Lyfta, Bílskúr, Bílastæði).
 export const FEATURES = {
   bilskur: "Bílskúr",
   bilastaedi: "Bílastæði",
   lyfta: "Lyfta",
+  svalir: "Svalir",
   serinngangur: "Sérinngangur",
   thvottahus: "Þvottahús",
   gardur: "Garður",
@@ -741,7 +744,8 @@ export function buildConditions(
   if (f.types.length) known(`property_type = ANY(${$(f.types)}::text[])`);
   if (f.features.length) {
     const has = `EXISTS (SELECT 1 FROM core.listing_details d WHERE d.listing_id = x.listing_id
-      AND d.content_hash IS NOT NULL AND d.features @> ${$(f.features.map((k) => FEATURES[k]))}::text[])`;
+      AND d.content_hash IS NOT NULL
+      AND (d.features || d.described_features) @> ${$(f.features.map((k) => FEATURES[k]))}::text[])`;
     conditions.push({
       strict: has,
       possible: `(${has} OR NOT EXISTS (SELECT 1 FROM core.listing_details d WHERE d.listing_id = x.listing_id AND d.content_hash IS NOT NULL))`,

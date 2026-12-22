@@ -117,6 +117,12 @@ whose page was read by `listing_details`: `fetch_status` ok|failed,
 `encumbrances`, `listed_on`, `agency`). `fasteign_web` reads it. The
 `listings_visir` terms note records the owner's decision.
 
+**0019 features from the description**: `core.listing_details.described_features`
+(Svalir, Garður, Lyfta, Bílskúr, Bílastæði named in the description, read by
+lib/listing-features.ts; labels only, gin index) and `described_version`
+(the rules' `DESCRIBED_VERSION`; 0 = not read). The search's feature filter
+uses `features || described_features`.
+
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.
 
