@@ -63,6 +63,20 @@ LISTINGS_FIXTURES=1 EIGNAVAKT_DEV_DIR=.eignavakt-test` (otherwise they fail or
   page and the document, signed-out download 401; /eign valuation chart and
   asking-price gap; /auglysingar place + distance, ambiguous street, drawing
   a polygon on the map and clearing it).
+- session8: 5 (/eign overview signed out: no photo, asking price, ad
+  history or nearby ads, map ready, comparables and maintenance tables, every
+  section link has a target; signed in: photo without referrer, asking price,
+  ad history, sources, following; phone width without overflow; admin
+  Innlestrar batch → run, Keyrslusaga status filter and duration sort;
+  /markadur quarterly/annual development with the CPI column).
+  Needs a database with matched advertisements whose page was read.
+- til-solu-db: 2; start the server with `EIGNAVAKT_DEV=0 LISTINGS_VISIR=0`
+  (otherwise it skips). The feed may report "stale" when the local
+  listings_sync is older than 3 h; the test accepts that.
+- Session 8 (2026-12-22): 75 pass + 6 skipped (Eignavakt fixture server)
+  with `--workers=1` against a build without `DATABASE_URL`
+  (`FASTEIGN_DIST_DIR=.next-nodb`) started with `.env.local`,
+  `EIGNAVAKT_DEV=0 LISTINGS_VISIR=0`.
 - Run with `--workers=1` (or few workers): in parallel, sign-ups (password
   hashing) slow the server and up to 6 tests time out at sign-in; serially
   all pass.

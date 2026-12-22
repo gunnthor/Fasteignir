@@ -75,7 +75,10 @@ test("signed in: advertisements on the map and list, opening our ad page", async
     feed.sources?.[0]?.id !== "visir" || feed.fixture,
     "the feed comes from an Eignavakt store",
   );
-  expect(feed.state).toBe("ok");
+  // "stale" when the database's last listings_sync is older than the
+  // source's interval (a local database not refreshed for a day): the
+  // listings are still served, marked as old.
+  expect(["ok", "stale"]).toContain(feed.state);
   expect(feed.listings.length).toBeGreaterThan(100);
   await expect(page.getByText("Engar auglýsingar eru tengdar enn")).toHaveCount(
     0,

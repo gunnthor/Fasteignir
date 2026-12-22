@@ -1,6 +1,6 @@
 # Known issues and limitations
 
-Updated 2026-12-21 (session 4).
+Updated 2026-12-22 (session 8).
 
 ## Data
 
@@ -28,6 +28,16 @@ Updated 2026-12-21 (session 4).
   existed. Coverage grows as the `listing_details` backlog is read. The extractor is tested on synthetic text only.
   Its own limitations: docs/RENOVATION_EXTRACTION.md. Conflict detection is
   a heuristic (negation after the work year; completed years 3–7 apart).
+- **Features from descriptions (D34).** Balcony, garden, elevator, garage
+  and own parking are read from advertisement text by word rules. Project
+  descriptions of new buildings ("bílskúr fylgir tveimur íbúðum", "stæði í
+  bílageymslu fylgir flestum íbúðum") can mark a flat that has none; a
+  balcony door alone is not counted. Labels are marked "úr lýsingu".
+- **Property page estimate (D33).** The overview shows the stored daily
+  estimate when at most 35 days old, otherwise one computed on the page's
+  file snapshot. /verdmat always recomputes from the newest snapshot, so the
+  two can differ slightly; a stale local snapshot (data/processed) makes the
+  computed one lag.
 - **Bundle contracts in the register.** When a unit's latest Kaupskrá row is
   a contract covering several units, EINFLM is the whole contract's area (e.g.
   294 m² for each flat of a new building sold to one buyer), and

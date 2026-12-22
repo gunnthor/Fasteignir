@@ -1,7 +1,7 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D26). Sessions 1–3 are committed and pushed (177a074,
+docs/DECISIONS.md (D1–D34). Sessions 1–3 are committed and pushed (177a074,
 af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
 2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
@@ -23,6 +23,42 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## Session 8 (2026-12-22) — property overview, Innlestrar, description features
+
+Committed locally (0089d09, c26dcdb, 899587d, 3ce1f1f, 3e741c5, c337201 and
+a docs commit); **not pushed or deployed** — both need the owner's approval.
+
+- /eign is one overview (§19, D33): "Yfirlit" (estimate per D26, asking
+  price and gap, last sale and the Hagstofa index since, fasteignamat,
+  brunabótamat, characteristics, maintenance need, works, map, sources and
+  freshness), then Sambærilegar eignir, Viðhaldsþörf, Nágrenni, Vöktun.
+  lib/property-overview.ts, components/property-overview.tsx,
+  components/property-map.tsx. Advertisement data on /eign (photo, asking
+  price, ad history, ad events in Saga hússins, nearby ads) is now shown only
+  to signed-in users.
+- /kerfisstjorn/innlestrar (import batches with checks and rejections) and
+  Keyrslusaga filters/sorting/run drill-down (§21).
+- Migration 0019 (D34): balcony, garden, elevator, garage and own parking
+  read from advertisement descriptions (lib/listing-features.ts); filter
+  "Svalir" added; the ad page marks them "úr lýsingu". Applied locally; the
+  local 798 read descriptions were re-read (Svalir 478).
+- Deploy order when approved: worker first (`deploy/worker/push-worker.sh`,
+  then the installer applies 0019; the next `listing_details` run re-reads
+  every stored description without fetching, `described` in its summary),
+  then the site (`deploy/push.sh`). The site's feature filter needs 0019.
+- Tests: npm test 307, test:db 74, browser 75 passed + 6 skipped (Eignavakt
+  fixture server) serial against a build without `DATABASE_URL`. til-solu-db
+  now accepts a "stale" feed (local listings older than 3 h).
+- Fixed on the way: the ad page ran five queries at once on one read-only
+  client (pg deprecation warning; refused by pg@9).
+- /markadur: "Verðþróun eftir ársfjórðungum og árum" (median/mean kr./m²,
+  change, CPI-adjusted with a database), periods 3 and 10 years, map layer
+  "Byggingarár seldra íbúða" (§17).
+- §8.3 (D35): scripts/evaluate-gbm.ts — gradient-boosted trees beat the live
+  comparables model in every backtest quarter (MdAPE 5,09 vs 5,83 %). Not
+  switched on. **Next, if the owner agrees:** train the ensemble in the
+  worker and use it in `valuations_refresh` and /verdmat (plan in D35).
 
 ## 2026-12-22 — /til-solu from the database (D32)
 
@@ -302,8 +338,8 @@ root@2.29.204.202`, then `ssh … bash
 2. Keep syncing listings locally (or decide where Vísir runs) so days on
    market, removals and reductions accumulate; re-check /markadur and
    /auglysingar after a week.
-3. Listing search (§15): elevator/garage/balcony/garden/parking have no
-   source data. Done in session 6: renovation (D29), maintenance need,
+3. Listing search (§15): elevator/garage/balcony/garden/parking from the
+   advertisement page and its description (D34, session 8). Done in session 6: renovation (D29), maintenance need,
    floor, "sold in the same building" and "needs a closer look" (D30). Favourites/sharing: D26
    (session 5). Done in
    session 4: map areas and distance (D24).
@@ -324,6 +360,14 @@ root@2.29.204.202`, then `ssh … bash
 9. §9 monitoring of neighbourhoods/municipalities as watch types: a saved
    search with `sveitarfelag` or an area already covers it; a dedicated
    watch type is optional.
+10. Remaining spec gaps after session 8: adopting the boosted-tree
+    ensemble (D35, owner's call); §19 a chart of the property's own sales
+    against the area index (the overview gives the index change as a
+    number); random forest/CatBoost/LightGBM comparisons need an ML
+    toolchain. §17 dimensions (neighbourhood, street via search, size and
+    construction-period filters, periods, CPI) are covered. Server checks
+    (first unattended runs, listing_details backlog) need SSH, i.e. the
+    owner's approval.
 
 ## Open questions for the owner
 
