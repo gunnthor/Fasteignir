@@ -4,8 +4,11 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-23 (session 9 of the MASTER_PROMPT programme).
 
-**Session 9, third part (2026-12-23, committed locally, not pushed or
-deployed):** the owner kept the 50/50 combination and asked to see the
+**Session 9, third part (2026-12-23; 72c2e66 pushed and deployed with the
+owner's approval ~01:31 UTC: worker with migration 0021, `sync-jobs`,
+`valuation_backtest --param quarters=8` (2 min 41 s on the server; forest
+alone better than the combination in 7 of 8 quarters), then the site on
+.next-b):** the owner kept the 50/50 combination and asked to see the
 other two and switch to the forest if it stays better (D38). /verdmat shows
 the combined estimate, the comparables and the forest in one table (value,
 range, backtest error and band coverage); /eign shows both parts under the

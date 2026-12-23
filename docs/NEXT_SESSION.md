@@ -27,8 +27,14 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 ## Session 9, third part (2026-12-23) — all three estimates side by side (D38)
 
 The owner: "yeah lets do 50/50, but also show the other ones. eventually if
-forest gets better then we'll stick to that one". Committed locally; **not
-pushed or deployed**.
+forest gets better then we'll stick to that one". Pushed and deployed with
+approval ("Yes") 2026-12-23 ~01:31 UTC in the order below: 0021 applied,
+13 jobs registered, the 8-quarter run took 2 min 41 s on the server (forest
+alone better than the combination in 7 of 8 quarters, the combination
+better than the comparables in all 8; median band width forest ≈ 0,20,
+combination ≈ 0,225), site on .next-b. Smoke: pages 200, admin 307, the
+API returns `backtest.methods`, /eign shows the parts and the new
+Verðmatssaga columns.
 
 - Shown: /verdmat table of the three methods (components/estimator.tsx
   `Methods`, the API's `backtest.methods` from ensemble.json); /eign
@@ -40,7 +46,7 @@ pushed or deployed**.
   migration 0021. Admin /kerfisstjorn/verdmat "Samanburður aðferða": per
   quarter, per type, tally of the last 4, run button; "Hlutar samsetta
   matsins" in Eftirfylgni.
-- **Deploy order when approved:** worker (`push-worker.sh`,
+- **Deploy order used:** worker (`push-worker.sh`,
   `install-worker.sh` applies 0021), `sync-jobs` (registers
   `valuation_backtest`), `run valuation_backtest --param quarters=8` (about
   2 min locally, maybe 4 on the server; until it runs the admin section says
