@@ -26,7 +26,14 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 
 ## Session 10 (2026-12-23) — notification preferences, own valuation inputs, database growth (D39–D41)
 
-Not committed and not deployed: both need the owner's approval.
+Committed (c92a8ab), pushed and deployed with the owner's approval ("yes
+that order") 2026-12-23 ~12:01 UTC in the order below: 0022–0024 applied,
+`sync-jobs` registered 14 jobs, `ops_statistics` ran once (56 tables,
+1,20 GB), site on .next-b. Smoke: pages 200, Mínar eignir and admin 307 to
+sign-in, an unknown unsubscribe token shows "Hlekkurinn er ógildur" (noindex,
+no-referrer), the one-click POST answers 404 to it, GET redirects to the
+page. `fasteign_web` can read `ops.database_stats`; the one user has a
+token; `notifications.email_enabled` is false on the server.
 
 - D39 (0022, lib/app/notification-prefs.ts): frequency `web` ("Aðeins á
   vefnum"); per-watch frequency and events on Mínar eignir (#voktun); an
@@ -47,7 +54,7 @@ Not committed and not deployed: both need the owner's approval.
   Forms that must keep their state after a refused save
   (WatchSettingsForm, AssumptionsForm, ExclusionsForm) submit through
   `onSubmit` + `startTransition(() => action(formData))` instead.
-- **Deploy order (when approved):** worker (`push-worker.sh`;
+- **Deploy order used:** worker (`push-worker.sh`;
   `install-worker.sh` applies 0022–0024), `sync-jobs` (registers
   `ops_statistics`; 14 jobs), `run ops_statistics` once (so the admin
   section has a first day), then `deploy/push.sh root@2.29.204.202`.
