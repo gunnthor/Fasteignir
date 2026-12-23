@@ -28,8 +28,15 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 
 The owner said "yes push deploy and implement the nr 3 (machine learning)":
 adc6337 was pushed and deployed (below), then §8.3's other learners were
-compared and the winner adopted. Committed locally; **not pushed or
-deployed**.
+compared and the winner adopted (6edcf08). The owner then said "yes push
+and deploy and forest training and estimate recalc. then webiste": pushed
+and deployed 2026-12-23 ~00:47 UTC in the order below. Server results:
+`forest-v1` model_id 2 trained in 16 s (27 927 sales, 2 378 validation,
+MdAPE 4,902 %, 6,4 MB stored); `valuations_refresh` 12 s, 2 619 units,
+1 924 blended (`ensemble-v2`), 693 unchanged; site on .next-a. Smoke: / ,
+/verdmat, /markadur, /eign/2000711, /um-gognin 200, /kerfisstjorn/verdmat
+307; /api/estimate (2000711, 101, 80 m², 3 rooms, 1930) blended with
+`ensemble-v2`: comparables 70,72 m, forest 72,45 m, central 71,58 m.
 
 - Comparison: `node --env-file-if-exists=.env.local --import tsx
 scripts/evaluate-ml.ts export` (rows to data/evaluation/ml/, git-ignored),
@@ -46,7 +53,7 @@ scripts/evaluate-ml.ts export` (rows to data/evaluation/ml/, git-ignored),
   `treesValue` reads either kind. scripts/evaluate-gbm.ts →
   scripts/evaluate-ensemble.ts, gbm.json → ensemble.json (the /verdmat
   evidence). Admin /kerfisstjorn/verdmat: both tables, model kind column.
-- **Deploy order when approved:** worker (`push-worker.sh`, `install-worker.sh`;
+- **Deploy order used:** worker (`push-worker.sh`, `install-worker.sh`;
   no migration), `run valuation_model_train --param force=true` (until it
   runs, `latestModel` finds no `forest-v1` and estimates are the comparables
   alone), `run valuations_refresh`, then `deploy/push.sh`. Model ~14 MB

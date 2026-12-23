@@ -2,10 +2,12 @@
 
 Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
-Last updated: 2026-12-22 (session 9 of the MASTER_PROMPT programme).
+Last updated: 2026-12-23 (session 9 of the MASTER_PROMPT programme).
 
-**Session 9, second part (2026-12-22 night, committed locally, not pushed
-or deployed):** §8.3's other learners (D37). Random forest, LightGBM and
+**Session 9, second part (2026-12-22 night; 6edcf08 pushed and deployed with
+the owner's approval 2026-12-23 ~00:47 UTC: worker, first `forest-v1`
+trained on the server (27 927 sales, validation MdAPE 4,902 %), 1 924 of
+2 619 units revalued as `ensemble-v2`, then the site on .next-a):** §8.3's other learners (D37). Random forest, LightGBM and
 CatBoost (Python, scripts/ml/compare_models.py) on the site's exact training
 rows of the 8 backtest quarters (scripts/evaluate-ml.ts,
 data/evaluation/ml-models.json): forest 4,79 %, LightGBM 4,94 %, CatBoost
