@@ -246,6 +246,13 @@ export function Overview({
                   Bil {kr(round(e.low))}–{kr(round(e.high))}
                   {e.ppm ? ` · ${num(e.ppm)} kr./m²` : ""}
                 </small>
+                {e.parts && (
+                  <small data-testid="overview-methods">
+                    Meðaltal tveggja aðferða: sambærilegar sölur{" "}
+                    {kr(round(e.parts.comparables))}, verðlíkan{" "}
+                    {kr(round(e.parts.trees))}
+                  </small>
+                )}
                 <small>
                   {num(e.count)} sambærilegar sölur
                   {e.confidence &&

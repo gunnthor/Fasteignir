@@ -70,14 +70,21 @@ LISTINGS_FIXTURES=1 EIGNAVAKT_DEV_DIR=.eignavakt-test` (otherwise they fail or
   Innlestrar batch → run, Keyrslusaga status filter and duration sort;
   /markadur quarterly/annual development with the CPI column).
   Needs a database with matched advertisements whose page was read.
-- session9: 3 (/api/estimate blends with the newest model and drops the
-  blend at another lookback; /verdmat shows both parts and the comparables'
-  backtest; /eign price development chart and table, sources mention the
-  model, Verðmatssaga labels the method). Needs a database with a trained
+- session9: 3 (/api/estimate blends with the newest model, returns each
+  method's backtest and drops the blend at another lookback; /verdmat shows
+  the three methods' table (D38) and the comparables' backtest; /eign price
+  development chart and table, both parts under the estimate and in
+  Verðmatssaga, sources mention the model). session6's Verðmatslíkön test
+  also checks the weekly comparison section (D38). Needs a database with a trained
   model (`forest-v1`) and `ensemble-v2` valuations; skips otherwise.
 - til-solu-db: 2; start the server with `EIGNAVAKT_DEV=0 LISTINGS_VISIR=0`
   (otherwise it skips). The feed may report "stale" when the local
   listings_sync is older than 3 h; the test accepts that.
+- Session 9, third part (D38, 2026-12-23): npm test 326, test:db 80,
+  browser 79 pass + 6 skipped, same setup. New: tests/backtest.test.ts (4),
+  tests/db/valuation-backtest.test.ts (2). Run DB test files one at a time
+  (`--test-concurrency=1`, as `npm run test:db` does): two files at once
+  recreate the same `fasteign_test` database and hang.
 - Session 9, second part (D37): 79 pass + 6 skipped with
   `TEST_BASE_URL=http://localhost:3001` (with the default 127.0.0.1 the
   signed-in `page.request` calls in listings and session4 get 401: the

@@ -732,20 +732,50 @@ label {
   font-size: 1.125rem;
   letter-spacing: -0.5px;
 }
-/* The two parts of the blended estimate (D36). */
-.blend-parts {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 18px;
-  margin: 14px 0 0;
+/* The combined estimate and its two parts side by side (D36, D38). */
+.methods-wrap {
+  margin-top: 14px;
+}
+.methods-table {
   font-size: var(--font-small);
 }
-.blend-parts dt {
+.methods-table caption {
+  caption-side: top;
+  text-align: left;
   color: var(--muted);
+  padding-bottom: 2px;
+  white-space: normal;
 }
-.blend-parts dd {
-  margin: 2px 0 0;
-  font-weight: 650;
+.methods-range {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.methods-table th,
+.methods-table td {
+  padding: 9px 8px;
+}
+.methods-table thead th,
+.methods-table th[scope="row"] {
+  white-space: normal;
+}
+.methods-table th[scope="row"] {
+  min-width: 9.5em;
+  color: var(--text);
+  font-weight: 500;
+}
+@media (max-width: 560px) {
+  .methods-table th,
+  .methods-table td {
+    padding: 8px 4px;
+  }
+  .methods-table th[scope="row"] {
+    min-width: 0;
+  }
+}
+.methods-table tr.in-use th,
+.methods-table tr.in-use td {
+  font-weight: 700;
 }
 .green {
   color: var(--accent);

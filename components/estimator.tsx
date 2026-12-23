@@ -3,7 +3,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight, Info } from "lucide-react";
 import type { Estimate } from "@/lib/analytics";
-import { date, money, num, ppm } from "@/lib/format";
+import { date, money, num, numberIS, ppm } from "@/lib/format";
 import { unitLabel } from "@/lib/units";
 import { PropertyLookup } from "./property-lookup";
 import { OwnAssumptions } from "./valuation-assumptions";
@@ -23,6 +23,82 @@ type Result = Estimate & {
   // Comparables blended with the trained trees (D36); null when alone.
   blend?: Blend | null;
 };
+// One decimal always, so the column lines up (numberIS drops a ",0").
+const oneDecimal = (n: number) => {
+  const s = numberIS(n, 1);
+  return s.includes(",") ? s : `${s},0`;
+};
+const mkr = (n: number) => oneDecimal(n / 1e6);
+const share = (n: number) => `${numberIS(n * 100, 0)}%`;
+const METHODS = [
+  ["ensemble", "Samsett mat (notað)"],
+  ["comparables", "Sambærilegar sölur"],
+  ["forest", "Verðlíkan (slembiskógur)"],
+] as const;
+
+// The combined estimate and its two parts side by side, each with how it
+// did in the backtest (D38).
+function Methods({
+  blend,
+  combined,
+  tested,
+}: {
+  blend: Blend;
+  combined: { central: number; low: number; high: number };
+  tested: Result["backtest"]["methods"];
+}) {
+  const value = {
+    ensemble: combined,
+    comparables: blend.comparables,
+    forest: blend.trees,
+  };
+  return (
+    <div className="table-wrap methods-wrap">
+      <table className="methods-table" data-testid="blend-parts">
+        <caption>
+          Þrjár aðferðir: samsetta matið er notað, hinar eru sýndar til
+          samanburðar.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Aðferð</th>
+            <th scope="col">Mat og bil, m.kr.</th>
+            {tested && (
+              <>
+                <th scope="col">Skekkja í prófun</th>
+                <th scope="col">Innan bils í prófun</th>
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {METHODS.map(([key, label]) => {
+            const v = value[key];
+            const t = tested?.[key];
+            return (
+              <tr key={key} className={key === "ensemble" ? "in-use" : ""}>
+                <th scope="row">{label}</th>
+                <td>
+                  {mkr(v.central)}
+                  <small className="methods-range">
+                    {mkr(v.low)}–{mkr(v.high)}
+                  </small>
+                </td>
+                {t && (
+                  <>
+                    <td>{oneDecimal(t.medianAbsolutePercentageError)}%</td>
+                    <td>{share(t.bandCoverage)}</td>
+                  </>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function Estimator() {
   const form = useRef<HTMLFormElement>(null);
   const request = useRef(0);
@@ -297,16 +373,11 @@ export function Estimator() {
                 </div>
                 {result.blend ? (
                   <>
-                    <dl className="blend-parts" data-testid="blend-parts">
-                      <div>
-                        <dt>Sambærilegar sölur</dt>
-                        <dd>{money(result.blend.comparables.central)}</dd>
-                      </div>
-                      <div>
-                        <dt>Verðlíkan</dt>
-                        <dd>{money(result.blend.trees.central)}</dd>
-                      </div>
-                    </dl>
+                    <Methods
+                      blend={result.blend}
+                      combined={result}
+                      tested={result.backtest.methods}
+                    />
                     <p className="notice">
                       Miðpunkturinn er margfeldismeðaltal tveggja aðferða með
                       jöfnu vægi: vegins miðgildis sambærilegra sala og
@@ -319,8 +390,11 @@ export function Estimator() {
                       Líkanið sér stærð, herbergi, byggingarár, tegund og
                       staðsetningu, ekki ástand eða nýlegar framkvæmdir; það var
                       þjálfað {date(result.blend.trainedOn)}. Í sögulegri prófun
-                      var samsetta matið nákvæmara en sambærilegar sölur einar
-                      (sjá neðar).
+                      var verðlíkanið eitt með minnsta skekkju og samsetta matið
+                      nákvæmara en sambærilegar sölur einar. Samsetta matið er
+                      notað því það byggir líka beint á sölum í kring og bil
+                      þess nær raunverði oftar. Við berum aðferðirnar áfram
+                      saman á nýjum sölum.
                     </p>
                   </>
                 ) : (

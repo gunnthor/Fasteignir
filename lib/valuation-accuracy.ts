@@ -22,6 +22,9 @@ export type Accuracy = {
   within15Percent: number | null;
   medianSignedPercentageError: number | null;
   bandCoverage: number | null;
+  // Median width of the band, (high − low) / central: a wider band holds
+  // the price more often without being more informative (D38).
+  medianBandWidth: number | null;
 };
 
 export function accuracy(outcomes: Outcome[]): Accuracy {
@@ -50,5 +53,6 @@ export function accuracy(outcomes: Outcome[]): Accuracy {
       ? banded.filter((r) => r.actual >= r.low! && r.actual <= r.high!).length /
         banded.length
       : null,
+    medianBandWidth: median(banded.map((r) => (r.high! - r.low!) / r.central)),
   };
 }

@@ -32,6 +32,15 @@ export type Backtest = {
   availability: number;
   // With the blended estimate (D36): the comparables alone in the same test.
   baseline?: { medianAbsolutePercentageError: number; within10Percent: number };
+  // And each of the three methods shown side by side (D38).
+  methods?: Record<
+    "ensemble" | "comparables" | "forest",
+    {
+      medianAbsolutePercentageError: number;
+      within10Percent: number;
+      bandCoverage: number;
+    }
+  >;
 };
 export type Scenario = {
   key: string;

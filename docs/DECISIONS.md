@@ -844,3 +844,43 @@ Verðmatssaga starts a new series at the switch; no notifications fire on it
 forest alone (4,80 %) beats the ensemble on the median error, the ensemble
 holds the price in its band more often and keeps real sales as the
 evidence; changing the weight is the owner's call.
+
+## D38 — The combination stays; all three estimates shown and compared weekly (2026-12-23, session 9)
+
+Context: after D37 the forest alone had the lowest median error (4,80 %
+against 4,96 % for the 50/50 combination), while the combination's band
+held the sale price more often (83,9 % against 80,1 %). Asked which to use,
+the owner answered: "yeah lets do 50/50, but also show the other ones.
+eventually if forest gets better then we'll stick to that one".
+
+Decision:
+
+- The 50/50 combination (`ensemble-v2`) stays the estimate the site uses.
+- Both parts are shown beside it. /verdmat: a table of the three estimates
+  (combined, comparable sales, verðlíkan (slembiskógur)) with each one's
+  value, range and backtest error and band coverage (the API's
+  `backtest.methods`, from data/evaluation/ensemble.json). /eign: the parts
+  under the headline estimate and two columns ("Úr sölum", "Úr verðlíkani")
+  in Verðmatssaga. `valuations_refresh` now also stores the parts' bands
+  (`inputs.comparables_low/high`, `trees_low/high`).
+- The comparison continues: the weekly job `valuation_backtest`
+  (lib/valuation/backtest.ts, backtest-job.ts, migration 0021) reruns the
+  rolling-origin backtest of the three methods on the database's Kaupskrá
+  for the last two complete quarters (recomputed while late registrations
+  arrive; `--param quarters=8` fills in earlier ones) and stores one row per
+  quarter and method in `analytics.valuation_backtests`. /kerfisstjorn/verdmat
+  shows it per quarter (median error, band coverage, band width; by type
+  under "Eftir tegund"), counts the last four quarters in which the forest
+  alone beat the combination, and has a button to run it. The follow-up of
+  stored valuations now also scores each stored part against later sales.
+- `accuracy()` reports the median band width ((high − low) / central), so a
+  band that holds the price more often only because it is wider shows as
+  such. Locally over 8 quarters: forest band about 20 % of the estimate,
+  combination about 22,5 %, comparables about 25 %.
+
+Switching: no automatic rule. The forest alone already wins most quarters
+on the median error (7 of 8 locally); its band is narrower and holds the
+price about 80 % of the time, as a 10th–90th percentile band should. When
+the owner decides to switch, `blendEstimate` returns the forest's value and
+band (comparables kept as the evidence) under a new model label, so
+Verðmatssaga starts a new series and no notifications fire (D25).

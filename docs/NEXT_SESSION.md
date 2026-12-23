@@ -1,7 +1,7 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D37). Sessions 1–3 are committed and pushed (177a074,
+docs/DECISIONS.md (D1–D38). Sessions 1–3 are committed and pushed (177a074,
 af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
 2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
@@ -23,6 +23,32 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## Session 9, third part (2026-12-23) — all three estimates side by side (D38)
+
+The owner: "yeah lets do 50/50, but also show the other ones. eventually if
+forest gets better then we'll stick to that one". Committed locally; **not
+pushed or deployed**.
+
+- Shown: /verdmat table of the three methods (components/estimator.tsx
+  `Methods`, the API's `backtest.methods` from ensemble.json); /eign
+  `overview-methods` under the estimate and "Úr sölum" / "Úr verðlíkani" in
+  Verðmatssaga (PropertyRecord valuations `parts`, from `inputs`);
+  `valuations_refresh` stores `comparables_low/high`, `trees_low/high`.
+- Compared: lib/valuation/backtest.ts (pure), backtest-job.ts (job
+  `valuation_backtest`, weekly, Sunday 05:20; `--param quarters=N`, max 12),
+  migration 0021. Admin /kerfisstjorn/verdmat "Samanburður aðferða": per
+  quarter, per type, tally of the last 4, run button; "Hlutar samsetta
+  matsins" in Eftirfylgni.
+- **Deploy order when approved:** worker (`push-worker.sh`,
+  `install-worker.sh` applies 0021), `sync-jobs` (registers
+  `valuation_backtest`), `run valuation_backtest --param quarters=8` (about
+  2 min locally, maybe 4 on the server; until it runs the admin section says
+  so), then `deploy/push.sh root@2.29.204.202`. No retraining or
+  revaluation needed: the parts' bands are stored as rows change.
+- Switching to the forest alone is the owner's call (D38): the admin tally
+  shows how often it wins; the change is in `blendEstimate` plus a new model
+  label.
 
 ## Session 9, second part (2026-12-22 night) — random forest in the ensemble (D37)
 

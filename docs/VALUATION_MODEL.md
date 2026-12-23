@@ -6,8 +6,10 @@ trained trees, combined by geometric mean in `lib/valuation/blend.ts`
 (section "In use" below). The trees were gradient-boosted
 (`lib/valuation/gbm.ts`, D36) and are a random forest
 (`lib/valuation/forest.ts`) since D37. The comparables remain
-the evidence shown with every estimate. This file records the methods and
-their evidence in one place.
+the evidence shown with every estimate, and since D38 both parts are shown
+beside the combination and compared with it every week (section "All three
+side by side" below). This file records the methods and their evidence in
+one place.
 
 ## Method
 
@@ -74,7 +76,9 @@ suitable for valuation with the newest available stored valuation of the
 unit made on or before the contract date (and at most a year earlier), and
 reports the same metrics. The stored valuation never saw that sale, so this
 is an out-of-sample check of the live model. Stored valuations exist since
-December 2026, so it fills as those units sell.
+December 2026, so it fills as those units sell. Combined valuations store
+both parts (with their bands since 2026-12-23), and each part is scored the
+same way (D38).
 
 ## Not used, and why
 
@@ -182,3 +186,27 @@ and LightGBM not run (no ML libraries on the build machine). Results are on
   data/evaluation/ensemble.json): ensemble 4,96 % (D36 ensemble 5,21 %,
   comparables 5,83 %), within 10 % 78,1 %, band 83,9 %, better than the D36
   ensemble in all 8 quarters; flats 4,74 % (5,02), houses 6,93 % (6,59).
+
+## All three side by side (D38)
+
+The owner kept the 50/50 combination and asked to see the other two and to
+switch to the forest if it keeps doing better.
+
+- /verdmat shows the combined estimate, the comparables and the forest in
+  one table: value, range, and each one's error and band coverage in the
+  backtest (data/evaluation/ensemble.json: 4,96 % / 83,9 %, 5,83 % /
+  81,4 %, 4,80 % / 80,1 %). /eign shows both parts under the headline
+  estimate and in Verðmatssaga.
+- `valuation_backtest` (weekly, lib/valuation/backtest-job.ts) reruns the
+  backtest of the three methods on the database's Kaupskrá for the last two
+  complete quarters (`--param quarters=N`, up to 12, for more) into
+  `analytics.valuation_backtests` (0021). It is the method of
+  scripts/evaluate-ensemble.ts with a per-quarter seed; locally its 8
+  quarters agree with ensemble.json to within a few hundredths of a point
+  (2024-10 to 2026-07: forest better than the combination in 7, the
+  combination better than the comparables in all 8; median band width
+  forest 0,20, combination 0,225, comparables 0,25 of the estimate). About
+  14 s a quarter locally.
+- /kerfisstjorn/verdmat "Samanburður aðferða" shows the table per quarter
+  (all sales, and flats and houses), the last four quarters' tally and a
+  button to run the job.

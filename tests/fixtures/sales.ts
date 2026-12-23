@@ -87,3 +87,52 @@ export const seen = (
   type: s.type,
   municipality: s.municipality,
 });
+
+// A synthetic market for the valuation backtest (lib/valuation/backtest.ts):
+// flats and houses in 101 and 200 from `from` to `to`, registered ten days
+// after the contract, with a staðfang point per building. 101 is 30 %
+// dearer, newer and smaller homes dearer per m², a building effect of ±4 %
+// that only the forest can learn from the points, and ±2 % noise.
+export function backtestMarket(n: number, from: string, to: string) {
+  let seed = 11;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const span = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+  return Array.from({ length: n }, (_, i) => {
+    const postcode = i % 2 ? "101" : "200";
+    const building = Math.floor(rand() * 40);
+    const date = new Date(Date.parse(from) + rand() * span * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const registered = new Date(Date.parse(date) + 10 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const area = 45 + Math.floor(rand() * 100);
+    const built = 1950 + Math.floor(rand() * 70);
+    const type = i % 5 === 0 ? ("house" as const) : ("apartment" as const);
+    const ppm =
+      600_000 *
+      (postcode === "101" ? 1.3 : 1) *
+      (type === "house" ? 0.95 : 1) *
+      (1 + (built - 1985) / 200) *
+      (1 - (area - 100) / 600) *
+      (1 + ((building % 5) - 2) / 50) *
+      (1 + (rand() - 0.5) / 25);
+    const s = sale(date, {
+      postcode,
+      type,
+      registered,
+      area,
+      rooms: 1 + Math.floor(area / 30),
+      built,
+      price: Math.round(ppm * area),
+      heinum: `${postcode}${String(building).padStart(4, "0")}`,
+    });
+    return {
+      ...s,
+      point: {
+        lon: (postcode === "101" ? -21.94 : -21.88) + building / 2000,
+        lat: (postcode === "101" ? 64.145 : 64.11) + (building % 7) / 3000,
+      },
+    };
+  });
+}

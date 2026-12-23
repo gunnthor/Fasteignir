@@ -150,9 +150,15 @@ export default function About() {
         nákvæmastur. Bil líkansins er 10.–90. hundraðshluti skekkju þess á
         síðustu sex mánuðum fyrir þjálfun. Í afturvirku prófuninni var samsetta
         matið nær söluverði en sambærilegar sölur einar á öllum átta
-        ársfjórðungunum. Sambærilegu sölurnar eru áfram sýndar sem rökstuðningur
-        matsins. Án gagnagrunns, fyrir póstnúmer sem líkanið þekkir ekki eða við
-        annað tímabil en 24 mánuði er sambærilegum sölum einum beitt.
+        ársfjórðungunum. Verðlíkanið eitt var þó enn nákvæmara (miðgildi skekkju
+        4,8 % á móti 5,0 %), en bil þess var þrengra og náði raunverði sjaldnar.
+        Því er samsetta matið notað og báðir hlutar þess sýndir við hliðina á
+        því, á verðmatssíðunni og á síðu hverrar eignar. Aðferðirnar þrjár eru
+        bornar saman vikulega á nýjustu ársfjórðungunum; reynist verðlíkanið
+        eitt áfram betra verður skipt yfir í það. Sambærilegu sölurnar eru áfram
+        sýndar sem rökstuðningur matsins. Án gagnagrunns, fyrir póstnúmer sem
+        líkanið þekkir ekki eða við annað tímabil en 24 mánuði er sambærilegum
+        sölum einum beitt.
       </p>
       <p>
         Líkanið metur ekki ástand, útsýni, hæð, bílskúr eða endurbætur. Það er

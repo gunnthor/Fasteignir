@@ -456,6 +456,8 @@ export function ValuationHistory({
                 <th scope="col">Mat</th>
                 <th scope="col">Bil</th>
                 <th scope="col">Sölur</th>
+                <th scope="col">Úr sölum</th>
+                <th scope="col">Úr verðlíkani</th>
                 <th scope="col">Aðferð</th>
               </tr>
             </thead>
@@ -470,6 +472,8 @@ export function ValuationHistory({
                       : (v.reason ?? "—")}
                   </td>
                   <td>{num(v.comparables)}</td>
+                  <td>{v.parts ? kr(v.parts.comparables) : "—"}</td>
+                  <td>{v.parts ? kr(v.parts.trees) : "—"}</td>
                   <td>{METHOD[v.model] ?? v.model}</td>
                 </tr>
               ))}

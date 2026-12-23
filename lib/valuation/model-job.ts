@@ -11,6 +11,21 @@ import type { TrainingSale } from "./gbm";
 import { loadSales, timeIndexes } from "./jobs";
 import { KEEP_MODELS, MODEL_TREES, RETRAIN_DAYS } from "./model-store";
 
+// The staðfang points of the sales' addresses (Staðfangaskrá), by heinum.
+export async function addressPoints(db: pg.Pool, sales: { heinum: string }[]) {
+  const heinums = [...new Set(sales.map((s) => s.heinum).filter(Boolean))];
+  const points = new Map<string, { lon: number; lat: number }>();
+  if (heinums.length) {
+    const r = await db.query<{ heinum: string; lon: number; lat: number }>(
+      `SELECT heinum, ST_X(geom) AS lon, ST_Y(geom) AS lat FROM core.addresses
+       WHERE geom IS NOT NULL AND heinum = ANY($1::text[])`,
+      [heinums],
+    );
+    for (const p of r.rows) points.set(p.heinum, { lon: p.lon, lat: p.lat });
+  }
+  return points;
+}
+
 // Cleaned Kaupskrá sales with the staðfang's point, for training: usable
 // residential flats and houses in the capital area with size, rooms and
 // construction year (the sales the comparables use, D2).
@@ -29,16 +44,7 @@ export async function trainingSales(
       s.built &&
       s.ppm > 0,
   );
-  const heinums = [...new Set(sales.map((s) => s.heinum).filter(Boolean))];
-  const points = new Map<string, { lon: number; lat: number }>();
-  if (heinums.length) {
-    const r = await db.query<{ heinum: string; lon: number; lat: number }>(
-      `SELECT heinum, ST_X(geom) AS lon, ST_Y(geom) AS lat FROM core.addresses
-       WHERE geom IS NOT NULL AND heinum = ANY($1::text[])`,
-      [heinums],
-    );
-    for (const p of r.rows) points.set(p.heinum, { lon: p.lon, lat: p.lat });
-  }
+  const points = await addressPoints(db, sales);
   return sales.map((s) => ({
     date: s.date,
     postcode: s.postcode,

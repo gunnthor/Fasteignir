@@ -20,6 +20,8 @@ test("accuracy reports the §8.3 metrics", () => {
   assert.equal(m.medianSignedPercentageError, 4);
   // Only valuations with a band count towards coverage.
   assert.equal(m.bandCoverage, 1 / 2);
+  // Median band width relative to the centre: 15/104 and 8/45.
+  assert.ok(Math.abs(m.medianBandWidth! - (15 / 104 + 8 / 45) / 2) < 1e-12);
 });
 
 test("accuracy of nothing is empty, not zero", () => {
@@ -29,4 +31,5 @@ test("accuracy of nothing is empty, not zero", () => {
   assert.equal(m.medianAbsolutePercentageError, null);
   assert.equal(m.within10Percent, null);
   assert.equal(m.bandCoverage, null);
+  assert.equal(m.medianBandWidth, null);
 });

@@ -559,6 +559,35 @@ export const trainedModels = () =>
       (info->>'seconds')::float8 AS seconds, run_id
     FROM analytics.valuation_models ORDER BY trained_on DESC, model_id DESC LIMIT 5`);
 
+// The weekly comparison of the three estimates (0021, D38), newest first.
+export type BacktestRow = {
+  quarter: string;
+  method: "ensemble" | "comparables" | "forest";
+  tested: number;
+  paired: number;
+  training: number;
+  mdape: number | null;
+  within10: number | null;
+  band_coverage: number | null;
+  band_width: number | null;
+  by_type: Record<
+    string,
+    {
+      tested: number;
+      medianAbsolutePercentageError: number | null;
+      within10Percent: number | null;
+      bandCoverage: number | null;
+      medianBandWidth: number | null;
+    }
+  >;
+  computed_at: string;
+};
+export const valuationBacktests = () =>
+  q<BacktestRow>(`
+    SELECT quarter::text, method, tested, paired, training, mdape::float8 AS mdape, within10::float8 AS within10,
+      band_coverage::float8 AS band_coverage, band_width::float8 AS band_width, by_type, computed_at::text
+    FROM analytics.valuation_backtests ORDER BY quarter DESC, method`);
+
 export const valuationGaps = () =>
   q<{ reason: string; units: number }>(`
     SELECT reason, count(*)::int AS units FROM (
@@ -578,6 +607,16 @@ export type ValuationOutcome = {
   central: number;
   low: number | null;
   high: number | null;
+  // The parts of a combined valuation (D38): comparables and trees, with
+  // their bands when stored (from 2026-12-23).
+  parts: {
+    comparables: number;
+    comparables_low?: number;
+    comparables_high?: number;
+    trees: number;
+    trees_low?: number;
+    trees_high?: number;
+  } | null;
 };
 // Single-property sales suitable for valuation, each paired with the newest
 // available valuation of the unit made on or before the contract date (and
@@ -586,7 +625,11 @@ export const valuationOutcomes = (limit = 2000) =>
   q<ValuationOutcome>(
     `SELECT tp.fastnum, tp.address_text AS address, tp.property_type, tp.postcode, t.contract_date::text AS sold_on,
        t.price_isk::float8 AS actual, v.valued_on::text AS valued_on, v.model, v.central::float8 AS central,
-       v.low::float8 AS low, v.high::float8 AS high
+       v.low::float8 AS low, v.high::float8 AS high,
+       CASE WHEN v.inputs ? 'trees' THEN jsonb_strip_nulls(jsonb_build_object(
+         'comparables', v.inputs->'comparables', 'comparables_low', v.inputs->'comparables_low',
+         'comparables_high', v.inputs->'comparables_high', 'trees', v.inputs->'trees',
+         'trees_low', v.inputs->'trees_low', 'trees_high', v.inputs->'trees_high')) END AS parts
      FROM core.transactions t
      JOIN core.transaction_properties tp USING (faerslunumer)
      JOIN LATERAL (

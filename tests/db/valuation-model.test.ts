@@ -185,7 +185,16 @@ test("stored valuations blend the comparables with the newest model", async (t) 
     fastnum: string;
     model: string;
     central: string;
-    inputs: { comparables: number; trees: number; model_id: number };
+    inputs: Record<
+      | "comparables"
+      | "comparables_low"
+      | "comparables_high"
+      | "trees"
+      | "trees_low"
+      | "trees_high"
+      | "model_id",
+      number
+    >;
   }>(
     "SELECT fastnum, model, central, inputs FROM analytics.property_valuations WHERE available ORDER BY fastnum",
   );
@@ -197,6 +206,12 @@ test("stored valuations blend the comparables with the newest model", async (t) 
   assert.equal(v.inputs.model_id, model!.id);
   const geo = Math.sqrt(v.inputs.comparables * v.inputs.trees);
   assert.ok(Math.abs(Number(v.central) - geo) <= 2, `${v.central} vs ${geo}`);
+  // Both parts are stored with their bands (D38).
+  const i = v.inputs;
+  assert.ok(
+    i.comparables_low < i.comparables && i.comparables < i.comparables_high,
+  );
+  assert.ok(i.trees_low < i.trees && i.trees < i.trees_high);
   // Without a model the same unit gets the comparables alone.
   const alone = await refreshValuations(
     { db, runId: 0, dryRun: true, throwIfAborted: () => {} },

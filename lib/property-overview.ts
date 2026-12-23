@@ -121,8 +121,10 @@ export type Headline = {
   on: string;
   stored: boolean;
   timeAdjusted: boolean;
-  // Comparables blended with the trained trees (D36).
+  // Comparables blended with the trained trees (D36), and the two parts
+  // (D38).
   blended: boolean;
+  parts: { comparables: number; trees: number } | null;
 };
 export function headlineEstimate(
   stored: {
@@ -135,6 +137,7 @@ export function headlineEstimate(
     ppm: number | null;
     comparables: number;
     confidence: "low" | "moderate" | null;
+    parts?: { comparables: number; trees: number } | null;
   }[],
   live: UnitEstimate | null,
   asOf: string,
@@ -156,6 +159,7 @@ export function headlineEstimate(
       stored: true,
       timeAdjusted: s.model !== "comparables-v1",
       blended: isEnsemble(s.model),
+      parts: isEnsemble(s.model) ? (s.parts ?? null) : null,
     };
   const e = live?.result;
   return e
@@ -170,6 +174,12 @@ export function headlineEstimate(
         stored: false,
         timeAdjusted: e.timeAdjusted,
         blended: e.blend !== null,
+        parts: e.blend
+          ? {
+              comparables: e.blend.comparables.central,
+              trees: e.blend.trees.central,
+            }
+          : null,
       }
     : null;
 }

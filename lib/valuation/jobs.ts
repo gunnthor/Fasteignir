@@ -300,8 +300,14 @@ export async function refreshValuations(
         ? {
             ...subject,
             model_id: e.blend.modelId,
+            // Both parts with their bands, shown beside the combination
+            // on /eign and followed up against sales (D38).
             comparables: Math.round(e.blend.comparables.central),
+            comparables_low: Math.round(e.blend.comparables.low),
+            comparables_high: Math.round(e.blend.comparables.high),
             trees: Math.round(e.blend.trees.central),
+            trees_low: Math.round(e.blend.trees.low),
+            trees_high: Math.round(e.blend.trees.high),
           }
         : subject;
       if (e.blend) counts.blended++;

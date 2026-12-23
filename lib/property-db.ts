@@ -67,6 +67,8 @@ export type PropertyRecord = {
     comparables: number;
     confidence: "low" | "moderate" | null;
     reason: string | null;
+    // The two parts of a combined estimate (D36, shown since D38).
+    parts: { comparables: number; trees: number } | null;
   }[];
 };
 
@@ -129,7 +131,9 @@ export async function propertyRecord(
       ),
       db.query(
         `SELECT valued_on::text AS on, model, available, central::float8 AS central, low::float8 AS low,
-             high::float8 AS high, ppm::float8 AS ppm, comparables, confidence, reason
+             high::float8 AS high, ppm::float8 AS ppm, comparables, confidence, reason,
+             CASE WHEN inputs ? 'trees' THEN jsonb_build_object('comparables', inputs->'comparables',
+               'trees', inputs->'trees') END AS parts
            FROM analytics.property_valuations WHERE fastnum = $1 ORDER BY valued_on, model LIMIT 500`,
         [fastnum],
       ),

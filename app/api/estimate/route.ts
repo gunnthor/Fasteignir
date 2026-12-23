@@ -14,6 +14,16 @@ import blended from "@/data/evaluation/ensemble.json";
 import { timeIndexFor } from "@/lib/index-series";
 import { blendEstimate, pointFor } from "@/lib/valuation/blend";
 import { currentModel } from "@/lib/valuation/model-store";
+const methodAccuracy = (a: {
+  medianAbsolutePercentageError: number;
+  within10Percent: number;
+  bandCoverage: number;
+}) => ({
+  medianAbsolutePercentageError: a.medianAbsolutePercentageError,
+  within10Percent: a.within10Percent,
+  bandCoverage: a.bandCoverage,
+});
+
 export async function GET(request: NextRequest) {
   const p = request.nextUrl.searchParams,
     propertyId = p.get("propertyId") || undefined,
@@ -117,6 +127,13 @@ export async function GET(request: NextRequest) {
                   medianAbsolutePercentageError:
                     blended.paired.baseline.medianAbsolutePercentageError,
                   within10Percent: blended.paired.baseline.within10Percent,
+                },
+                // Each of the three estimates shown side by side (D38), on
+                // the same backtest sales.
+                methods: {
+                  ensemble: methodAccuracy(blended.paired.ensemble),
+                  comparables: methodAccuracy(blended.paired.baseline),
+                  forest: methodAccuracy(blended.paired.forest),
                 },
               }
             : {}),

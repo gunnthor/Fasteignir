@@ -231,6 +231,15 @@ test("Verðmatslíkön shows the backtest and queues a recalculation", async ({
       .first(),
   ).toContainText("Slembiskógur");
   await expect(page.getByTestId("ml-quarter-wins")).toContainText("LightGBM");
+  // D38: the weekly comparison of the three estimates, when it has run.
+  await expect(page.getByTestId("valuation-backtests")).toBeVisible();
+  if (await page.getByTestId("backtest-summary").count())
+    await expect(page.getByTestId("backtest-summary")).toContainText(
+      "slembiskógur einn var nákvæmari en samsetta matið",
+    );
+  await expect(
+    page.getByRole("button", { name: "Reikna samanburð núna" }),
+  ).toBeVisible();
   // D36: the trained tree models and a button to retrain.
   await expect(
     page.getByRole("button", { name: "Þjálfa líkan núna" }),

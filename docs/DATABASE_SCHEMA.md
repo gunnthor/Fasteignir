@@ -133,7 +133,16 @@ and centres; run_id). Written by
 `valuations_refresh` and the site (`fasteign_web` SELECT). Stored valuations
 from the blend have model `ensemble-v2` (`ensemble-v1` before D37) with
 `inputs.model_id`,
-`inputs.comparables` and `inputs.trees`.
+`inputs.comparables` and `inputs.trees` (and since D38 their bands,
+`comparables_low/high`, `trees_low/high`).
+
+**0021 valuation backtests** (D38): `analytics.valuation_backtests`, one row
+per quarter (first day) and method (`ensemble`, `comparables`, `forest`):
+tested and paired sales, the forest's training sales, mdape, within10,
+band_coverage, band_width, the full `metrics` and `by_type` (apartment,
+house) as jsonb, run_id, computed_at. Written by `valuation_backtest`
+(recomputing a quarter replaces its rows), read by /kerfisstjorn/verdmat
+(`fasteign_web` SELECT).
 
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.
