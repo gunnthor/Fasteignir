@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Info, RotateCcw, TriangleAlert } from "lucide-react";
 import type { Estimate, LOOKBACKS } from "@/lib/analytics";
@@ -193,16 +193,22 @@ function why(c: Available["comparables"][number], subject: Subject) {
 export function Comparables({
   result,
   subject,
+  initialExcluded,
 }: {
   result: Available;
   subject: Subject;
+  // Saved on Mínar eignir and passed in the /verdmat URL (D40); rerun at
+  // once so the page opens with the user's own estimate beside the original.
+  initialExcluded?: string[];
 }) {
   const [all, setAll] = useState(false),
     list = all ? result.comparables : result.comparables.slice(0, 10),
     top = result.comparables[0]?.weight ?? 1;
   // Comparables the user leaves out; the estimate is rerun without them and
   // shown next to the original, which stays as computed.
-  const [excluded, setExcluded] = useState<Set<string>>(new Set()),
+  const [excluded, setExcluded] = useState<Set<string>>(
+      () => new Set(initialExcluded ?? []),
+    ),
     [rerun, setRerun] = useState<ScenarioResult | null>(null),
     [rerunError, setRerunError] = useState(""),
     [rerunning, setRerunning] = useState(false);
@@ -240,6 +246,11 @@ export function Comparables({
       setRerunning(false);
     }
   }
+  useEffect(() => {
+    if (initialExcluded?.length) void recompute();
+    // Once, for the exclusions the page opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <section className="comparables">
       <div className="section-title">

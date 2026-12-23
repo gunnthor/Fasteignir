@@ -6,6 +6,7 @@ import {
 } from "./listings/sync";
 import { listingDetailsJob } from "./listings/details";
 import { notifyGenerateJob, notifySendJob } from "../notify/jobs";
+import { opsStatisticsJob } from "./ops-stats";
 import { qualityJob } from "./quality";
 import type { Job } from "./runner";
 import { hagstofaJob } from "./sources/hagstofa";
@@ -28,6 +29,7 @@ export const JOBS: Job[] = [
   hagstofaJob,
   notifyGenerateJob,
   notifySendJob,
+  opsStatisticsJob,
 ];
 
 export const findJob = (name: string) =>

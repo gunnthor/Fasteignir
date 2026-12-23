@@ -75,7 +75,9 @@ test("advertisement search: estimates, saving a search, Mínar eignir lists it",
     "href",
     "/auglysingar?pnr=105&verd_til=60",
   );
-  await expect(page.locator("tr", { has: link })).toContainText("vikulega");
+  await expect(
+    page.locator("tr", { has: link }).getByLabel("Tíðni"),
+  ).toHaveValue("weekly");
 });
 
 test("Mínar eignir: estimate, purchase details and maintenance link", async ({

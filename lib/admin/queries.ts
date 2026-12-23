@@ -2,6 +2,14 @@
 // requireAdmin() itself; nothing here filters by user.
 import { requireAdmin } from "../auth/session";
 import { getPool } from "../db/pool";
+import {
+  GROWTH_SQL,
+  growthFromRows,
+  type GrowthRow,
+  SIZE_SERIES_SQL,
+  seriesFromRows,
+  type SizeRow,
+} from "../etl/ops-stats";
 
 // Every query checks the session itself (cached per request), so no page can
 // read admin data by forgetting the check.
@@ -652,8 +660,10 @@ export const notificationSummary = async () =>
       month: number;
       unread: number;
       email_enabled: boolean;
+      email_off: number;
     }>(`
       SELECT (SELECT count(*)::int FROM app.watchlist_items WHERE active) AS watches,
+        (SELECT count(*)::int FROM app.users WHERE status = 'active' AND NOT email_notifications) AS email_off,
         (SELECT count(DISTINCT user_id)::int FROM app.watchlist_items WHERE active) AS watchers,
         (SELECT count(*)::int FROM app.notifications WHERE created_at > now() - interval '7 days') AS week,
         (SELECT count(*)::int FROM app.notifications WHERE created_at > now() - interval '30 days') AS month,
@@ -696,3 +706,13 @@ export const outbox = (status: string | null, limit = 100) =>
      FROM app.notification_outbox WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC, outbox_id DESC LIMIT $2`,
     [status, limit],
   );
+
+// Database growth (§20, D41): the latest daily measurement against the one
+// about 30 days earlier, per table and in total, and the size series.
+export const growth = async () => {
+  const [month, series] = await Promise.all([
+    q<GrowthRow>(GROWTH_SQL, [30]),
+    q<SizeRow>(SIZE_SERIES_SQL, [400]),
+  ]);
+  return { month: growthFromRows(month), series: seriesFromRows(series) };
+};

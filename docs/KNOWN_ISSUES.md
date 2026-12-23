@@ -88,12 +88,23 @@ Updated 2026-12-22 (session 8).
 - Valuation history began 2026-12-20, so the charts (/eign, Mínar eignir)
   show one or two points for now. Valuation-change notifications (D25) are
   tested on synthetic data only.
-- Own scenario assumptions on /verdmat are not saved; comparable exclusions
-  are not stored with the valuation history.
+- Own assumptions and comparable exclusions are saved per property on
+  Mínar eignir (D40), not on /verdmat itself (it has no session-bound
+  property; it opens with them from Mínar eignir). They and the personal
+  corrections shape "Þitt mat", computed per request; Verðmatssaga,
+  notifications and the daily job keep the shared estimate. A saved
+  exclusion whose sale is no longer among the comparables stays listed
+  (by its key) until removed.
 - Mínar eignir: documents live in the database (D23; 50 MB per user); there
   is no virus scanning, only strict type checks and attachment-only download.
-  Personal corrections apply on the user's own page and in /verdmat opened
-  from it, not on the public /eign page or in the daily valuation job.
+  Personal corrections apply on the user's own page ("Þitt mat") and in
+  /verdmat opened from it, not on the public /eign page or in the daily
+  valuation job.
+- Unsubscribe tokens (D39) are stored as is and never rotate; a forwarded
+  email lets its reader turn that user's email off (never on, and nothing
+  else). The one-click endpoint answers 404 for unknown tokens.
+- Database growth (D41) uses PostgreSQL's row estimates; a table never
+  analysed shows "—" for rows.
   Nearby sales/listings need the staðfang to have one agreed point.
 - The /auglysingar map was 0 px high before session 4 (MapLibre's
   `.maplibregl-map` rule overrode `.map-canvas`); fixed in

@@ -216,13 +216,16 @@ export async function generateNotifications(
         since.eventId,
       ],
     );
-  // Instant: one email per notification.
+  // Instant: one email per notification, unless the account turned email
+  // off (D39); the notification stays on the website either way.
   if (instant.length)
     await client.query(
       `INSERT INTO app.notification_outbox (user_id, to_address, subject, body_text, kind, dedupe_key)
-       SELECT n.user_id, u.email, n.title, n.body || coalesce(E'\n\n' || $2 || n.url, ''), 'instant', 'n:' || n.notification_id
+       SELECT n.user_id, u.email, n.title,
+         n.body || coalesce(E'\n\n' || $2 || n.url, '') || ${mailFooter("u", "n.watch_id")},
+         'instant', 'n:' || n.notification_id
        FROM app.notifications n JOIN app.users u USING (user_id)
-       WHERE n.notification_id = ANY($1::bigint[]) AND u.status = 'active'
+       WHERE n.notification_id = ANY($1::bigint[]) AND u.status = 'active' AND u.email_notifications
        ON CONFLICT (dedupe_key) DO NOTHING`,
       [instant, siteUrl()],
     );
@@ -452,7 +455,19 @@ const siteUrl = () =>
     "",
   );
 
-// Daily or weekly digest of unread notifications from digest-frequency watches.
+// The end of every notification email (§25, D39): where to change the
+// settings and a link that turns email off without signing in, for one
+// watch (instant mails) or for the whole account (digests). `$2`/`$3` is
+// the site URL parameter of the query that uses it, `u` the app.users row.
+function mailFooter(u: string, watchId: string | null, site = "$2") {
+  return `E'\\n\\n—\\nStillingar tilkynninga: ' || ${site} || '/minar-eignir#voktun'
+    || E'\\nAfþakka tölvupóst: ' || ${site} || '/tilkynningar/afskra/' || ${u}.unsubscribe_token${
+      watchId ? ` || coalesce('?vakt=' || ${watchId}, '')` : ""
+    }`;
+}
+
+// Daily or weekly digest of unread notifications from digest-frequency
+// watches, for accounts that have not turned email off (D39).
 export async function queueDigests(
   client: pg.ClientBase,
   frequency: "daily" | "weekly",
@@ -460,18 +475,18 @@ export async function queueDigests(
 ) {
   const r = await client.query(
     `WITH due AS (
-       SELECT n.user_id, u.email, count(*) AS n,
+       SELECT n.user_id, u.email, u.unsubscribe_token, count(*) AS n,
          string_agg('• ' || n.title || '. ' || n.body || coalesce(' ' || $3 || n.url, ''), E'\n' ORDER BY n.event_at) AS lines
        FROM app.notifications n JOIN app.watchlist_items w USING (watch_id) JOIN app.users u ON u.user_id = n.user_id
        LEFT JOIN app.notification_cursors c ON c.user_id = n.user_id
-       WHERE w.frequency = $1 AND n.read_at IS NULL AND u.status = 'active'
+       WHERE w.frequency = $1 AND n.read_at IS NULL AND u.status = 'active' AND u.email_notifications
          AND n.created_at > coalesce(c.last_digest_at, '-infinity')
-       GROUP BY n.user_id, u.email
+       GROUP BY n.user_id, u.email, u.unsubscribe_token
      ), queued AS (
        INSERT INTO app.notification_outbox (user_id, to_address, subject, body_text, kind, dedupe_key)
        SELECT user_id, email,
          CASE WHEN n = 1 THEN 'Fasteign: 1 breyting á vöktuðum eignum' ELSE 'Fasteign: ' || n || ' breytingar á vöktuðum eignum' END,
-         lines || E'\n\nStillingar vöktunar: ' || $3 || '/minar-eignir', $1 || '_digest', 'digest:' || $1 || ':' || user_id || ':' || $2
+         lines || ${mailFooter("due", null, "$3")}, $1 || '_digest', 'digest:' || $1 || ':' || user_id || ':' || $2
        FROM due ON CONFLICT (dedupe_key) DO NOTHING RETURNING user_id
      )
      INSERT INTO app.notification_cursors (user_id, last_digest_at) SELECT user_id, now() FROM queued
@@ -519,11 +534,16 @@ export async function deliverOutbox(
       body_text: string;
       dedupe_key: string;
       attempts: number;
+      email_notifications: boolean | null;
+      unsubscribe_token: string | null;
     }>(
-      `UPDATE app.notification_outbox SET status = 'sending', attempts = attempts + 1
-       WHERE outbox_id = (SELECT outbox_id FROM app.notification_outbox WHERE status = 'pending' AND next_attempt_at <= now()
-                          ORDER BY outbox_id LIMIT 1 FOR UPDATE SKIP LOCKED)
-       RETURNING outbox_id, to_address, subject, body_text, dedupe_key, attempts`,
+      `WITH m AS (
+         UPDATE app.notification_outbox SET status = 'sending', attempts = attempts + 1
+         WHERE outbox_id = (SELECT outbox_id FROM app.notification_outbox WHERE status = 'pending' AND next_attempt_at <= now()
+                            ORDER BY outbox_id LIMIT 1 FOR UPDATE SKIP LOCKED)
+         RETURNING outbox_id, user_id, to_address, subject, body_text, dedupe_key, attempts
+       )
+       SELECT m.*, u.email_notifications, u.unsubscribe_token FROM m LEFT JOIN app.users u USING (user_id)`,
     );
     const m = picked.rows[0];
     if (!m) break;
@@ -536,11 +556,27 @@ export async function deliverOutbox(
       suppressed++;
       continue;
     }
+    // The account turned email off after this mail was queued (D39).
+    if (m.email_notifications === false) {
+      await db.query(
+        "UPDATE app.notification_outbox SET status = 'suppressed', last_error = 'Notandi afþakkaði tölvupóst' WHERE outbox_id = $1",
+        [m.outbox_id],
+      );
+      suppressed++;
+      continue;
+    }
     const result = await mailer.send({
       to: m.to_address,
       subject: m.subject,
       text: m.body_text,
       html: `<pre style="font-family:inherit;white-space:pre-wrap">${escapeHtml(m.body_text)}</pre>`,
+      // One-click unsubscribe (RFC 8058) for mail clients that offer it.
+      headers: m.unsubscribe_token
+        ? {
+            "List-Unsubscribe": `<${siteUrl()}/api/tilkynningar/afskra?t=${m.unsubscribe_token}>`,
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+          }
+        : undefined,
       idempotencyKey: m.dedupe_key,
     });
     if (result.ok) {

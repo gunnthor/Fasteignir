@@ -19,7 +19,25 @@ import {
   removePropertyAction,
   removeWatchAction,
 } from "./actions";
-import { AddPropertyForm, AddWatchForm, PropertyDetailsForm } from "./forms";
+import {
+  AddPropertyForm,
+  AddWatchForm,
+  EmailPreferenceForm,
+  PropertyDetailsForm,
+  WatchSettingsForm,
+} from "./forms";
+import {
+  hasCorrections,
+  personalEstimate,
+  readInputs,
+} from "@/lib/app/personal-valuation";
+import {
+  emailPreference,
+  EVENT_LABEL,
+  eventsFor,
+  FREQUENCIES,
+  FREQUENCY_LABEL,
+} from "@/lib/app/notification-prefs";
 
 export const metadata: Metadata = {
   title: "Mínar eignir",
@@ -43,11 +61,10 @@ const WATCH_TYPE: Record<string, string> = {
   listing: "Auglýsing",
   search: "Leit",
 };
-const FREQ: Record<string, string> = {
-  instant: "strax",
-  daily: "daglega",
-  weekly: "vikulega",
-};
+const FREQUENCY_OPTIONS = FREQUENCIES.map((value) => ({
+  value,
+  label: FREQUENCY_LABEL[value],
+}));
 
 export default async function MyPropertiesPage() {
   await connection(); // per request, also in a build without DATABASE_URL
@@ -62,12 +79,42 @@ export default async function MyPropertiesPage() {
     );
   const user = await requireUser("/minar-eignir");
   const db = getPool();
-  const [props, ws, notes, plans] = await Promise.all([
+  const [props, ws, notes, plans, pref, emailSetting] = await Promise.all([
     myProperties(db, user.userId),
     watches(db, user.userId),
     notifications(db, user.userId),
     listPlans(db, user.userId),
+    emailPreference(db, user.userId),
+    db.query<{ v: boolean }>(
+      "SELECT (value::text = 'true') AS v FROM ops.system_settings WHERE key = 'notifications.email_enabled'",
+    ),
   ]);
+  const emailLive = emailSetting.rows[0]?.v ?? false;
+  // The user's own estimate where corrections or exclusions apply (D40).
+  const today = new Date().toISOString().slice(0, 10);
+  const personal = new Map(
+    await Promise.all(
+      props
+        .filter(
+          (p) =>
+            p.fastnum &&
+            (hasCorrections(p.corrections ?? {}) ||
+              readInputs(p.valuation_inputs).exclude.length > 0),
+        )
+        .map(
+          async (p) =>
+            [
+              p.user_property_id,
+              await personalEstimate(
+                p.fastnum,
+                p.corrections ?? {},
+                readInputs(p.valuation_inputs),
+                today,
+              ),
+            ] as const,
+        ),
+    ),
+  );
   const unread = notes.filter((n) => !n.read_at).length;
   return (
     <main id="main" className={styles.page}>
@@ -165,6 +212,19 @@ export default async function MyPropertiesPage() {
                       </>
                     ) : (
                       "—"
+                    )}
+                    {personal.get(p.user_property_id)?.estimate.result && (
+                      <>
+                        <br />
+                        <small data-testid="personal-estimate-cell">
+                          þitt mat{" "}
+                          {num(
+                            personal.get(p.user_property_id)!.estimate.result!
+                              .central,
+                          )}{" "}
+                          kr.
+                        </small>
+                      </>
                     )}
                   </td>
                   <td>
@@ -288,7 +348,28 @@ export default async function MyPropertiesPage() {
         </ul>
       )}
 
-      <h2>Vöktun</h2>
+      <h2 id="voktun">Vöktun</h2>
+      <div className={styles.card} data-testid="email-settings">
+        <p>
+          {pref?.emailNotifications ? (
+            <>
+              Tilkynningar eru sendar á <strong>{pref.email}</strong> eftir
+              tíðni hverrar vöktunar.
+            </>
+          ) : (
+            <>
+              <strong>Enginn tölvupóstur er sendur</strong>
+              {pref?.changedBy === "link" && pref.changedAt
+                ? ` (afþakkað með hlekk í tölvupósti ${date(pref.changedAt)})`
+                : ""}
+              ; tilkynningar birtast aðeins hér.
+            </>
+          )}
+          {!emailLive &&
+            " Kerfisstjóri hefur ekki virkjað póstsendingar, svo í bili birtast tilkynningar aðeins hér."}
+        </p>
+        <EmailPreferenceForm on={pref?.emailNotifications ?? true} />
+      </div>
       {ws.length === 0 ? (
         <p>Engin vöktun.</p>
       ) : (
@@ -319,7 +400,18 @@ export default async function MyPropertiesPage() {
                     )}
                   </td>
                   <td>{WATCH_TYPE[w.target_type]}</td>
-                  <td>{FREQ[w.frequency] ?? w.frequency}</td>
+                  <td>
+                    <WatchSettingsForm
+                      id={w.watch_id}
+                      frequency={w.frequency}
+                      events={w.events}
+                      frequencies={FREQUENCY_OPTIONS}
+                      eventOptions={eventsFor(w.target_type).map((e) => ({
+                        value: e,
+                        label: EVENT_LABEL[e] ?? e,
+                      }))}
+                    />
+                  </td>
                   <td>
                     <form action={removeWatchAction}>
                       <input type="hidden" name="id" value={w.watch_id} />
@@ -334,7 +426,9 @@ export default async function MyPropertiesPage() {
       )}
       <AddWatchForm />
 
-      <h2>Tilkynningar{unread ? ` (${unread} ólesnar)` : ""}</h2>
+      <h2 id="tilkynningar">
+        Tilkynningar{unread ? ` (${unread} ólesnar)` : ""}
+      </h2>
       {notes.length === 0 ? (
         <p>Engar tilkynningar enn.</p>
       ) : (

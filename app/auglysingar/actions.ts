@@ -1,5 +1,6 @@
 "use server";
 import { addWatch } from "@/lib/app/user-data";
+import { parseFrequency } from "@/lib/app/notification-prefs";
 import { requireUser } from "@/lib/auth/session";
 import { getPool } from "@/lib/db/pool";
 import { describeSearch, parseSavedSearch } from "@/lib/listing-search";
@@ -38,7 +39,7 @@ export async function saveSearchAction(
       "search",
       key,
       label,
-      frequency === "instant" || frequency === "weekly" ? frequency : "daily",
+      parseFrequency(frequency),
       events,
     );
   } catch (e) {

@@ -1,11 +1,113 @@
 "use client";
-import { useActionState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import styles from "@/components/admin.module.css";
 import {
   addPropertyAction,
   addWatchAction,
+  setEmailAction,
   updatePropertyDetailsAction,
+  updateWatchAction,
 } from "./actions";
+
+type Option = { value: string; label: string };
+
+// One watch's settings (D39): how often, and which changes. The options
+// come from the server page (lib/app/notification-prefs.ts).
+export function WatchSettingsForm({
+  id,
+  frequency,
+  events,
+  frequencies,
+  eventOptions,
+}: {
+  id: number;
+  frequency: string;
+  events: string[];
+  frequencies: Option[];
+  eventOptions: Option[];
+}) {
+  const [state, action, pending] = useActionState(updateWatchAction, undefined);
+  // Controlled and submitted without a form action: React resets a form
+  // after its action, which would put the select back on its first option
+  // and lose a refused choice.
+  const [freq, setFreq] = useState(frequency);
+  const [chosen, setChosen] = useState(events);
+  return (
+    <form
+      data-testid="watch-settings"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+    >
+      <input type="hidden" name="id" value={id} />
+      <p className={styles.inline} style={{ flexWrap: "wrap" }}>
+        <label>
+          <span className="sr-only">Tíðni</span>
+          <select
+            name="frequency"
+            value={freq}
+            onChange={(e) => setFreq(e.target.value)}
+          >
+            {frequencies.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className={styles.small} disabled={pending}>
+          Vista
+        </button>
+      </p>
+      <details>
+        <summary>Láta vita um ({events.length})</summary>
+        <fieldset style={{ border: 0, margin: 0, padding: 0 }}>
+          <legend className="sr-only">Láta vita um</legend>
+          {eventOptions.map((o) => (
+            <label key={o.value} style={{ display: "block" }}>
+              <input
+                type="checkbox"
+                name="event"
+                value={o.value}
+                checked={chosen.includes(o.value)}
+                onChange={(e) =>
+                  setChosen((c) =>
+                    e.target.checked
+                      ? [...c, o.value]
+                      : c.filter((x) => x !== o.value),
+                  )
+                }
+              />{" "}
+              {o.label}
+            </label>
+          ))}
+        </fieldset>
+      </details>
+      {state?.error && (
+        <p className={styles.error} role="alert">
+          {state.error}
+        </p>
+      )}
+      {state?.ok && <p role="status">{state.ok}</p>}
+    </form>
+  );
+}
+
+// The account-wide email switch (D39).
+export function EmailPreferenceForm({ on }: { on: boolean }) {
+  const [state, action, pending] = useActionState(setEmailAction, undefined);
+  return (
+    <form action={action} data-testid="email-preference">
+      <input type="hidden" name="email" value={on ? "0" : "1"} />
+      <button className={styles.small} disabled={pending}>
+        {on ? "Hætta að fá tölvupóst" : "Fá tilkynningar í tölvupósti"}
+      </button>
+      {state?.ok && <p role="status">{state.ok}</p>}
+    </form>
+  );
+}
 
 export function AddPropertyForm() {
   const [state, action, pending] = useActionState(addPropertyAction, undefined);
@@ -88,9 +190,10 @@ export function AddWatchForm() {
         <label>
           Tíðni{" "}
           <select name="frequency" defaultValue="daily">
-            <option value="instant">Strax</option>
+            <option value="instant">Strax í tölvupósti</option>
             <option value="daily">Daglegt yfirlit</option>
             <option value="weekly">Vikulegt yfirlit</option>
+            <option value="web">Aðeins á vefnum</option>
           </select>
         </label>
         <button className={styles.small} disabled={pending}>

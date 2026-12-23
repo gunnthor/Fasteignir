@@ -91,6 +91,15 @@ test("invitation → own properties → admin dashboard → sign out", async ({
     page.getByRole("heading", { name: "Verkkeyrslur" }),
   ).toBeVisible();
   await expect(page.getByText("hms_kaupskra_import").first()).toBeVisible();
+  // Database growth (D41): measured by ops_statistics, or an empty note.
+  await expect(
+    page.getByRole("heading", { name: "Vöxtur gagnagrunns" }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByTestId("growth-table")
+      .or(page.getByText("Engar mælingar enn.", { exact: false })),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Gagnagæði" }).click();
   await expect(page.getByRole("heading", { name: "Gagnagæði" })).toBeVisible();
   await page.getByRole("link", { name: "Ótengdar færslur" }).click();

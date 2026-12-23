@@ -39,6 +39,8 @@ export type MyProperty = {
   notes: string | null;
   // Personal corrections of register facts (0015, lib/app/records.ts).
   corrections: import("./records").Corrections;
+  // Own exclusions and scenario assumptions (0023, D40); validated on read.
+  valuation_inputs: unknown;
   // Latest and first available comparable-sales estimate (0013).
   estimate: number | null;
   estimate_on: string | null;
@@ -54,7 +56,7 @@ export async function myProperties(db: pg.Pool, userId: number) {
        s.contract_date AS last_sale_date, s.price_isk AS last_sale_price,
        (SELECT value_isk FROM core.property_assessments pa WHERE pa.fastnum = up.fastnum AND pa.kind = 'fasteignamat' AND pa.ended_batch_id IS NULL LIMIT 1) AS assessment,
        l.status AS listing_status, l.current_price AS listing_price, l.url AS listing_url,
-       up.purchase_price::float8 AS purchase_price, up.purchase_date::text, up.ownership_pct::float8 AS ownership_pct, up.notes, up.corrections,
+       up.purchase_price::float8 AS purchase_price, up.purchase_date::text, up.ownership_pct::float8 AS ownership_pct, up.notes, up.corrections, up.valuation_inputs,
        v.central::float8 AS estimate, v.valued_on::text AS estimate_on,
        v0.central::float8 AS first_estimate, v0.valued_on::text AS first_estimate_on
      FROM app.user_properties up
@@ -222,12 +224,15 @@ export async function addWatch(
   type: WatchType,
   key: string,
   label: string | null,
-  frequency: "instant" | "daily" | "weekly",
+  // 'web': notifications on the website only, never email (0022, D39).
+  frequency: "instant" | "daily" | "weekly" | "web",
   events?: string[],
 ) {
   if (events && !events.every((e) => WATCH_EVENTS.includes(e)))
     throw Error("Óþekkt tegund tilkynningar.");
   if (events && !events.length) throw Error("Veldu minnst eina breytingu.");
+  if (!["instant", "daily", "weekly", "web"].includes(frequency))
+    throw Error("Ógild tíðni tilkynninga.");
   const valid =
     (type === "property" && /^\d{7}$/u.test(key)) ||
     (type === "address" && /^\d{1,10}$/u.test(key)) ||

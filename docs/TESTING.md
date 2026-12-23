@@ -35,7 +35,13 @@ other's database. New DB test files: `maintenance.test.ts` (plan isolation,
 limits, register facts, renovation-year rules, assumption overrides and their
 audit), `admin.test.ts` (settings, schedules, sources, reset links, as
 `fasteign_web`), `listing-analytics.test.ts` (listing facts, suppression,
-scope, search), `stadfangaskra.test.ts` (rejections resolved by a later file).
+scope, search), `stadfangaskra.test.ts` (rejections resolved by a later file). Session 10:
+`notification-prefs.test.ts` (D39: website-only watches, per-watch events,
+email switch and cursor, unsubscribe tokens, suppression in queue and
+delivery, footer and List-Unsubscribe headers), `valuation-inputs.test.ts`
+(D40: saving parts separately, validation, owner only, size CHECK),
+`ops-stats.test.ts` (D41: measurement, growth window, thinning, job run and
+dry run).
 
 ## Browser tests
 
@@ -77,9 +83,17 @@ LISTINGS_FIXTURES=1 EIGNAVAKT_DEV_DIR=.eignavakt-test` (otherwise they fail or
   Verðmatssaga, sources mention the model). session6's Verðmatslíkön test
   also checks the weekly comparison section (D38). Needs a database with a trained
   model (`forest-v1`) and `ensemble-v2` valuations; skips otherwise.
+- session10: 4 (D39: watch frequency/events and the email switch on Mínar
+  eignir, a refused save keeps the form; the unsubscribe page without
+  signing in changes nothing until a button is pressed; the RFC 8058
+  one-click endpoint. D40: assumptions and exclusions saved on the property
+  page, "Þitt mat", /verdmat opened with `exclude` and `forsendur`, "þitt
+  mat" in the list). accounts.spec also checks "Vöxtur gagnagrunns" (D41).
 - til-solu-db: 2; start the server with `EIGNAVAKT_DEV=0 LISTINGS_VISIR=0`
   (otherwise it skips). The feed may report "stale" when the local
   listings_sync is older than 3 h; the test accepts that.
+- Session 10 (D39–D41, 2026-12-23): npm test 329, test:db 92, browser
+  83 pass + 6 skipped, same setup. New unit file tests/valuation-inputs.test.ts (3).
 - Session 9, third part (D38, 2026-12-23): npm test 326, test:db 80,
   browser 79 pass + 6 skipped, same setup. New: tests/backtest.test.ts (4),
   tests/db/valuation-backtest.test.ts (2). Run DB test files one at a time

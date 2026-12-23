@@ -7,7 +7,13 @@ import {
   FREQUENCY_LABEL,
   STATUS_LABEL,
 } from "@/lib/admin/format";
-import { counts, jobs, reconciliation, sources } from "@/lib/admin/queries";
+import {
+  counts,
+  growth,
+  jobs,
+  reconciliation,
+  sources,
+} from "@/lib/admin/queries";
 import { date, num, numberIS } from "@/lib/format";
 import { requireAdmin } from "@/lib/auth/session";
 import { requestJob, setJobEnabled } from "./actions";
@@ -23,12 +29,16 @@ const statusClass = (s: string | null) =>
 
 export default async function AdminOverview() {
   await requireAdmin();
-  const [c, srcs, js, rec] = await Promise.all([
+  const [c, srcs, js, rec, g] = await Promise.all([
     counts(),
     sources(),
     jobs(),
     reconciliation(),
+    growth(),
   ]);
+  const total = g.month.rows.find((r) => r.schema === "" && r.table === "");
+  const tables = g.month.rows.filter((r) => r.table !== "");
+  const first = g.series[0];
   const tiles: [string, number, string?][] = [
     ["Staðföng", c.addresses],
     ["Byggingar", c.buildings],
@@ -255,6 +265,72 @@ export default async function AdminOverview() {
           </tbody>
         </table>
       </div>
+
+      <h2 id="voxtur">Vöxtur gagnagrunns</h2>
+      {!g.month.on ? (
+        <p>
+          Engar mælingar enn. Verkið{" "}
+          <span className={styles.mono}>ops_statistics</span> mælir stærð
+          hverrar töflu einu sinni á dag.
+        </p>
+      ) : (
+        <>
+          <p data-testid="growth-summary">
+            Mælt {date(g.month.on)}: {bytes(total?.bytes ?? 0)}
+            {total?.bytesBefore != null && g.month.before
+              ? `, ${signedBytes(total.bytes - total.bytesBefore)} frá ${date(g.month.before)}`
+              : " (engin mæling 30 dögum fyrr til samanburðar)"}
+            {first && first.on !== g.month.on
+              ? `. Fyrsta mæling ${date(first.on)}: ${bytes(first.bytes)}.`
+              : "."}
+          </p>
+          <div className={styles.scroll}>
+            <table className={styles.table} data-testid="growth-table">
+              <thead>
+                <tr>
+                  <th>Tafla</th>
+                  <th className="num">Raðir (áætlað)</th>
+                  <th className="num">Stærð</th>
+                  <th className="num">
+                    Breyting
+                    {g.month.before ? ` frá ${date(g.month.before)}` : ""}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {tables.slice(0, 15).map((t) => (
+                  <tr key={`${t.schema}.${t.table}`}>
+                    <td className={styles.mono}>
+                      {t.schema}.{t.table}
+                    </td>
+                    <td className="num">{t.rows >= 0 ? num(t.rows) : "—"}</td>
+                    <td className="num">{bytes(t.bytes)}</td>
+                    <td className="num">
+                      {t.bytesBefore === null
+                        ? "—"
+                        : signedBytes(t.bytes - t.bytesBefore)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="micro">
+            15 stærstu töflurnar af {num(tables.length)}. Stærð telur vísa og
+            TOAST; raðafjöldi er mat PostgreSQL eftir síðustu greiningu.
+          </p>
+        </>
+      )}
     </>
   );
 }
+
+function bytes(n: number) {
+  return n >= 1024 ** 3
+    ? `${numberIS(n / 1024 ** 3, 2)} GB`
+    : n >= 1024 ** 2
+      ? `${numberIS(n / 1024 ** 2, 1)} MB`
+      : `${numberIS(n / 1024, 0)} kB`;
+}
+const signedBytes = (n: number) =>
+  n === 0 ? "óbreytt" : `${n > 0 ? "+" : "−"}${bytes(Math.abs(n))}`;

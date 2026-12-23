@@ -69,6 +69,8 @@ export function unitSubjectProblem(
 export async function estimateForUnit(
   unit: PropertyRecord,
   asOf: string,
+  // Comparables a user left out of their own estimate (D40).
+  exclude?: Set<string>,
 ): Promise<UnitEstimate> {
   const problem = unitSubjectProblem(unit, Number(asOf.slice(0, 4)));
   if (problem) return { result: null, reason: problem };
@@ -88,7 +90,7 @@ export async function estimateForUnit(
       built: unit.built!,
     };
     const e = blendEstimate(
-      estimate(rows, subject, asOf, { timeIndex }),
+      estimate(rows, subject, asOf, { timeIndex, exclude }),
       subject,
       {
         model,

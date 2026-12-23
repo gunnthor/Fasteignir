@@ -43,9 +43,10 @@ export function SaveSearch({
         <label>
           Tíðni
           <select name="frequency" defaultValue="daily">
-            <option value="instant">Strax</option>
+            <option value="instant">Strax í tölvupósti</option>
             <option value="daily">Daglegt yfirlit</option>
             <option value="weekly">Vikulegt yfirlit</option>
+            <option value="web">Aðeins á vefnum</option>
           </select>
         </label>
         <div className={styles.actions}>

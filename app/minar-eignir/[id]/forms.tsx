@@ -2,9 +2,14 @@
 // Forms of one property in Mínar eignir: records (renovations, expenses,
 // inspections, quotes, projects), document upload and personal corrections.
 import { useRouter } from "next/navigation";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import styles from "@/components/admin.module.css";
-import { addRecordAction, updateCorrectionsAction } from "../actions";
+import {
+  addRecordAction,
+  saveAssumptionsAction,
+  saveExclusionsAction,
+  updateCorrectionsAction,
+} from "../actions";
 
 const KINDS: [string, string][] = [
   ["renovation", "Framkvæmd (lokið)"],
@@ -297,6 +302,139 @@ export function CorrectionsForm({
         Tómur reitur þýðir að gildið í opinberu skránni gildir. Leiðréttingin
         sést aðeins hjá þér.
       </small>
+    </form>
+  );
+}
+
+// Submitted without a form action: React resets a form after its action,
+// which would empty a refused entry (D40).
+function submitWithout(action: (data: FormData) => void) {
+  return (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    startTransition(() => action(data));
+  };
+}
+
+// Own scenario assumptions in millions (§8.4, D40). No amounts suggested.
+export function AssumptionsForm({
+  property,
+  fields,
+}: {
+  property: number;
+  fields: { key: string; label: string; value: string }[];
+}) {
+  const [state, action, pending] = useActionState(
+    saveAssumptionsAction,
+    undefined,
+  );
+  return (
+    <form
+      onSubmit={submitWithout(action)}
+      className={styles.card}
+      data-testid="assumptions-form"
+    >
+      <input type="hidden" name="property" value={property} />
+      <p className={styles.inline} style={{ flexWrap: "wrap" }}>
+        {fields.map((f) => (
+          <label key={f.key}>
+            {f.label} (m.kr.){" "}
+            <input
+              name={f.key}
+              inputMode="decimal"
+              size={8}
+              defaultValue={f.value}
+              placeholder="engin"
+            />
+          </label>
+        ))}
+      </p>
+      <p className={styles.inline}>
+        <button className={styles.small} disabled={pending}>
+          Vista forsendur
+        </button>
+        <Result state={state} />
+      </p>
+    </form>
+  );
+}
+
+// Comparables to leave out of the user's own estimate (§8.4, D40).
+export function ExclusionsForm({
+  property,
+  comparables,
+  excluded,
+}: {
+  property: number;
+  comparables: {
+    key: string;
+    address: string;
+    detail: string;
+    weight: string;
+  }[];
+  excluded: { key: string; address: string | null }[];
+}) {
+  const [state, action, pending] = useActionState(
+    saveExclusionsAction,
+    undefined,
+  );
+  return (
+    <form onSubmit={submitWithout(action)} data-testid="exclusions-form">
+      <input type="hidden" name="property" value={property} />
+      <div className={styles.scroll}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>Útiloka</th>
+              <th>Sambærileg sala</th>
+              <th className="num">Vægi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {excluded.map((x) => (
+              <tr key={`x${x.key}`}>
+                <td>
+                  <input
+                    type="checkbox"
+                    name="exclude"
+                    value={x.key}
+                    defaultChecked
+                    aria-label={`Útiloka ${x.address ?? x.key}`}
+                  />
+                </td>
+                <td>
+                  {x.address ?? x.key} <small>(útilokuð)</small>
+                </td>
+                <td className="num">—</td>
+              </tr>
+            ))}
+            {comparables.map((c) => (
+              <tr key={c.key}>
+                <td>
+                  <input
+                    type="checkbox"
+                    name="exclude"
+                    value={c.key}
+                    aria-label={`Útiloka ${c.address}`}
+                  />
+                </td>
+                <td>
+                  {c.address}
+                  <br />
+                  <small>{c.detail}</small>
+                </td>
+                <td className="num">{c.weight}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={styles.inline}>
+        <button className={styles.small} disabled={pending}>
+          Vista útilokanir
+        </button>
+        <Result state={state} />
+      </p>
     </form>
   );
 }

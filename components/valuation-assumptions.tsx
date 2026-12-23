@@ -9,37 +9,23 @@ import { useState } from "react";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
 import { numberIS } from "@/lib/format";
-import { parseNumber } from "@/lib/listing-search";
+import { ASSUMPTIONS, parseMillions } from "@/lib/valuation-inputs";
 
-export const ASSUMPTIONS = [
-  { key: "kitchen", label: "Endurnýjað eldhús" },
-  { key: "bathroom", label: "Endurnýjað baðherbergi" },
-  { key: "windows", label: "Nýir gluggar" },
-  { key: "roof", label: "Nýtt þak" },
-  { key: "condition", label: "Lélegt ástand innandyra" },
-  { key: "maintenance", label: "Væntanlegt meiriháttar viðhald" },
-] as const;
+export { parseMillions };
 
 const millions = (n: number) => numberIS(n / 1e6, 1);
-
-// "−2,5", "-2.5" and "2,5" millions; empty is no assumption.
-export function parseMillions(raw: string): number | null | "invalid" {
-  const s = raw.trim().replace(/^[−–]/u, "-");
-  if (!s) return null;
-  const negative = s.startsWith("-");
-  const n = parseNumber(negative ? s.slice(1) : s);
-  if (n === null || n > 1000) return "invalid";
-  return Math.round((negative ? -n : n) * 1e6);
-}
 
 export function OwnAssumptions({
   central,
   propertyId,
+  initial,
 }: {
   central: number;
   propertyId?: string;
+  // Saved on Mínar eignir and passed in the /verdmat URL (D40).
+  initial?: Record<string, string>;
 }) {
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [values, setValues] = useState<Record<string, string>>(initial ?? {});
   const parsed = ASSUMPTIONS.map((a) => ({
     ...a,
     value: parseMillions(values[a.key] ?? ""),

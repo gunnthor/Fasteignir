@@ -1,7 +1,7 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D38). Sessions 1–3 are committed and pushed (177a074,
+docs/DECISIONS.md (D1–D41). Sessions 1–3 are committed and pushed (177a074,
 af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
 2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
@@ -23,6 +23,37 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## Session 10 (2026-12-23) — notification preferences, own valuation inputs, database growth (D39–D41)
+
+Not committed and not deployed: both need the owner's approval.
+
+- D39 (0022, lib/app/notification-prefs.ts): frequency `web` ("Aðeins á
+  vefnum"); per-watch frequency and events on Mínar eignir (#voktun); an
+  account email switch; every notification email ends with a settings link and
+  `/tilkynningar/afskra/<token>[?vakt=id]` and carries List-Unsubscribe
+  (one-click POST `/api/tilkynningar/afskra?t=`). The unsubscribe page acts
+  only on a button press. Opted-out users get nothing queued, and queued
+  mail is suppressed at delivery. Admin Tilkynningar counts opted-out users.
+- D40 (0023, lib/valuation-inputs.ts, lib/app/personal-valuation.ts):
+  "Þínar forsendur í verðmati" on /minar-eignir/[id] saves condition
+  assumptions and comparable exclusions; "Þitt mat" (corrections +
+  exclusions, computed per request) beside the shared estimate and in the
+  list; the /verdmat link carries `exclude` and `forsendur`, which
+  components/estimator.tsx now reads. Shared history unchanged.
+- D41 (0024, lib/etl/ops-stats.ts): daily job `ops_statistics` →
+  `ops.database_stats`; /kerfisstjorn "Vöxtur gagnagrunns".
+- React 19 resets a form after a form action, even with controlled fields.
+  Forms that must keep their state after a refused save
+  (WatchSettingsForm, AssumptionsForm, ExclusionsForm) submit through
+  `onSubmit` + `startTransition(() => action(formData))` instead.
+- **Deploy order (when approved):** worker (`push-worker.sh`;
+  `install-worker.sh` applies 0022–0024), `sync-jobs` (registers
+  `ops_statistics`; 14 jobs), `run ops_statistics` once (so the admin
+  section has a first day), then `deploy/push.sh root@2.29.204.202`.
+  0022 fills an unsubscribe token for every existing user. Email stays off
+  on the server (no `NOTIFY_EMAIL_LIVE`), so no mail goes out.
+- Tests: npm test 329, test:db 92, browser 83 pass + 6 skipped.
 
 ## Session 9, third part (2026-12-23) — all three estimates side by side (D38)
 
@@ -459,8 +490,9 @@ root@2.29.204.202`, then `ssh … bash
 4. (Done in session 3: out-of-scope listings, D19.)
 5. (Done in session 2: Staðfangaskrá now resolves rejections that no longer
    occur; tests/db/stadfangaskra.test.ts.)
-6. Valuation (§8.4/§9): saving own /verdmat assumptions and exclusions;
-   applying personal corrections in the daily valuation job. Done in session
+6. Valuation (§8.4/§9): done in session 10 (D40): own assumptions and
+   exclusions saved on Mínar eignir and applied, with corrections, in
+   "Þitt mat". Left (optional): a per-user valuation history. Done in session
    4: chart, valuation-change notifications, asking vs estimate. Done in session 3:
    exclusion, own scenarios, history table and job.
 7. Mínar eignir: done in session 4 (records, documents D23, corrections,
@@ -471,7 +503,9 @@ root@2.29.204.202`, then `ssh … bash
 9. §9 monitoring of neighbourhoods/municipalities as watch types: a saved
    search with `sveitarfelag` or an area already covers it; a dedicated
    watch type is optional.
-10. Remaining spec gaps after session 9: none known in §8.3; the ensemble
+10. Session 10 closed §9 "website notifications only", §25 email
+    preferences and unsubscribe (D39) and §20 operational statistics and
+    database growth (D41). Remaining spec gaps after session 9: none known in §8.3; the ensemble
     weight (above) and a house-specific choice are open questions, not
     gaps. §17 dimensions (neighbourhood, street via search, size and
     construction-period filters, periods, CPI) are covered. Server checks

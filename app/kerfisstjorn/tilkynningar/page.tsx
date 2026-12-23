@@ -43,6 +43,7 @@ const FREQUENCY: Record<string, string> = {
   instant: "strax",
   daily: "daglega",
   weekly: "vikulega",
+  web: "aðeins á vefnum",
 };
 const OUTBOX: Record<string, string> = {
   pending: "Í biðröð",
@@ -76,6 +77,7 @@ export default async function NotificationsAdminPage({ searchParams }: Props) {
     ["Tilkynningar (30 dagar)", summary.month],
     ["Ólesnar tilkynningar", summary.unread],
     ["Póstar sem mistókust", failed],
+    ["Notendur sem afþökkuðu tölvupóst", summary.email_off],
   ];
   return (
     <>

@@ -9,6 +9,7 @@ import { PropertyLookup } from "./property-lookup";
 import { OwnAssumptions } from "./valuation-assumptions";
 import type { PropertyRecord } from "@/lib/properties";
 import type { Blend } from "@/lib/valuation/blend";
+import { parseAssumptionsParam } from "@/lib/valuation-inputs";
 import {
   Comparables,
   Evidence,
@@ -103,6 +104,11 @@ export function Estimator() {
   const form = useRef<HTMLFormElement>(null);
   const request = useRef(0);
   const [property, setProperty] = useState<PropertyRecord | null>(null);
+  const [saved, setSaved] = useState<{
+    propertyId: string;
+    exclude: string[];
+    assumptions: Record<string, string>;
+  } | null>(null);
   const selectProperty = useCallback((p: PropertyRecord) => {
     request.current++;
     setLoading(false);
@@ -130,6 +136,14 @@ export function Estimator() {
     }
     const type = search.get("type");
     if (type === "apartment" || type === "house") overrides.type = type;
+    // Exclusions and own assumptions saved on Mínar eignir (D40).
+    const exclude = (search.get("exclude") ?? "")
+      .split(",")
+      .filter((k) => /^[\w-]{1,24}$/u.test(k))
+      .slice(0, 50);
+    const assumptions = parseAssumptionsParam(search.get("forsendur"));
+    if (exclude.length || Object.keys(assumptions).length)
+      setSaved({ propertyId: id, exclude, assumptions });
     const abort = new AbortController();
     fetch(`/api/properties?id=${encodeURIComponent(id)}`, {
       signal: abort.signal,
@@ -431,11 +445,21 @@ export function Estimator() {
                       key={`c${JSON.stringify(subject)}`}
                       result={result}
                       subject={subject}
+                      initialExcluded={
+                        saved && saved.propertyId === subject.propertyId
+                          ? saved.exclude
+                          : undefined
+                      }
                     />
                     <OwnAssumptions
                       key={`a${JSON.stringify(subject)}`}
                       central={result.central}
                       propertyId={subject.propertyId}
+                      initial={
+                        saved && saved.propertyId === subject.propertyId
+                          ? saved.assumptions
+                          : undefined
+                      }
                     />
                     <nav className="context-links" aria-label="Skoða nánar">
                       <h3>Skoða markaðinn í kring</h3>

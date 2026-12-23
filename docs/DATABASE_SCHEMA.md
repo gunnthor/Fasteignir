@@ -144,6 +144,25 @@ house) as jsonb, run_id, computed_at. Written by `valuation_backtest`
 (recomputing a quarter replaces its rows), read by /kerfisstjorn/verdmat
 (`fasteign_web` SELECT).
 
+**0022 notification preferences** (D39): `app.watchlist_items.frequency`
+also allows `web` (website only, never emailed). `app.users` gains
+`email_notifications` (default true), `email_notifications_changed_at`,
+`email_notifications_changed_by` (`account` | `link`) and
+`unsubscribe_token` (64 hex characters, unique, filled for existing users),
+used by /tilkynningar/afskra/[token] and the List-Unsubscribe header.
+
+**0023 own valuation inputs** (D40): `app.user_properties.valuation_inputs`
+jsonb (`{"exclude": [...], "assumptions": {"kitchen": 2500000, ...}}`,
+default `{}`, an object of at most 4 096 bytes). Private to the user; not
+used by `valuations_refresh`.
+
+**0024 operational statistics** (D41): `ops.database_stats` (measured_on,
+schema_name, table_name, row_estimate, total_bytes, run_id; primary key the
+first three). One row per table of raw, staging, core, analytics, app and
+ops per day, and the database total as schema `''`, table `''`. Written by
+`ops_statistics`; daily rows kept 120 days, then the first of each month.
+Read by /kerfisstjorn (`fasteign_web` SELECT).
+
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.
 

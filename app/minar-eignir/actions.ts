@@ -14,6 +14,18 @@ import {
   type WatchType,
 } from "@/lib/app/user-data";
 import {
+  parseFrequency,
+  setEmailNotifications,
+  updateWatch,
+  type Frequency,
+} from "@/lib/app/notification-prefs";
+import { saveValuationInputs } from "@/lib/app/personal-valuation";
+import {
+  ASSUMPTIONS,
+  parseMillions,
+  type Assumptions,
+} from "@/lib/valuation-inputs";
+import {
   addRecord,
   deleteDocument,
   deleteRecord,
@@ -72,11 +84,7 @@ export async function addWatchAction(
 ): Promise<ActionState> {
   const user = await requireUser("/minar-eignir");
   const type = text(form, "type") as WatchType;
-  const frequency = (
-    ["instant", "daily", "weekly"].includes(text(form, "frequency"))
-      ? text(form, "frequency")
-      : "daily"
-  ) as "instant" | "daily" | "weekly";
+  const frequency = parseFrequency(text(form, "frequency"));
   let key = text(form, "key");
   if (type === "street")
     key = `${key.split("|")[0].trim().toLocaleLowerCase("is")}|${text(form, "postcode")}`;
@@ -107,6 +115,84 @@ export async function markReadAction() {
   const user = await requireUser("/minar-eignir");
   await markRead(getPool(), user.userId);
   refresh();
+}
+
+// How often one watch notifies and about which changes (D39).
+export async function updateWatchAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const user = await requireUser("/minar-eignir");
+  try {
+    await updateWatch(getPool(), user.userId, Number(text(form, "id")), {
+      // Validated by updateWatch.
+      frequency: text(form, "frequency") as Frequency,
+      events: form.getAll("event").map(String),
+    });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  refresh();
+  return { ok: "Vistað." };
+}
+
+// Own scenario assumptions of one property, in millions (§8.4, D40).
+export async function saveAssumptionsAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const id = Number(text(form, "property"));
+  const user = await requireUser(`/minar-eignir/${id}`);
+  const assumptions: Assumptions = {};
+  for (const a of ASSUMPTIONS) {
+    const v = parseMillions(text(form, a.key));
+    if (v === "invalid")
+      return {
+        error: `Ógilt gildi í „${a.label}“. Notaðu milljónir króna, t.d. 2,5 eða −3.`,
+      };
+    if (v) assumptions[a.key] = v;
+  }
+  try {
+    await saveValuationInputs(getPool(), user.userId, id, { assumptions });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  refresh();
+  return { ok: "Forsendur vistaðar." };
+}
+
+// Comparables left out of the user's own estimate (§8.4, D40).
+export async function saveExclusionsAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const id = Number(text(form, "property"));
+  const user = await requireUser(`/minar-eignir/${id}`);
+  try {
+    await saveValuationInputs(getPool(), user.userId, id, {
+      exclude: form.getAll("exclude").map(String),
+    });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  refresh();
+  return { ok: "Vistað. Matið er reiknað aftur án útilokaðra sala." };
+}
+
+// The account-wide email switch (D39).
+export async function setEmailAction(
+  _: ActionState,
+  form: FormData,
+): Promise<ActionState> {
+  const user = await requireUser("/minar-eignir");
+  const on = form.get("email") === "1";
+  await setEmailNotifications(getPool(), user.userId, on, "account");
+  refresh();
+  return {
+    ok: on
+      ? "Tilkynningar verða sendar í tölvupósti."
+      : "Enginn tölvupóstur verður sendur; tilkynningar birtast áfram hér.",
+  };
 }
 
 // Follow from a property page.

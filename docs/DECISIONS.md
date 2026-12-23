@@ -884,3 +884,83 @@ price about 80 % of the time, as a 10th–90th percentile band should. When
 the owner decides to switch, `blendEstimate` returns the forest's value and
 band (comparables kept as the evidence) under a new model label, so
 Verðmatssaga starts a new series and no notifications fire (D25).
+
+## D39 — Notification preferences and unsubscribe links (2026-12-23, session 10)
+
+Context: MASTER_PROMPT §9 lists "website notifications only" among the
+frequencies and §25 asks for email preferences and unsubscribe handling.
+Until now every watch sent email (instant, daily or weekly), the events of a
+watch could not be changed after it was made, and an email carried no way
+out except signing in.
+
+Decision (migration 0022, lib/app/notification-prefs.ts):
+
+- A fourth frequency `web` ("Aðeins á vefnum"): notifications are generated
+  and shown on Mínar eignir as before, but never queued for email. The
+  instant option is now offered in the forms too ("Strax í tölvupósti").
+- Each watch's frequency and events can be changed on Mínar eignir
+  (`updateWatch`, filtered by the session user). The events offered depend
+  on the watch type (`eventsFor`); at least one must stay chosen.
+- Account switch `app.users.email_notifications` (with `_changed_at` and
+  `_changed_by` = `account` | `link`). Off: no instant mail and no digests
+  are queued, and `deliverOutbox` suppresses anything already queued
+  (`Notandi afþakkaði tölvupóst`). Turning it back on moves the digest
+  cursor to now, so the first digest does not sweep up the silent period.
+- Every notification email ends with a settings link and an unsubscribe link
+  `/tilkynningar/afskra/<token>` (with `?vakt=<id>` for an instant mail of a
+  watch), and carries `List-Unsubscribe` / `List-Unsubscribe-Post` (RFC 8058)
+  pointing at `POST /api/tilkynningar/afskra?t=<token>` for one-click mail
+  clients. The page works without signing in but changes nothing on GET
+  (link scanners open links): the user presses "Hætta tölvupósti um þessa
+  vöktun" (that watch → `web`) or "Hætta öllum tölvupósti frá Fasteign".
+- The token is `app.users.unsubscribe_token`, 64 hex characters from two
+  random UUIDs, unique, stored as is. It can only turn email off, never on,
+  and reveals only a masked address, so hashing it (as sessions are) would
+  add little; rotating it is not offered. Disabled users' tokens do nothing.
+
+## D40 — A user's own valuation inputs are saved and private (2026-12-23, session 10)
+
+Context: §8.4 asks that users can save their own assumptions and exclude
+comparables; /verdmat (D22) did both only for the page view. Personal
+corrections of register facts (0015) changed only the /verdmat link, not the
+estimate shown on Mínar eignir.
+
+Decision (migration 0023, lib/valuation-inputs.ts,
+lib/app/personal-valuation.ts):
+
+- `app.user_properties.valuation_inputs` jsonb: `exclude` (comparable keys
+  as /verdmat uses them, at most 50) and `assumptions` (whole krónur per
+  condition item, ±1 000 m.kr.), validated on save and capped at 4 KB by a
+  CHECK. Saved from the Mínar eignir property page ("Þínar forsendur í
+  verðmati"), one part at a time.
+- The page computes the user's own estimate per request (the same
+  `estimateForUnit` as /eign, with corrections applied to the unit and the
+  exclusions left out) and shows it as "Þitt mat" beside the shared
+  estimate, which stays the headline; the nominal change uses the own
+  estimate when there is one. The assumptions are shown as a separate
+  scenario line on top, as on /verdmat. The list shows "þitt mat" under the
+  estimate.
+- The link to /verdmat carries the corrections, exclusions
+  (`exclude=`) and assumptions (`forsendur=kitchen:2.5,…`), so the full page
+  opens with them applied.
+- Nothing of this enters `analytics.property_valuations`, Verðmatssaga or
+  notifications: those stay the shared estimate (one per unit, D20, D25).
+  A per-user valuation history would need its own table; not done.
+
+## D41 — Operational statistics and database growth (2026-12-23, session 10)
+
+Context: §20 lists daily "generate operational statistics" and monthly
+"review database growth". The admin overview showed only the current
+database size.
+
+Decision (migration 0024, lib/etl/ops-stats.ts): a daily job
+`ops_statistics` (run order 95, after the quality checks) stores each
+table's total size (with indexes and TOAST) and PostgreSQL's row estimate in
+the six project schemas, plus the database total, in `ops.database_stats`,
+one row per table and day (rerunning the same day replaces it). Daily rows
+are kept 120 days, older ones only for the first of the month, so a year
+costs about 60 × 120 + 60 × 12 rows. /kerfisstjorn "Vöxtur gagnagrunns"
+compares the latest day with the newest day at least 30 days earlier, per
+table (15 largest) and in total, and gives the first measurement. Row
+counts are estimates (`reltuples`), not `count(*)`, to keep the job cheap
+on the large raw tables.

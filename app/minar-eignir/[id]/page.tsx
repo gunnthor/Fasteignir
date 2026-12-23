@@ -35,7 +35,19 @@ import { date, num, numberIS, percent, sqm } from "@/lib/format";
 import { ACTION, COMPONENT } from "@/lib/listing-renovations";
 import { propertyRecord } from "@/lib/property-db";
 import { deleteDocumentAction, deleteRecordAction } from "../actions";
-import { AddRecordForm, CorrectionsForm, UploadForm } from "./forms";
+import {
+  AddRecordForm,
+  AssumptionsForm,
+  CorrectionsForm,
+  ExclusionsForm,
+  UploadForm,
+} from "./forms";
+import { personalEstimate, readInputs } from "@/lib/app/personal-valuation";
+import {
+  ASSUMPTIONS,
+  assumptionsParam,
+  hasInputs,
+} from "@/lib/valuation-inputs";
 
 export const metadata: Metadata = {
   title: "Mínar eignir · eign",
@@ -83,14 +95,21 @@ export default async function MyPropertyPage({
   const totals = recordTotals(mine);
   const quotes = compareQuotes(mine);
   const c: Corrections = p.corrections ?? {};
-  const [record, around, plan] = await Promise.all([
+  const inputs = readInputs(p.valuation_inputs);
+  const today = new Date().toISOString().slice(0, 10);
+  const [record, around, plan, personal] = await Promise.all([
     p.fastnum ? propertyRecord(p.fastnum) : null,
     p.fastnum ? nearby(db, p.fastnum).catch(() => null) : null,
     (async () => {
       const linked = plans.find((x) => x.fastnum && x.fastnum === p.fastnum);
       return linked ? planForecast(db, user.userId, linked.plan_id) : null;
     })(),
+    personalEstimate(p.fastnum, c, inputs, today),
   ]);
+  // The user's own estimate (corrections, exclusions) when it differs from
+  // the shared one (D40); the assumptions are shown on top, apart.
+  const ownEstimate = personal?.personal ? personal.estimate : null;
+  const mainCentral = ownEstimate?.result?.central ?? p.estimate;
   const latest = record?.valuations.at(-1);
   const points =
     record?.valuations
@@ -107,8 +126,8 @@ export default async function MyPropertyPage({
       : null;
   const share = (p.ownership_pct ?? 100) / 100;
   const change =
-    p.estimate !== null && p.purchase_price !== null
-      ? p.estimate - p.purchase_price
+    mainCentral !== null && p.purchase_price !== null
+      ? mainCentral - p.purchase_price
       : null;
   const related = notes.filter(
     (n) => p.fastnum && n.url === `/eign/${p.fastnum}`,
@@ -128,6 +147,11 @@ export default async function MyPropertyPage({
       ...(c.built_year ? { built: String(c.built_year) } : {}),
       ...(c.property_type === "apartment" || c.property_type === "house"
         ? { type: c.property_type }
+        : {}),
+      // Saved exclusions and assumptions open with it (D40).
+      ...(inputs.exclude.length ? { exclude: inputs.exclude.join(",") } : {}),
+      ...(Object.keys(inputs.assumptions).length
+        ? { forsendur: assumptionsParam(inputs.assumptions) }
         : {}),
     })}`;
 
@@ -167,6 +191,53 @@ export default async function MyPropertyPage({
                 <td className="num">
                   {kr(latest.low)}–{kr(latest.high)} · {num(latest.comparables)}{" "}
                   sambærilegar sölur
+                </td>
+              </tr>
+            )}
+            {ownEstimate && (
+              <tr data-testid="personal-estimate">
+                <th scope="row">
+                  Þitt mat{" "}
+                  <small>
+                    (
+                    {[
+                      corrected.length > 0 && "með þínum leiðréttingum",
+                      inputs.exclude.length > 0 &&
+                        `án ${num(inputs.exclude.length)} útilokaðra eigna`,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                    )
+                  </small>
+                </th>
+                <td className="num">
+                  {ownEstimate.result ? (
+                    <>
+                      {kr(ownEstimate.result.central)}{" "}
+                      <small>
+                        ({kr(ownEstimate.result.low)}–
+                        {kr(ownEstimate.result.high)} ·{" "}
+                        {num(ownEstimate.result.count)} sambærilegar sölur,
+                        reiknað núna)
+                      </small>
+                    </>
+                  ) : (
+                    `Ekkert mat: ${ownEstimate.reason}`
+                  )}
+                </td>
+              </tr>
+            )}
+            {personal && personal.assumptions !== 0 && mainCentral !== null && (
+              <tr data-testid="assumptions-estimate">
+                <th scope="row">
+                  Með þínum forsendum um ástand <small>(þín sviðsmynd)</small>
+                </th>
+                <td className="num">
+                  {kr(mainCentral + personal.assumptions)}{" "}
+                  <small>
+                    ({personal.assumptions > 0 ? "+" : "−"}
+                    {kr(Math.abs(personal.assumptions))})
+                  </small>
                 </td>
               </tr>
             )}
@@ -210,6 +281,7 @@ export default async function MyPropertyPage({
                   {percent((change / p.purchase_price!) * 100)})
                   {share < 1 &&
                     ` · þinn hlutur ${numberIS(share * 100, 2)}%: ${change >= 0 ? "+" : "−"}${kr(Math.abs(change * share))}`}
+                  {ownEstimate?.result && <small> (miðað við þitt mat)</small>}
                 </td>
               </tr>
             )}
@@ -243,10 +315,61 @@ export default async function MyPropertyPage({
         {verdmat && (
           <Link className="primary-link" href={verdmat}>
             Skoða verðmatið
-            {corrected.length ? " með þínum leiðréttingum" : ""} →
+            {hasInputs(inputs)
+              ? " með þínum forsendum"
+              : corrected.length
+                ? " með þínum leiðréttingum"
+                : ""}{" "}
+            →
           </Link>
         )}
       </p>
+
+      {personal && (
+        <>
+          <h2 id="forsendur">Þínar forsendur í verðmati</h2>
+          <p>
+            Hér geturðu útilokað sölur sem eiga ekki við (t.d. óvenjulegt ástand
+            eða tengda aðila) og skráð þína eigin áætlun um áhrif ástands. Það
+            er aðeins þitt: sameiginlega matið og verðmatssagan breytast ekki.
+            Við gefum engar upphæðir fyrirfram, því við höfum ekki fundið
+            tölfræðilega studda verðleiðréttingu fyrir endurbætur.
+          </p>
+          <h3>Þín áætlun um ástand</h3>
+          <AssumptionsForm
+            property={id}
+            fields={ASSUMPTIONS.map((a) => ({
+              key: a.key,
+              label: a.label,
+              value:
+                inputs.assumptions[a.key] === undefined
+                  ? ""
+                  : numberIS(inputs.assumptions[a.key]! / 1e6, 2).replace(
+                      /^-/u,
+                      "−",
+                    ),
+            }))}
+          />
+          <h3>Sambærilegar sölur í matinu</h3>
+          {personal.comparables.length === 0 &&
+          personal.excluded.length === 0 ? (
+            <p>
+              {personal.estimate.reason ?? "Engar sambærilegar sölur fundust."}
+            </p>
+          ) : (
+            <ExclusionsForm
+              property={id}
+              excluded={personal.excluded}
+              comparables={personal.comparables.map((x) => ({
+                key: x.key,
+                address: x.address,
+                detail: `${date(x.date)} · ${sqm(x.area)} · ${kr(x.price)}`,
+                weight: `${numberIS(x.weight * 100, 1)}%`,
+              }))}
+            />
+          )}
+        </>
+      )}
 
       <h2>Verðmatssaga</h2>
       {points.length ? (
