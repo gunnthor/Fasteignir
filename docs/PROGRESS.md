@@ -4,8 +4,15 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-24 (session 11 of the MASTER_PROMPT programme).
 
-**Session 11 (2026-12-24; not committed, not deployed — needs the owner's
-approval):** valuation accuracy and advertisement facts, at the owner's
+**Session 11 (2026-12-24; 8250f6a pushed and deployed with the owner's
+approval ~15:55 UTC: worker with migration 0025, `sync-jobs` (14 jobs),
+`valuation_model_train --param force=true` (29 s, `forest-v2`, held-out
+MdAPE 4,81 % plain and 4,48 % with fasteignamat), `valuations_refresh`
+(1 906 units as `ensemble-v3`, 3 862 advertisements valued from their own
+facts; 5 721 of 6 022 active residential advertisements now have an
+estimate, against about 2 000 before), `valuation_backtest --param
+quarters=8` (5 min 14 s; combination 4,12–4,83 % per quarter, comparables
+4,88–5,82 %), then the site on .next-b):** valuation accuracy and advertisement facts, at the owner's
 request ("Accurate House valuations is my top priority. And fetching info
 from ads as well"). D42: the unit's fasteignamat and floor become inputs.
 `forest-v2` adds a forest trained on the sale's deviation from its

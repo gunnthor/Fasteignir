@@ -26,8 +26,13 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 
 ## Session 11 (2026-12-24) — fasteignamat in the estimate, advertisements valued from their facts (D42, D43)
 
-Not committed, pushed or deployed: each needs the owner's approval. Deploy
-order when approved (as session 10): commit; `deploy/worker/push-worker.sh
+Committed (8250f6a), pushed and deployed with the owner's approval
+2026-12-24 ~15:55 UTC in the order below. On the server: 5 721 of 6 022
+active residential advertisements have an estimate (3 707 from their own
+facts); the 8-quarter backtest there gives the combination 4,12–4,83 % per
+quarter. Smoke: pages 200, /api/estimate uses the register's fasteignamat
+for a known unit (`assessed: true`, weight 0,1), a typed one otherwise, and
+rejects a nonsensical one (400). Order used: commit; `deploy/worker/push-worker.sh
 root@2.29.204.202`; installer applies 0025; `sync-jobs`; `run
 valuation_model_train --param force=true` (trains `forest-v2`, two forests,
 ≈ 20 s locally, fits the 1 024 MB heap); `run valuations_refresh` (units as
