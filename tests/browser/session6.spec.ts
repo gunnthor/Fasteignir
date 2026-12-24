@@ -219,9 +219,13 @@ test("Verðmatslíkön shows the backtest and queues a recalculation", async ({
   await expect(page.getByTestId("valuation-outcomes")).toBeVisible();
   // §8.3 (D35–D37): the trees and the ensembles against the comparables.
   await expect(page.getByTestId("gbm-evaluation")).toContainText("D37");
+  // D42: with fasteignamat, against the forest and combination without it.
   await expect(
-    page.getByRole("table").filter({ hasText: "Aukin ákvörðunartré" }).first(),
-  ).toContainText("Samsett með slembiskógi (í notkun)");
+    page
+      .getByRole("table")
+      .filter({ hasText: "Slembiskógur án fasteignamats (D37)" })
+      .first(),
+  ).toContainText("Samsett (í notkun)");
   // D37: random forest, LightGBM and CatBoost on the same backtest.
   await expect(page.getByTestId("ml-comparison")).toContainText("Python");
   await expect(

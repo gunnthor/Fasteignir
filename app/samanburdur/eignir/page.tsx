@@ -15,7 +15,6 @@ import {
   PropertyCompareCosts,
   type CostColumn,
 } from "@/components/property-compare-costs";
-import { estimate } from "@/lib/analytics";
 import { listPlans, planForecast } from "@/lib/app/maintenance";
 import {
   compareUnits,
@@ -39,7 +38,8 @@ import {
 } from "@/lib/property-compare";
 import { propertyRecord } from "@/lib/property-db";
 import { getSnapshot } from "@/lib/server";
-import { blendEstimate } from "@/lib/valuation/blend";
+import { enteredAssessmentYear } from "@/lib/valuation/assessment-db";
+import { valueUnit } from "@/lib/valuation/estimate";
 import { subjectFor, unitRows } from "@/lib/valuation/jobs";
 import { currentModel } from "@/lib/valuation/model-store";
 import { deleteComparisonAction } from "./actions";
@@ -126,26 +126,22 @@ async function estimateFor(
       bundle_only: c.area_m2 ? false : unit.bundle_only,
     },
     Number(today.slice(0, 4)),
+    await enteredAssessmentYear(today),
   );
   if ("reason" in s) return { value: null, reason: s.reason };
   try {
     const { rows } = await getSnapshot();
     const { fastnum: propertyId, ...subject } = s.subject;
     const timeIndex = await timeIndexFor(subject.type);
-    // Blended with the trained trees like /verdmat (D36).
-    const e = blendEstimate(
-      estimate(rows, { ...subject, propertyId }, today, { timeIndex }),
-      subject,
-      {
-        model: await currentModel(),
-        timeIndex,
-        point:
-          unit.lon != null && unit.lat != null
-            ? { lon: Number(unit.lon), lat: Number(unit.lat) }
-            : null,
-        asOf: today,
-      },
-    );
+    // Blended with the trained trees like /verdmat (D36, D42).
+    const e = valueUnit(rows, { ...subject, propertyId }, today, {
+      model: await currentModel(),
+      timeIndex,
+      point:
+        unit.lon != null && unit.lat != null
+          ? { lon: Number(unit.lon), lat: Number(unit.lat) }
+          : null,
+    });
     if (!e.available)
       return { value: null, reason: "Of fáar sambærilegar sölur" };
     return {

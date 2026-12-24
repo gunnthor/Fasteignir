@@ -6,8 +6,13 @@
 import type pg from "pg";
 import type { TimeIndex } from "../analytics";
 import type { Job } from "../etl/runner";
-import { FOREST_PARAMS, trainForest, type ForestParams } from "./forest";
-import type { TrainingSale } from "./gbm";
+import { floorFromUnitCode, saleAssessment } from "./assessment";
+import {
+  FOREST_PARAMS,
+  trainForest,
+  type ForestParams,
+  type ForestSale,
+} from "./forest";
 import { loadSales, timeIndexes } from "./jobs";
 import { KEEP_MODELS, MODEL_TREES, RETRAIN_DAYS } from "./model-store";
 
@@ -28,11 +33,12 @@ export async function addressPoints(db: pg.Pool, sales: { heinum: string }[]) {
 
 // Cleaned Kaupskrá sales with the staðfang's point, for training: usable
 // residential flats and houses in the capital area with size, rooms and
-// construction year (the sales the comparables use, D2).
+// construction year (the sales the comparables use, D2), with the
+// fasteignamat at registration and the floor (D42).
 export async function trainingSales(
   db: pg.Pool,
   today: string,
-): Promise<TrainingSale[]> {
+): Promise<ForestSale[]> {
   const sales = (await loadSales(db, today)).filter(
     (s) =>
       s.usable &&
@@ -54,6 +60,8 @@ export async function trainingSales(
     built: s.built,
     ppm: s.ppm,
     point: points.get(s.heinum) ?? null,
+    assessment: saleAssessment(s),
+    floor: floorFromUnitCode(s.unitCode),
   }));
 }
 
@@ -65,7 +73,7 @@ export async function trainAndStore(
   },
   index: { apartment?: TimeIndex; house?: TimeIndex },
   today: string,
-  sales?: TrainingSale[],
+  sales?: ForestSale[],
   params: ForestParams = FOREST_PARAMS,
 ) {
   const rows = sales ?? (await trainingSales(ctx.db, today));
@@ -75,6 +83,9 @@ export async function trainAndStore(
     ...info,
     seconds: Math.round((Date.now() - started) / 100) / 10,
     band: model.band,
+    assessedBand: model.assessed?.band ?? null,
+    bands: model.bands ?? null,
+    assessedBands: model.assessed?.bands ?? null,
     postcodes: Object.keys(model.postcodes).length,
   };
   if (ctx.dryRun) return { id: null, ...result };
@@ -109,7 +120,7 @@ export async function trainAndStore(
 export const valuationModelJob: Job = {
   name: "valuation_model_train",
   description:
-    "Verðmatslíkan: þjálfar slembiskóg ákvörðunartrjáa á kaupskrá síðustu fimm ára fyrir samsetta verðmatið (vikulega; D36, D37).",
+    "Verðmatslíkan: þjálfar slembiskóg ákvörðunartrjáa á kaupskrá síðustu fimm ára, með og án fasteignamats, fyrir samsetta verðmatið (vikulega; D36, D37, D42).",
   frequency: "daily",
   runOrder: 44,
   async run(ctx) {

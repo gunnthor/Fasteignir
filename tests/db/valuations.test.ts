@@ -7,6 +7,7 @@ import { after, before, test } from "node:test";
 import type pg from "pg";
 import { shiftMonths } from "../../lib/analytics";
 import { decodeCSV, normalizeSale } from "../../lib/data";
+import { SEARCH_FROM } from "../../lib/listing-search";
 import { refreshValuations } from "../../lib/valuation/jobs";
 import { freshDatabase } from "./helpers";
 
@@ -88,8 +89,30 @@ before(async () => {
   );
   await db.query(
     `INSERT INTO core.listings (source_code, provider_listing_id, status, first_seen_at, last_seen_at, address_text,
-       postcode, fastnum, match_status, property_key, payload_hash)
-     VALUES ('listings_manual', 'V1', 'active', now(), now(), 'Prófunargata 9', '108', '9200002', 'auto_accepted', 'fn:9200002', 'h')`,
+       postcode, fastnum, match_status, property_key, payload_hash, property_type, area_m2, rooms, built_year)
+     VALUES ('listings_manual', 'V1', 'active', now(), now(), 'Prófunargata 9', '108', '9200002', 'auto_accepted', 'fn:9200002', 'h',
+       'apartment', 84, 3, 1970)`,
+  );
+  // Advertisements without a registered unit (D43): a valued one, one whose
+  // construction year is only on its page, one without it, one outside the
+  // scope, one that is not a dwelling and one without a year whose
+  // fastanúmer is of the newest series (9200005, built 2024, starts it).
+  await db.query(
+    `INSERT INTO core.listings (source_code, provider_listing_id, status, first_seen_at, last_seen_at, address_text,
+       postcode, match_status, property_key, payload_hash, property_type, area_m2, rooms, built_year, unit_designation, source_fastnum)
+     VALUES
+       ('listings_manual', 'A1', 'active', now(), now(), 'Nýbygging 1', '108', 'auto_accepted', 'a:1', 'h', 'apartment', 84, 3, 1970, '0402', '2512345'),
+       ('listings_manual', 'A2', 'active', now(), now(), 'Nýbygging 2', '108', 'unmatched', 'a:2', 'h', 'apartment', 84, 3, NULL, NULL, NULL),
+       ('listings_manual', 'A3', 'active', now(), now(), 'Nýbygging 3', '108', 'pending_review', 'a:3', 'h', 'apartment', 84, 3, NULL, NULL, NULL),
+       ('listings_manual', 'A4', 'active', now(), now(), 'Úti á landi 1', '800', 'pending_review', 'a:4', 'h', 'apartment', 84, 3, 1970, NULL, NULL),
+       ('listings_manual', 'A5', 'active', now(), now(), 'Lóð 1', '108', 'pending_review', 'a:5', 'h', 'other', 900, 1, 2020, NULL, NULL),
+       ('listings_manual', 'A6', 'active', now(), now(), 'Nýbygging 6', '108', 'unmatched', 'a:6', 'h', 'apartment', 84, 3, NULL, NULL, '9200099')`,
+  );
+  await db.query(
+    `INSERT INTO core.listing_details (listing_id, fetched_at, fetch_status, built_year, fasteignamat)
+     SELECT listing_id, now(), 'ok', CASE provider_listing_id WHEN 'A2' THEN 1975 END,
+       CASE provider_listing_id WHEN 'A1' THEN 58000000 END
+     FROM core.listings WHERE provider_listing_id IN ('A1', 'A2')`,
   );
 });
 after(async () => {
@@ -106,6 +129,8 @@ test("units of interest in the scope are valued; missing inputs are explained", 
     kept: 4,
     unchanged: 0,
     blended: 0, // no trained model in a fresh database (D36)
+    assessed: 0,
+    listings: null, // advertisements only in the daily job (D43)
   });
   assert.equal(
     (await history("9200005"))[0].reason,
@@ -129,6 +154,95 @@ test("units of interest in the scope are valued; missing inputs are explained", 
   ]);
   assert.equal((await history("9200003")).length, 0);
   assert.equal((await history("9200004")).length, 0);
+});
+
+test("advertisements without a registered unit are valued from their own facts", async (t) => {
+  if (!db) return t.skip("no database");
+  const c = await refreshValuations(ctx(), {
+    today: TODAY,
+    sales: sales(),
+    only: [],
+    listings: true,
+  });
+  // Units are not revalued with an empty list; the advertisements are.
+  assert.equal(c.units, 0);
+  assert.deepEqual(c.listings, { listings: 6, available: 4, assessed: 0 });
+  const rows = await db.query<{
+    provider_listing_id: string;
+    available: boolean;
+    central: string | null;
+    reason: string | null;
+    inputs: Record<string, unknown>;
+  }>(
+    `SELECT l.provider_listing_id, v.available, v.central, v.reason, v.inputs
+     FROM analytics.listing_valuations v JOIN core.listings l USING (listing_id) ORDER BY 1`,
+  );
+  const by = Object.fromEntries(
+    rows.rows.map((r) => [r.provider_listing_id, r]),
+  );
+  // The one outside the scope is not here. V1 is matched to 9200002, whose
+  // register size is missing: the advertisement's size values it.
+  assert.deepEqual(Object.keys(by), ["A1", "A2", "A3", "A5", "A6", "V1"]);
+  assert.equal(by.V1.available, true);
+  assert.equal(by.V1.inputs.fastnum, "9200002");
+  assert.equal(by.A1.available, true);
+  assert.ok(Number(by.A1.central) > 50e6 && Number(by.A1.central) < 90e6);
+  // Its page's fasteignamat and its flat number's floor are inputs; with no
+  // trained model they are kept but the comparables alone value it.
+  assert.equal(by.A1.inputs.assessment, 58_000_000);
+  assert.equal(by.A1.inputs.floor, 4);
+  assert.equal(by.A2.available, true);
+  assert.equal(by.A2.inputs.built, 1975);
+  assert.equal(by.A3.reason, "Byggingarár vantar í auglýsingu");
+  assert.equal(by.A5.reason, "Ekki íbúðarhúsnæði");
+  assert.equal(by.A6.available, true);
+  assert.equal(by.A6.inputs.built, 2026);
+  assert.equal(by.A6.inputs.built_assumed, true);
+  assert.equal(by.A1.inputs.built_assumed, undefined);
+  // Search shows the estimate with its basis and the page's fasteignamat.
+  const search = await db.query<{
+    provider_listing_id: string;
+    est_central: string | null;
+    est_basis: string | null;
+    assessment: string | null;
+  }>(
+    `SELECT l.provider_listing_id, x.est_central, x.est_basis, x.assessment
+     FROM ${SEARCH_FROM} JOIN core.listings l USING (listing_id) ORDER BY 1`,
+  );
+  const found = Object.fromEntries(
+    search.rows.map((r) => [r.provider_listing_id, r]),
+  );
+  assert.equal(found.A1.est_basis, "listing");
+  assert.equal(Number(found.A1.est_central), Number(by.A1.central));
+  assert.equal(Number(found.A1.assessment), 58_000_000);
+  assert.equal(found.A3.est_central, null);
+  assert.equal(found.A3.est_basis, null);
+  assert.equal(found.V1.est_basis, "listing");
+  // A withdrawn advertisement loses its row; an unchanged rerun keeps one
+  // row per advertisement.
+  await db.query(
+    "UPDATE core.listings SET status = 'removed' WHERE provider_listing_id = 'A2'",
+  );
+  await refreshValuations(ctx(), {
+    today: TODAY,
+    sales: sales(),
+    only: [],
+    listings: true,
+  });
+  const after = await db.query<{ provider_listing_id: string }>(
+    "SELECT provider_listing_id FROM analytics.listing_valuations JOIN core.listings USING (listing_id) ORDER BY 1",
+  );
+  assert.deepEqual(
+    after.rows.map((r) => r.provider_listing_id),
+    ["A1", "A3", "A5", "A6", "V1"],
+  );
+  // The site reads them (fasteign_web, 0025).
+  const g = await db
+    .query(
+      "SELECT has_table_privilege('fasteign_web', 'analytics.listing_valuations', 'SELECT') AS ok",
+    )
+    .catch(() => null);
+  if (g) assert.equal(g.rows[0].ok, true);
 });
 
 test("history keeps changes only: same day replaces, small moves wait four weeks", async (t) => {

@@ -2,7 +2,26 @@
 
 Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
-Last updated: 2026-12-23 (session 10 of the MASTER_PROMPT programme).
+Last updated: 2026-12-24 (session 11 of the MASTER_PROMPT programme).
+
+**Session 11 (2026-12-24; not committed, not deployed — needs the owner's
+approval):** valuation accuracy and advertisement facts, at the owner's
+request ("Accurate House valuations is my top priority. And fetching info
+from ads as well"). D42: the unit's fasteignamat and floor become inputs.
+`forest-v2` adds a forest trained on the sale's deviation from its
+assessment (lib/valuation/assessment.ts, forest.ts), the comparables are
+moved by the fasteignamat, the bands are per property type, and the estimate
+(`ensemble-v3`) is 90 % forest, 10 % comparables. Backtest, 8 quarters,
+11 304 sales: median error 4,43 % (4,96 % before), within 10 % 83,3 %
+(78,1 %), houses 5,76 % (6,93 %), band coverage 80,8 % for flats and 80,6 %
+for houses (82,9 % and 70,3 % before); better in every quarter. /verdmat has
+an optional fasteignamat field and says which value it used. D43 (migration
+0025): advertisements without a registered unit, or whose unit has no
+estimate, are valued from their own facts (size, rooms, year, the page's
+fasteignamat, flat number; new buildings without a year by their
+fastanúmer series) in `analytics.listing_valuations`, shown in search, on
+/auglysingar and on the advertisement page. Locally 94 % of residential
+advertisements with a read page now have an estimate (33 % before).
 
 **Session 10 (2026-12-23; c92a8ab pushed and deployed with the owner's
 approval ~12:01 UTC: worker with migrations 0022–0024, `sync-jobs` (14

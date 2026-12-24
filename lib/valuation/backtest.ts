@@ -1,15 +1,22 @@
 // The three estimates the site shows side by side (D38): the comparable
-// sales (lib/analytics.ts, with the Hagstofa index), the random forest alone
-// (forest.ts) and their 50/50 combination (blend.ts), the one in use. Each is
+// sales (lib/analytics.ts, with the Hagstofa index and, since D42, the
+// fasteignamat adjustment), the random forest alone (forest.ts, the assessed
+// forest when the sale's fasteignamat is known, D42) and their weighted
+// combination (blend.ts, estimate.ts), the one in use. Each is
 // tested the way scripts/evaluate-ensemble.ts tests them: for a quarter, the
 // models see only sales registered before it started and value every sale in
 // it. The worker job valuation_backtest (backtest-job.ts) runs this on the
 // database's Kaupskrá every week, so the comparison goes on as quarters
 // complete: the owner switches to the forest alone if it stays better.
-import { estimate, shiftMonths, type TimeIndex } from "../analytics";
+import { shiftMonths, type TimeIndex } from "../analytics";
 import type { Sale } from "../types";
 import { accuracy, type Accuracy, type Outcome } from "../valuation-accuracy";
-import { blendEstimate } from "./blend";
+import {
+  floorFromUnitCode,
+  saleAssessment,
+  type Assessment,
+} from "./assessment";
+import { valueUnit } from "./estimate";
 import {
   FOREST_PARAMS,
   forestValue,
@@ -22,7 +29,12 @@ import type { Point } from "./gbm";
 export const BACKTEST_METHODS = ["ensemble", "comparables", "forest"] as const;
 export type BacktestMethod = (typeof BACKTEST_METHODS)[number];
 
-export type BacktestSale = Sale & { point: Point };
+export type BacktestSale = Sale & {
+  point: Point;
+  // Set by backtestRows (D42).
+  assessment?: Assessment | null;
+  floor?: number | null;
+};
 
 // Sales the backtest values and learns from, as the script: capital-area
 // flats and houses with size, rooms and construction year. A sale flagged
@@ -41,7 +53,12 @@ export function backtestRows(sales: BacktestSale[]): BacktestSale[] {
         s.area > 0 &&
         s.price > 0,
     )
-    .map((s) => ({ ...s, usable: true }));
+    .map((s) => ({
+      ...s,
+      usable: true,
+      assessment: saleAssessment(s),
+      floor: floorFromUnitCode(s.unitCode),
+    }));
 }
 
 // The first days of the last `count` complete quarters before the quarter of
@@ -99,16 +116,19 @@ export function backtestQuarter(
       area: s.area,
       rooms: s.rooms!,
       built: s.built!,
+      assessment: s.assessment,
+      floor: s.floor,
     };
-    const c = estimate(known, subject, s.date, { timeIndex });
     const f = forestValue(forest.model, subject, s.point, timeIndex, s.date);
-    const e = blendEstimate(c, subject, {
+    const e = valueUnit(known, subject, s.date, {
       model: stored,
       timeIndex,
       point: s.point,
-      asOf: s.date,
     });
-    if (!c.available || !f || !e.available || !e.blend) continue;
+    const c = e.blend
+      ? { available: true as const, ...e.blend.comparables }
+      : null;
+    if (!c || !f || !e.available || !e.blend) continue;
     const actual = s.price;
     paired.push({
       type,

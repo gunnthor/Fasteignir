@@ -45,7 +45,10 @@ const TYPE: Record<string, string> = {
   house: "Sérbýli",
 };
 const MODEL: Record<string, string> = {
-  "ensemble-v2": "Samsett: sambærilegar sölur og slembiskógur, jafnt vægi",
+  "ensemble-v3":
+    "Samsett: slembiskógur með fasteignamati (90 %) og sambærilegar sölur leiðréttar með fasteignamati (10 %)",
+  "ensemble-v2":
+    "Samsett: sambærilegar sölur og slembiskógur, jafnt vægi (til D42)",
   "ensemble-v1":
     "Samsett: sambærilegar sölur og aukin ákvörðunartré, jafnt vægi (til D37)",
   "comparables-v1-index":
@@ -53,7 +56,8 @@ const MODEL: Record<string, string> = {
   "comparables-v1": "Sambærilegar sölur án vísitölu",
 };
 const TREE_KIND: Record<string, string> = {
-  "forest-v1": "Slembiskógur",
+  "forest-v2": "Slembiskógur, með og án fasteignamats",
+  "forest-v1": "Slembiskógur (til D42)",
   "gbm-v1": "Aukin tré (til D37)",
 };
 // scripts/evaluate-ml.ts report (D37), in the order shown.
@@ -335,11 +339,13 @@ export default async function ValuationModelsPage() {
     <>
       <h1>Verðmatslíkön</h1>
       <p>
-        Í notkun: <strong>{MODEL["ensemble-v2"]}</strong> (
-        <span className={styles.mono}>ensemble-v2</span>, D36, D37):
-        margfeldismeðaltal sambærilegra sala með vísitölu (24 mánaða
-        uppflettitími) og nýjasta þjálfaða slembiskógar. Án þjálfaðs líkans,
-        vísitölu eða fyrir póstnúmer sem líkanið þekkir ekki er notað{" "}
+        Í notkun: <strong>{MODEL["ensemble-v3"]}</strong> (
+        <span className={styles.mono}>ensemble-v3</span>, D36, D37, D42): vegið
+        margfeldismeðaltal nýjasta þjálfaða slembiskógar og sambærilegra sala
+        með vísitölu (24 mánaða uppflettitími). Þegar fasteignamat eignarinnar
+        er þekkt metur skógur sem les það og hæð eignarinnar, og sambærilegar
+        sölur eru færðar til eftir fasteignamati. Án þjálfaðs líkans, vísitölu
+        eða fyrir póstnúmer sem líkanið þekkir ekki er notað{" "}
         <span className={styles.mono}>comparables-v1-index</span> eitt sér. Ný
         líkön eru aðeins tekin upp ef þau reynast betur í afturvirkri prófun
         yfir tíma (MASTER_PROMPT §8.3). Aðferðinni er lýst í
@@ -610,38 +616,69 @@ export default async function ValuationModelsPage() {
           </tbody>
         </table>
       </div>
-      <h3>Trjálíkön og samsett mat (í notkun frá D36, slembiskógur frá D37)</h3>
+      <h3>
+        Trjálíkön og samsett mat (í notkun frá D36, slembiskógur frá D37,
+        fasteignamat frá D42)
+      </h3>
       <p data-testid="gbm-evaluation">
         Sama prófun og að ofan (8 ársfjórðungar, {num(ensembleEval.paired.n)}{" "}
         sölur sem öll líkönin meta), með sama kóða og vefurinn notar (
         <span className={styles.mono}>lib/valuation/forest.ts</span>,{" "}
-        <span className={styles.mono}>gbm.ts</span>,{" "}
+        <span className={styles.mono}>assessment.ts</span>,{" "}
         <span className={styles.mono}>blend.ts</span>). Trén læra log
         fermetraverðs leiðrétt með vísitölu af stærð, herbergjum, byggingarári,
-        tegund, hnitum og meðalverði póstnúmersins. Aukin tré (D35, D36): fjöldi
-        trjáa valinn á síðustu 6 mánuðum hvers þjálfunartímabils. Slembiskógur
-        (D37): 100 djúp tré á endurúrtökum, að minnsta kosti 5 sölur í laufi.
-        Samsett mat er margfeldismeðaltal trjánna og sambærilegra sala. Keyrt{" "}
+        tegund, hnitum og meðalverði póstnúmersins. Slembiskógur (D37): 100 djúp
+        tré á endurúrtökum, að minnsta kosti 5 sölur í laufi. Með fasteignamati
+        (D42): annar skógur lærir frávik sölu frá því sem fasteignamatið segir,
+        með matinu og hæð sem viðbótarbreytum; sambærilegar sölur eru færðar til
+        eftir fasteignamati (vægi{" "}
+        {numberIS(ensembleEval.params.comparableAssessmentWeight, 2)}). Samsett
+        mat: vegið margfeldismeðaltal, sambærilegar sölur{" "}
+        {numberIS(ensembleEval.params.comparablesWeight * 100, 0)} %. Keyrt{" "}
         {dateTime(ensembleEval.generatedAt)}.
       </p>
       <MetricsTable
         first="Líkan"
         rows={[
-          ["Sambærilegar sölur", ensembleEval.paired.baseline],
-          ["Aukin ákvörðunartré", ensembleEval.paired.gbm],
-          ["Slembiskógur", ensembleEval.paired.forest],
-          ["Samsett með auknum trjám (D36)", ensembleEval.paired.ensemble_gbm],
-          ["Samsett með slembiskógi (í notkun)", ensembleEval.paired.ensemble],
+          ["Sambærilegar sölur (D9)", ensembleEval.paired.baseline],
+          [
+            "Sambærilegar sölur með fasteignamati (í notkun)",
+            ensembleEval.paired.comparables,
+          ],
+          [
+            "Slembiskógur án fasteignamats (D37)",
+            ensembleEval.paired.forest_v1,
+          ],
+          [
+            "Slembiskógur með fasteignamati (í notkun)",
+            ensembleEval.paired.forest,
+          ],
+          ["Samsett, jafnt vægi (D37–D41)", ensembleEval.paired.ensemble_v2],
+          [
+            "Samsett án fasteignamats (í notkun þegar það er óþekkt)",
+            ensembleEval.paired.ensemble_plain,
+          ],
+          ["Samsett (í notkun)", ensembleEval.paired.ensemble],
         ]}
+      />
+      <MetricsTable
+        first="Vægi sambærilegra sala í samsettu mati"
+        rows={Object.entries(ensembleEval.weights).map(
+          ([w, m]): [string, Metrics] => [
+            `${numberIS(Number(w) * 100, 0)} %`,
+            m,
+          ],
+        )}
       />
       <MetricsTable
         first="Tegund og líkan"
         rows={Object.entries(ensembleEval.byType).flatMap(
           ([type, m]) =>
             [
-              [`${TYPE[type] ?? type}: sambærilegar sölur`, m.baseline],
-              [`${TYPE[type] ?? type}: aukin tré`, m.gbm],
+              [`${TYPE[type] ?? type}: sambærilegar sölur`, m.comparables],
+              [`${TYPE[type] ?? type}: slembiskógur án mats`, m.forest_v1],
               [`${TYPE[type] ?? type}: slembiskógur`, m.forest],
+              [`${TYPE[type] ?? type}: samsett, jafnt (D37)`, m.ensemble_v2],
               [`${TYPE[type] ?? type}: samsett (í notkun)`, m.ensemble],
             ] as [string, Metrics][],
         )}

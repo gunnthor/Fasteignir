@@ -1,6 +1,7 @@
 // Valuation history from the database (migration 0013, D20): the same
 // estimate as /verdmat (comparables, lib/analytics.ts, blended with the
-// newest trained tree model when there is one, D36), run by
+// newest trained tree model when there is one, D36; with the unit's current
+// fasteignamat and floor since D42, lib/valuation/estimate.ts), run by
 // the worker for units someone has a reason to look at — advertised now,
 // in Mínar eignir, or watched — and stored when it changes.
 //
@@ -8,9 +9,13 @@
 // kaupskra job loaded), cleaned by the same rules as the file snapshot
 // (lib/sale-cleaning.ts). Asking prices are never an input.
 import type pg from "pg";
-import { estimate, type Estimate, type TimeIndex } from "../analytics";
+import type { Estimate, TimeIndex } from "../analytics";
 import type { Queryable } from "../db/pool";
-import { blendEstimate, MODEL_ENSEMBLE } from "./blend";
+import { floorFromUnitCode, type Assessment } from "./assessment";
+import { currentAssessments, registerAssessmentYear } from "./assessment-db";
+import { MODEL_ENSEMBLE } from "./blend";
+import { valueUnit } from "./estimate";
+import { refreshListingValuations } from "./listing-valuations";
 import { latestModel, type StoredModel } from "./model-store";
 import type { Job, JobContext } from "../etl/runner";
 import { postcodeScope } from "../etl/scope";
@@ -32,6 +37,9 @@ export type Subject = {
   area: number;
   rooms: number;
   built: number;
+  // D42: the current fasteignamat (with its year) and the floor, when known.
+  assessment?: Assessment | null;
+  floor?: number | null;
 };
 
 export type UnitRow = {
@@ -47,12 +55,17 @@ export type UnitRow = {
   // The staðfang's point (Staðfangaskrá), for the tree model.
   lon?: number | null;
   lat?: number | null;
+  // Current fasteignamat (kr.) and FEPILOG, for the forest (D42).
+  assessment_isk?: string | number | null;
+  fepilog?: string | null;
 };
 
 // Register characteristics to an estimate subject, or the reason there is none.
 export function subjectFor(
   u: UnitRow,
   thisYear: number,
+  // The assessment year of the register's current values (D42).
+  assessmentYear?: number,
 ): { subject: Subject } | { reason: string } {
   const area = u.area_m2 === null ? null : Number(u.area_m2);
   if (u.bundle_only)
@@ -67,6 +80,7 @@ export function subjectFor(
     return { reason: "Herbergjafjölda vantar í skrá" };
   if (!u.built_year || u.built_year < 1000 || u.built_year > thisYear)
     return { reason: "Byggingarár vantar í skrá" };
+  const fm = u.assessment_isk == null ? null : Number(u.assessment_isk);
   return {
     subject: {
       fastnum: u.fastnum,
@@ -75,6 +89,11 @@ export function subjectFor(
       area,
       rooms: u.rooms,
       built: u.built_year,
+      assessment:
+        fm && fm > 0 && assessmentYear
+          ? { value: fm, year: assessmentYear }
+          : null,
+      floor: floorFromUnitCode(u.fepilog),
     },
   };
 }
@@ -145,9 +164,11 @@ export async function unitRows(db: Queryable, fastnums: string[]) {
        CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.rooms ELSE single.rooms END AS rooms,
        coalesce(u.built_year, b.built_year) AS built_year,
        (src.property_count > 1 AND single.area_m2 IS NULL) AS bundle_only,
-       ST_X(a.geom) AS lon, ST_Y(a.geom) AS lat
+       ST_X(a.geom) AS lon, ST_Y(a.geom) AS lat, u.fepilog, pa.value_isk AS assessment_isk
      FROM core.property_units u
      LEFT JOIN core.addresses a ON a.heinum = u.heinum
+     LEFT JOIN core.property_assessments pa
+       ON pa.fastnum = u.fastnum AND pa.kind = 'fasteignamat' AND pa.ended_batch_id IS NULL
      LEFT JOIN core.buildings b ON b.building_id = u.building_id
      -- Size and rooms from a bundle contract describe the whole contract:
      -- use the unit's latest single-unit contract instead, if any.
@@ -229,6 +250,9 @@ export async function refreshValuations(
     sales?: Sale[];
     // Undefined: the newest stored model; null: comparables alone.
     model?: StoredModel | null;
+    // Also value advertisements without a matched unit (D43); the job does
+    // unless it was given an explicit list of units.
+    listings?: boolean;
   } = {},
 ) {
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
@@ -240,118 +264,142 @@ export async function refreshValuations(
     kept: 0,
     unchanged: 0,
     blended: 0,
+    assessed: 0,
+    listings: null as Awaited<
+      ReturnType<typeof refreshListingValuations>
+    > | null,
   };
-  if (!units.length) return counts;
+  if (!units.length && !opts.listings) return counts;
   const sales = opts.sales ?? (await loadSales(ctx.db, today));
   const index = await timeIndexes(ctx.db);
   const trees =
     opts.model === undefined ? await latestModel(ctx.db) : opts.model;
-  const prev = await ctx.db.query<
-    Previous & { fastnum: string; model: string }
-  >(
-    `SELECT DISTINCT ON (fastnum, model) fastnum, model, valued_on::text, available, central::float8 AS central
+  const assessmentYear = await registerAssessmentYear(ctx.db, today);
+  // Units first: an advertisement of a unit without an estimate then gets
+  // one from its own facts the same day (D43).
+  const valueUnits = async () => {
+    const prev = await ctx.db.query<
+      Previous & { fastnum: string; model: string }
+    >(
+      `SELECT DISTINCT ON (fastnum, model) fastnum, model, valued_on::text, available, central::float8 AS central
      FROM analytics.property_valuations WHERE fastnum = ANY($1::text[])
      ORDER BY fastnum, model, valued_on DESC`,
-    [units.map((u) => u.fastnum)],
-  );
-  const previous = new Map(
-    prev.rows.map((p) => [`${p.fastnum}|${p.model}`, p]),
-  );
-  const thisYear = Number(today.slice(0, 4));
-  const rows: unknown[][] = [];
-  for (const u of units) {
-    ctx.throwIfAborted();
-    const s = subjectFor(u, thisYear);
-    let result: Stored, model: string, inputs: Record<string, unknown>;
-    if ("reason" in s) {
-      model = MODEL;
-      inputs = { postcode: u.postcode, type: u.property_type };
-      result = {
-        available: false,
-        central: null,
-        low: null,
-        high: null,
-        ppm: null,
-        comparables: 0,
-        effective: null,
-        confidence: null,
-        reason: s.reason,
-      };
-    } else {
-      const timeIndex = index[s.subject.type];
-      const { fastnum, ...subject } = s.subject;
-      const e = blendEstimate(
-        estimate(sales, { ...subject, propertyId: fastnum }, today, {
-          timeIndex,
-        }),
-        subject,
-        {
-          model: trees,
-          timeIndex,
-          point:
-            u.lon != null && u.lat != null
-              ? { lon: Number(u.lon), lat: Number(u.lat) }
-              : null,
-          asOf: today,
-        },
-      );
-      model = e.blend ? MODEL_ENSEMBLE : timeIndex ? MODEL_INDEXED : MODEL;
-      inputs = e.blend
-        ? {
-            ...subject,
-            model_id: e.blend.modelId,
-            // Both parts with their bands, shown beside the combination
-            // on /eign and followed up against sales (D38).
-            comparables: Math.round(e.blend.comparables.central),
-            comparables_low: Math.round(e.blend.comparables.low),
-            comparables_high: Math.round(e.blend.comparables.high),
-            trees: Math.round(e.blend.trees.central),
-            trees_low: Math.round(e.blend.trees.low),
-            trees_high: Math.round(e.blend.trees.high),
-          }
-        : subject;
-      if (e.blend) counts.blended++;
-      result = stored(e);
-    }
-    if (result.available) counts.available++;
-    else counts.unavailable++;
-    if (!keepRow(previous.get(`${u.fastnum}|${model}`), result, today)) {
-      counts.unchanged++;
-      continue;
-    }
-    counts.kept++;
-    rows.push([
-      u.fastnum,
-      today,
-      model,
-      result.available,
-      result.central,
-      result.low,
-      result.high,
-      result.ppm,
-      result.comparables,
-      result.effective,
-      result.confidence,
-      JSON.stringify(inputs),
-      result.reason,
-      ctx.runId || null,
-    ]);
-  }
-  if (ctx.dryRun || !rows.length) return counts;
-  const client = await ctx.db.connect();
-  try {
-    await client.query("BEGIN");
-    // A same-day rerun replaces the day's row even if the model changed
-    // (e.g. the index arrived), so a day never has two estimates.
-    await client.query(
-      "DELETE FROM analytics.property_valuations WHERE valued_on = $1 AND fastnum = ANY($2::text[])",
-      [today, rows.map((r) => r[0])],
+      [units.map((u) => u.fastnum)],
     );
-    for (let i = 0; i < rows.length; i += 1000) {
-      const chunk = rows.slice(i, i + 1000);
-      const col = (k: number) => chunk.map((r) => r[k]);
+    const previous = new Map(
+      prev.rows.map((p) => [`${p.fastnum}|${p.model}`, p]),
+    );
+    const thisYear = Number(today.slice(0, 4));
+    // The values the register replaced lately (used just after 31 December).
+    const assessed = await currentAssessments(
+      ctx.db,
+      units.map((u) => u.fastnum),
+      assessmentYear,
+    );
+    const rows: unknown[][] = [];
+    for (const u of units) {
+      ctx.throwIfAborted();
+      const s = subjectFor(u, thisYear, assessmentYear);
+      let result: Stored, model: string, inputs: Record<string, unknown>;
+      if ("reason" in s) {
+        model = MODEL;
+        inputs = { postcode: u.postcode, type: u.property_type };
+        result = {
+          available: false,
+          central: null,
+          low: null,
+          high: null,
+          ppm: null,
+          comparables: 0,
+          effective: null,
+          confidence: null,
+          reason: s.reason,
+        };
+      } else {
+        const timeIndex = index[s.subject.type];
+        const { fastnum, assessment, floor, ...subject } = s.subject;
+        const e = valueUnit(
+          sales,
+          {
+            ...subject,
+            propertyId: fastnum,
+            assessment,
+            previousAssessment: assessed.get(fastnum)?.previousAssessment,
+            floor,
+          },
+          today,
+          {
+            model: trees,
+            timeIndex,
+            point:
+              u.lon != null && u.lat != null
+                ? { lon: Number(u.lon), lat: Number(u.lat) }
+                : null,
+          },
+        );
+        model = e.blend ? MODEL_ENSEMBLE : timeIndex ? MODEL_INDEXED : MODEL;
+        inputs = e.blend
+          ? {
+              ...subject,
+              assessment: assessment?.value ?? null,
+              assessment_year: assessment?.year ?? null,
+              floor: floor ?? null,
+              assessed: e.blend.assessed,
+              weight: e.blend.weight,
+              model_id: e.blend.modelId,
+              // Both parts with their bands, shown beside the combination
+              // on /eign and followed up against sales (D38).
+              comparables: Math.round(e.blend.comparables.central),
+              comparables_low: Math.round(e.blend.comparables.low),
+              comparables_high: Math.round(e.blend.comparables.high),
+              trees: Math.round(e.blend.trees.central),
+              trees_low: Math.round(e.blend.trees.low),
+              trees_high: Math.round(e.blend.trees.high),
+            }
+          : subject;
+        if (e.blend) counts.blended++;
+        if (e.blend?.assessed) counts.assessed++;
+        result = stored(e);
+      }
+      if (result.available) counts.available++;
+      else counts.unavailable++;
+      if (!keepRow(previous.get(`${u.fastnum}|${model}`), result, today)) {
+        counts.unchanged++;
+        continue;
+      }
+      counts.kept++;
+      rows.push([
+        u.fastnum,
+        today,
+        model,
+        result.available,
+        result.central,
+        result.low,
+        result.high,
+        result.ppm,
+        result.comparables,
+        result.effective,
+        result.confidence,
+        JSON.stringify(inputs),
+        result.reason,
+        ctx.runId || null,
+      ]);
+    }
+    if (ctx.dryRun || !rows.length) return;
+    const client = await ctx.db.connect();
+    try {
+      await client.query("BEGIN");
+      // A same-day rerun replaces the day's row even if the model changed
+      // (e.g. the index arrived), so a day never has two estimates.
       await client.query(
-        `INSERT INTO analytics.property_valuations (fastnum, valued_on, model, available, central, low, high, ppm,
+        "DELETE FROM analytics.property_valuations WHERE valued_on = $1 AND fastnum = ANY($2::text[])",
+        [today, rows.map((r) => r[0])],
+      );
+      for (let i = 0; i < rows.length; i += 1000) {
+        const chunk = rows.slice(i, i + 1000);
+        const col = (k: number) => chunk.map((r) => r[k]);
+        await client.query(
+          `INSERT INTO analytics.property_valuations (fastnum, valued_on, model, available, central, low, high, ppm,
            comparables, effective, confidence, inputs, reason, run_id)
          SELECT * FROM unnest($1::text[], $2::date[], $3::text[], $4::boolean[], $5::bigint[], $6::bigint[], $7::bigint[],
            $8::bigint[], $9::int[], $10::numeric[], $11::text[], $12::jsonb[], $13::text[], $14::bigint[])
@@ -359,23 +407,33 @@ export async function refreshValuations(
            low = excluded.low, high = excluded.high, ppm = excluded.ppm, comparables = excluded.comparables,
            effective = excluded.effective, confidence = excluded.confidence, inputs = excluded.inputs,
            reason = excluded.reason, run_id = excluded.run_id, created_at = now()`,
-        Array.from({ length: 14 }, (_, k) => col(k)),
-      );
+          Array.from({ length: 14 }, (_, k) => col(k)),
+        );
+      }
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      client.release();
     }
-    await client.query("COMMIT");
-  } catch (e) {
-    await client.query("ROLLBACK").catch(() => {});
-    throw e;
-  } finally {
-    client.release();
-  }
+  };
+  if (units.length) await valueUnits();
+  if (opts.listings)
+    counts.listings = await refreshListingValuations(ctx, {
+      today,
+      sales,
+      index,
+      model: trees,
+      assessmentYear,
+    });
   return counts;
 }
 
 export const valuationsJob: Job = {
   name: "valuations_refresh",
   description:
-    "Verðmat: reiknar verðmat (sambærilegar sölur og verðlíkan) fyrir auglýstar, eigin og vaktaðar eignir úr kaupskrá og geymir breytingar í verðmatssögu.",
+    "Verðmat: reiknar verðmat (sambærilegar sölur og verðlíkan með fasteignamati) fyrir auglýstar, eigin og vaktaðar eignir úr kaupskrá og geymir breytingar í verðmatssögu; auglýsingar sem tengjast ekki skráðri eign eru metnar út frá auglýsingunni sjálfri.",
   frequency: "daily",
   runOrder: 45,
   async run(ctx) {
@@ -385,12 +443,12 @@ export const valuationsJob: Job = {
             .split(",")
             .filter((f) => /^\d{7}$/u.test(f))
         : undefined;
-    const counts = await refreshValuations(ctx, { only });
-    ctx.counts.extracted = counts.units;
+    const counts = await refreshValuations(ctx, { only, listings: !only });
+    ctx.counts.extracted = counts.units + (counts.listings?.listings ?? 0);
     ctx.counts.inserted = counts.kept;
     ctx.counts.unchanged = counts.unchanged;
     ctx.summary.valuations = counts;
-    if (!counts.units)
+    if (!counts.units && !counts.listings?.listings)
       return { status: "skipped", message: "Engar eignir til að verðmeta" };
   },
 };

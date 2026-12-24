@@ -44,6 +44,12 @@ export type AdView = {
     low: number | null;
     high: number | null;
     on: string;
+    // "listing": from the advertisement's own facts (D43).
+    basis: "unit" | "listing";
+    // No construction year given: valued as a new building (D43).
+    builtAssumed: boolean;
+    // The page's fasteignamat went into it.
+    assessed: boolean;
   } | null;
   photos: AdPhoto[];
   details: {
@@ -103,13 +109,21 @@ export async function loadAd(
     `SELECT at, event FROM core.listing_status_history WHERE listing_id = $1 ORDER BY at, event_id`,
     [listingId],
   );
-  const estimate = x.fastnum
-    ? await db.query(
-        `SELECT central, low, high, valued_on::text AS on FROM analytics.property_valuations
-         WHERE fastnum = $1 AND available ORDER BY valued_on DESC, model DESC LIMIT 1`,
-        [x.fastnum],
-      )
-    : { rows: [] as Record<string, unknown>[] };
+  // The unit's estimate, else the one from the advertisement's own facts
+  // (D43: unmatched, or the unit has none).
+  const estimate = await db.query(
+    `(SELECT central, low, high, valued_on::text AS on, 'unit' AS basis, false AS built_assumed,
+        coalesce((inputs->>'assessed')::boolean, false) AS assessed, 1 AS pref
+      FROM analytics.property_valuations
+      WHERE $2::text IS NOT NULL AND fastnum = $2 AND available ORDER BY valued_on DESC, model DESC LIMIT 1)
+     UNION ALL
+     (SELECT central, low, high, valued_on::text AS on, 'listing' AS basis,
+        coalesce((inputs->>'built_assumed')::boolean, false) AS built_assumed,
+        coalesce((inputs->>'assessed')::boolean, false) AS assessed, 2 AS pref
+      FROM analytics.listing_valuations WHERE listing_id = $1 AND available)
+     ORDER BY pref LIMIT 1`,
+    [listingId, x.fastnum ?? null],
+  );
   const works = await renovationSummaries(db, [listingId]);
   const others = await db.query(
     `SELECT listing_id, agency, status, current_price FROM core.listings
@@ -161,6 +175,9 @@ export async function loadAd(
           low: n(e.low),
           high: n(e.high),
           on: String(e.on),
+          basis: e.basis === "listing" ? "listing" : "unit",
+          builtAssumed: Boolean(e.built_assumed),
+          assessed: Boolean(e.assessed),
         }
       : null,
     photos,

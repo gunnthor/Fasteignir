@@ -194,9 +194,12 @@ export function Comparables({
   result,
   subject,
   initialExcluded,
+  fasteignamat,
 }: {
   result: Available;
   subject: Subject;
+  // A fasteignamat the user typed (D42), sent again with the rerun.
+  fasteignamat?: number;
   // Saved on Mínar eignir and passed in the /verdmat URL (D40); rerun at
   // once so the page opens with the user's own estimate beside the original.
   initialExcluded?: string[];
@@ -235,6 +238,7 @@ export function Comparables({
       exclude: [...excluded].join(","),
     });
     if (subject.propertyId) p.set("propertyId", subject.propertyId);
+    if (fasteignamat) p.set("fasteignamat", String(fasteignamat));
     try {
       const r = await fetch(`/api/estimate?${p}`),
         d = await r.json();
@@ -263,6 +267,8 @@ export function Comparables({
         nýleg salan er (100% = fullkomin samsvörun). Ein sala er notuð á hverja
         eign. Þekkirðu sölu sem á ekki við (t.d. óvenjulegt ástand eða tengda
         aðila)? Hakaðu við „Útiloka“ og reiknaðu aftur.
+        {result.assessmentAdjusted &&
+          " Fermetraverð hverrar sölu er fært til eftir því hvernig fasteignamat hennar ber sig saman við fasteignamat eignarinnar; sjá hverja sölu."}
       </p>
       <ol className="comparable-list">
         {list.map((c) => {
@@ -309,6 +315,14 @@ export function Comparables({
                       </li>
                     ))}
                   </ul>
+                  {c.assessed !== undefined &&
+                    Math.abs(c.assessed - 1) >= 0.005 && (
+                      <p className="micro" data-testid="comparable-assessed">
+                        Fært til um {percent((c.assessed - 1) * 100)} vegna
+                        fasteignamats: {ppm(c.sale.ppm * c.factor * c.assessed)}{" "}
+                        í samanburðinum.
+                      </p>
+                    )}
                   <p className="micro">
                     Byggt {year(c.sale.built)} · {c.sale.postcode}{" "}
                     {c.sale.municipalityName} · Færsla {c.sale.id}
@@ -437,10 +451,12 @@ export function Sensitivity({
   result,
   subject,
   scenarios,
+  fasteignamat,
 }: {
   result: Available;
   subject: Subject;
   scenarios: Scenario[];
+  fasteignamat?: number;
 }) {
   const initial = {
     area: String(subject.area),
@@ -465,6 +481,7 @@ export function Sensitivity({
       ...form,
     });
     if (subject.propertyId) p.set("propertyId", subject.propertyId);
+    if (fasteignamat) p.set("fasteignamat", String(fasteignamat));
     try {
       const r = await fetch(`/api/estimate?${p}`),
         d = await r.json();

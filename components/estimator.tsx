@@ -23,6 +23,12 @@ type Result = Estimate & {
   backtest: Backtest;
   // Comparables blended with the trained trees (D36); null when alone.
   blend?: Blend | null;
+  // The fasteignamat the estimate used (D42) and where it came from.
+  assessmentUsed?: {
+    value: number;
+    year: number;
+    source: "register" | "entered";
+  } | null;
 };
 // One decimal always, so the column lines up (numberIS drops a ",0").
 const oneDecimal = (n: number) => {
@@ -36,6 +42,7 @@ const METHODS = [
   ["comparables", "Sambærilegar sölur"],
   ["forest", "Verðlíkan (slembiskógur)"],
 ] as const;
+const pctOf = (w: number) => `${numberIS(w * 100, 0)}%`;
 
 // The combined estimate and its two parts side by side, each with how it
 // did in the backtest (D38).
@@ -166,6 +173,11 @@ export function Estimator() {
     // A property opened by fastanúmer from another page is unambiguous, so
     // its estimate runs at once instead of waiting for a second click.
     [autoRun, setAutoRun] = useState(false);
+  // A fasteignamat the user typed, sent again with reruns (D42).
+  const entered =
+    result?.assessmentUsed?.source === "entered"
+      ? result.assessmentUsed.value
+      : undefined;
   useEffect(() => {
     if (!autoRun || !property) return;
     setAutoRun(false);
@@ -186,6 +198,7 @@ export function Estimator() {
       new FormData(e.currentTarget) as unknown as Record<string, string>,
     );
     if (!p.get("propertyId")) p.delete("propertyId");
+    if (!p.get("fasteignamat")?.trim()) p.delete("fasteignamat");
     p.set("sensitivity", "1");
     try {
       const r = await fetch(`/api/estimate?${p}`);
@@ -336,13 +349,27 @@ export function Estimator() {
               />
             </label>
           </div>
+          <label>
+            Fasteignamat í kr. (valfrjálst)
+            <input
+              name="fasteignamat"
+              inputMode="numeric"
+              pattern="[0-9. ]{7,15}"
+              placeholder={
+                property ? "Lesið úr fasteignaskrá" : "t.d. 64.350.000"
+              }
+              disabled={Boolean(property)}
+              data-testid="assessment-input"
+            />
+          </label>
           <button className="primary-button" disabled={loading}>
             {loading ? "Finn sambærilegar sölur…" : "Skoða verðbil"}
             <ArrowRight size={17} />
           </button>
           <p className="micro">
-            Notar sama póstnúmer og eignartegund. Nákvæmt heimilisfang og ástand
-            eignar eru ekki metin.
+            Notar sama póstnúmer og eignartegund. Fasteignamat bætir matið
+            mikið; þegar eign er valin er það lesið úr fasteignaskrá. Ástand
+            eignar er ekki metið umfram það sem fasteignamatið nær.
           </p>
         </form>
         <div aria-live="polite">
@@ -393,21 +420,38 @@ export function Estimator() {
                       tested={result.backtest.methods}
                     />
                     <p className="notice">
-                      Miðpunkturinn er margfeldismeðaltal tveggja aðferða með
-                      jöfnu vægi: vegins miðgildis sambærilegra sala og
-                      verðlíkans (slembiskógur ákvörðunartrjáa) sem lært hefur
-                      af öllum sölum síðustu fimm ára á höfuðborgarsvæðinu.
-                      Bilið er meðaltal bila beggja á sama hátt. Það er ekki
-                      staðfest öryggisbil eða formlegt fasteignamat.
+                      Miðpunkturinn er vegið margfeldismeðaltal tveggja aðferða:
+                      verðlíkans (slembiskógur ákvörðunartrjáa sem lært hefur af
+                      öllum sölum síðustu fimm ára á höfuðborgarsvæðinu),{" "}
+                      {pctOf(1 - result.blend.weight)} vægi, og vegins miðgildis
+                      sambærilegra sala, {pctOf(result.blend.weight)} vægi.
+                      Bilið er reiknað á sama hátt. Það er ekki staðfest
+                      öryggisbil.
                     </p>
+                    {result.assessmentUsed && (
+                      <p className="micro" data-testid="assessment-used">
+                        Fasteignamat {result.assessmentUsed.year}:{" "}
+                        {money(result.assessmentUsed.value)}
+                        {result.assessmentUsed.source === "register"
+                          ? " (úr fasteignaskrá)"
+                          : " (eins og þú slóst það inn)"}
+                        .{" "}
+                        {result.blend.assessed
+                          ? "Verðlíkanið les það og sambærilegar sölur eru færðar til eftir því hvernig fasteignamat þeirra ber sig saman við þitt."
+                          : "Líkanið gat ekki nýtt það og metur án þess."}
+                      </p>
+                    )}
                     <p className="micro">
-                      Líkanið sér stærð, herbergi, byggingarár, tegund og
-                      staðsetningu, ekki ástand eða nýlegar framkvæmdir; það var
-                      þjálfað {date(result.blend.trainedOn)}. Í sögulegri prófun
-                      var verðlíkanið eitt með minnsta skekkju og samsetta matið
-                      nákvæmara en sambærilegar sölur einar. Samsetta matið er
-                      notað því það byggir líka beint á sölum í kring og bil
-                      þess nær raunverði oftar. Við berum aðferðirnar áfram
+                      Líkanið sér stærð, herbergi, byggingarár, tegund,
+                      staðsetningu og, þegar þau eru þekkt, fasteignamat og hæð;
+                      fasteignamatið ber með sér margt sem kaupskráin segir ekki
+                      (staðsetningu í húsi, gæði, bílskúr og geymslur). Það sér
+                      ekki ástand eða nýlegar framkvæmdir umfram það sem
+                      fasteignamatið nær. Þjálfað {date(result.blend.trainedOn)}
+                      . Í sögulegri prófun var verðlíkanið með minnsta skekkju
+                      og lítið vægi sambærilegra sala kostaði nær ekkert; það
+                      heldur matinu tengdu raunverulegum sölum í kring og
+                      útilokanir þínar hafa áhrif. Við berum aðferðirnar áfram
                       saman á nýjum sölum.
                     </p>
                   </>
@@ -439,12 +483,14 @@ export function Estimator() {
                         result={result}
                         subject={subject}
                         scenarios={result.scenarios}
+                        fasteignamat={entered}
                       />
                     )}
                     <Comparables
                       key={`c${JSON.stringify(subject)}`}
                       result={result}
                       subject={subject}
+                      fasteignamat={entered}
                       initialExcluded={
                         saved && saved.propertyId === subject.propertyId
                           ? saved.exclude
@@ -517,14 +563,19 @@ export function Estimator() {
                   og byggingarár ráða samanburðinum.
                 </li>
                 <li>
+                  Verðlíkan sem lært hefur af öllum sölum síðustu fimm ára metur
+                  eignina líka, og les fasteignamat hennar og hæð þegar þau eru
+                  þekkt.
+                </li>
+                <li>
                   Þú færð verðbil og sérð hverja sölu sem liggur að baki. Þegar
                   gögnin eru veik segjum við það.
                 </li>
               </ol>
               <p className="notice">
-                Þetta er fyrsta samanburðarlíkan, enn án staðfestrar
-                skekkjumælingar. Það þekkir ekki ástand, útsýni, hæð eða
-                bílastæði eignarinnar.
+                Matið er prófað á sölum sem það sá ekki: helmingur matanna var
+                innan um 4,4% frá söluverði. Það þekkir ekki ástand, útsýni eða
+                bílastæði umfram það sem fasteignamatið nær.
               </p>
               <Link href="/um-gognin" className="text-button">
                 Skoða aðferðafræðina <ArrowUpRight size={15} />

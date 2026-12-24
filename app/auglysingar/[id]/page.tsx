@@ -85,6 +85,16 @@ function Facts({ ad }: { ad: AdView }) {
             ? `ásett ${percent((100 * (ad.price - ad.estimate.central)) / ad.estimate.central)} miðað við mat`
             : `reiknað ${date(ad.estimate.on)}`}
         </small>
+        {ad.estimate.basis === "listing" && (
+          <small data-testid="estimate-from-ad">
+            metið út frá auglýsingunni (stærð, herbergi,{" "}
+            {ad.estimate.builtAssumed
+              ? "sem nýbygging, því byggingarár vantar"
+              : "byggingarár"}
+            {ad.estimate.assessed ? ", fasteignamat" : ""}), því hún tengist
+            ekki skráðri eign
+          </small>
+        )}
       </>,
     ]);
   rows.push([

@@ -6,7 +6,7 @@ import {
   comparableKey,
   estimate,
   parseExclude,
-  sensitivity,
+  sensitivityOf,
   weightParts,
   comparableWeight,
   shiftMonths,
@@ -108,7 +108,7 @@ test("a shorter lookback can make the estimate unavailable rather than extrapola
 });
 
 test("sensitivity reruns the same method with one change each and stays bounded", () => {
-  const s = sensitivity(rows, subject, asOf);
+  const s = sensitivityOf(rows, subject, asOf);
   assert.deepEqual(
     s.map((x) => x.key),
     [
@@ -133,7 +133,7 @@ test("sensitivity reruns the same method with one change each and stays bounded"
     e12 = estimate(rows, subject, asOf, { lookback: 12 });
   assert.equal(l12.central, e12.available ? e12.central : null);
   // A one-room subject has no "one room fewer" scenario; next year's build year is skipped.
-  const keys = sensitivity(
+  const keys = sensitivityOf(
     rows,
     { ...subject, rooms: 1, built: 2020 },
     asOf,

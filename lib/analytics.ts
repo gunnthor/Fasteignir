@@ -260,6 +260,8 @@ type Candidate = {
   parts: NonNullable<ReturnType<typeof weightParts>>;
   // Time-adjustment multiplier (1 without an index).
   factor?: number;
+  // Fasteignamat adjustment multiplier (1 without one; D42).
+  assessed?: number;
 };
 // Optional time adjustment: a monthly price index ("YYYY-MM" → value). A
 // comparable's price/m² is moved from its contract month to the latest index
@@ -285,7 +287,8 @@ export function timeFactor(
   if (!target || !base || saleDate.slice(0, 7) > known) return 1;
   return target / base;
 }
-const adjustedPpm = (c: Candidate) => c.sale.ppm * (c.factor ?? 1);
+const adjustedPpm = (c: Candidate) =>
+  c.sale.ppm * (c.factor ?? 1) * (c.assessed ?? 1);
 
 // Weighted median price/m² and 10th/90th percentile band for a candidate set.
 function summarize(candidates: Candidate[], area: number) {
@@ -338,12 +341,17 @@ export function estimate(
     lookback = DEFAULT_LOOKBACK,
     timeIndex,
     exclude,
+    assessmentFactor,
   }: {
     lookback?: number;
     timeIndex?: TimeIndex;
     // Comparables the user left out (comparableKey); every sale of such a
     // property is skipped, so an older sale cannot take its place.
     exclude?: ReadonlySet<string>;
+    // Moves a comparable's kr./m² by how the subject's fasteignamat compares
+    // with the comparable's (lib/valuation/assessment.ts
+    // assessmentAdjuster, D42); 1 when either is unknown.
+    assessmentFactor?: (s: Sale) => number;
   } = {},
 ) {
   // One latest eligible sale per property, preventing frequent resales from dominating.
@@ -366,6 +374,7 @@ export function estimate(
         weight,
         parts,
         factor: timeFactor(timeIndex, sale.date, asOf),
+        assessed: assessmentFactor ? assessmentFactor(sale) : 1,
       });
   }
   const candidates = [...byProperty.values()]
@@ -418,10 +427,12 @@ export function estimate(
         ? "moderate"
         : "low",
     timeAdjusted: Boolean(timeIndex),
+    assessmentAdjusted: Boolean(assessmentFactor),
     comparables: candidates.map((c) => ({
       sale: c.sale,
       weight: c.weight / total,
       factor: c.factor ?? 1,
+      assessed: c.assessed ?? 1,
       parts: {
         size: c.parts.size,
         room: c.parts.room,
@@ -471,16 +482,14 @@ export type ScenarioChange = Partial<
   Pick<Subject, "area" | "rooms" | "built">
 > & { lookback?: number };
 // Bounded what-if grid around one subject: each scenario reruns the unchanged
-// comparable method with one input changed. It shows how much the result
-// depends on inputs and window; it does not add accuracy.
+// method with one input changed. It shows how much the result depends on
+// inputs and window; it does not add accuracy. `run` makes one estimate
+// (the API: lib/valuation/estimate.ts valueUnit, as for the main one);
+// sensitivityOf below runs the comparables alone.
 export function sensitivity(
-  rows: Sale[],
   subject: Subject,
   asOf: string,
-  timeIndex?: TimeIndex,
-  // Applied to every scenario's estimate, as to the main one (the ensemble
-  // of lib/valuation/blend.ts, D36).
-  adjust: (e: Estimate, s: Subject) => Estimate = (e) => e,
+  run: (s: Subject, lookback?: number) => Estimate,
 ) {
   const year = Number(asOf.slice(0, 4)),
     round = (n: number) => Math.round(n * 10) / 10;
@@ -505,13 +514,7 @@ export function sensitivity(
   return scenarios.map(({ key, change }) => {
     const { lookback, ...rest } = change,
       changed = { ...subject, ...rest },
-      r = adjust(
-        estimate(rows, changed, asOf, {
-          lookback,
-          timeIndex,
-        }),
-        changed,
-      );
+      r = run(changed, lookback);
     return {
       key,
       change,
@@ -524,3 +527,14 @@ export function sensitivity(
     };
   });
 }
+
+// The comparables' own scenarios (no model).
+export const sensitivityOf = (
+  rows: Sale[],
+  subject: Subject,
+  asOf: string,
+  timeIndex?: TimeIndex,
+) =>
+  sensitivity(subject, asOf, (s, lookback) =>
+    estimate(rows, s, asOf, { lookback, timeIndex }),
+  );

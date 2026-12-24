@@ -1,18 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSnapshot } from "@/lib/server";
 import {
-  estimate,
   parseExclude,
   sensitivity,
   LOOKBACKS,
   DEFAULT_LOOKBACK,
+  type Estimate,
   type Subject,
 } from "@/lib/analytics";
 import backtest from "@/data/evaluation/comparables.json";
 import adjusted from "@/data/evaluation/time-adjustment.json";
 import blended from "@/data/evaluation/ensemble.json";
 import { timeIndexFor } from "@/lib/index-series";
-import { blendEstimate, pointFor } from "@/lib/valuation/blend";
+import type { Assessment } from "@/lib/valuation/assessment";
+import {
+  assessmentFor,
+  enteredAssessmentYear,
+} from "@/lib/valuation/assessment-db";
+import { unitFromSales, valueUnit } from "@/lib/valuation/estimate";
 import { currentModel } from "@/lib/valuation/model-store";
 const methodAccuracy = (a: {
   medianAbsolutePercentageError: number;
@@ -33,7 +38,12 @@ export async function GET(request: NextRequest) {
     rooms = Number(p.get("rooms")),
     built = Number(p.get("built")),
     lookback = p.get("lookback") ? Number(p.get("lookback")) : DEFAULT_LOOKBACK,
-    exclude = parseExclude(p.get("exclude"));
+    exclude = parseExclude(p.get("exclude")),
+    // Optional fasteignamat in krónur typed by the user (D42); the register's
+    // value is used when the property is known.
+    entered = p.get("fasteignamat")
+      ? Number(p.get("fasteignamat")!.replace(/[.\s]/gu, ""))
+      : null;
   if (exclude === null)
     return NextResponse.json(
       { error: "Ógildur listi yfir útilokaðar sölur." },
@@ -52,15 +62,28 @@ export async function GET(request: NextRequest) {
     !Number.isInteger(built) ||
     built < 1000 ||
     built > new Date().getUTCFullYear() ||
-    !(LOOKBACKS as readonly number[]).includes(lookback)
+    !(LOOKBACKS as readonly number[]).includes(lookback) ||
+    (entered !== null &&
+      !(Number.isInteger(entered) && entered >= 1e6 && entered <= 1e10))
   )
     return NextResponse.json(
-      { error: "Athugaðu póstnúmer, tegund, stærð, herbergi og byggingarár." },
+      {
+        error:
+          "Athugaðu póstnúmer, tegund, stærð, herbergi, byggingarár og fasteignamat.",
+      },
       { status: 400 },
     );
   try {
     const { rows } = await getSnapshot(),
       asOf = new Date().toISOString().slice(0, 10),
+      unit = unitFromSales(rows, propertyId),
+      registered = await assessmentFor(propertyId, asOf),
+      // The register's current value wins over a typed one for a known unit.
+      assessment: Assessment | null =
+        registered.assessment ??
+        (entered
+          ? { value: entered, year: await enteredAssessmentYear(asOf) }
+          : null),
       subject = {
         propertyId,
         postcode,
@@ -68,6 +91,9 @@ export async function GET(request: NextRequest) {
         area,
         rooms,
         built,
+        assessment,
+        previousAssessment: registered.previousAssessment,
+        floor: unit.floor,
       };
     // Index time adjustment was backtested at the default lookback only
     // (data/evaluation/time-adjustment.json); other lookbacks stay unadjusted.
@@ -76,21 +102,48 @@ export async function GET(request: NextRequest) {
         ? await timeIndexFor(subject.type)
         : undefined;
     // The ensemble with the trained trees (D36) where the time-adjusted
-    // estimate applies; the comparables alone otherwise.
+    // estimate applies; the comparables alone otherwise. The unit's
+    // fasteignamat and floor go to the forest and the comparables (D42).
     const model = timeIndex ? await currentModel() : null;
-    const point = model ? pointFor(rows, propertyId) : null;
-    const adjust = (e: ReturnType<typeof estimate>, s: Subject) =>
-      blendEstimate(e, s, { model, timeIndex, point, asOf });
-    const result = adjust(
-      estimate(rows, subject, asOf, { lookback, timeIndex, exclude }),
-      subject,
-    );
+    const point = model ? unit.point : null;
+    const result = valueUnit(rows, subject, asOf, {
+      model,
+      timeIndex,
+      point,
+      lookback,
+      exclude,
+    });
+    // Scenarios rerun the same estimate with one input changed (the index
+    // and model as before for every scenario).
+    const scenario = (s: Subject, scenarioLookback?: number): Estimate =>
+      valueUnit(rows, { ...subject, ...s }, asOf, {
+        model,
+        timeIndex,
+        point,
+        lookback: scenarioLookback,
+      });
+    // The backtest of the path this estimate took (D42): with the unit's
+    // fasteignamat, or without one (plain forest, unadjusted comparables).
+    const assessedPath = Boolean(result.blend?.assessed);
+    const methods = assessedPath
+      ? {
+          ensemble: blended.paired.ensemble,
+          comparables: blended.paired.comparables,
+          forest: blended.paired.forest,
+        }
+      : {
+          ensemble: blended.paired.ensemble_plain,
+          comparables: blended.paired.baseline,
+          forest: blended.paired.forest_v1,
+        };
+    const unpaired = assessedPath
+      ? blended.unpaired.ensemble
+      : blended.unpaired.ensemble_plain;
     const evidence = result.blend
       ? {
-          ...blended.unpaired.ensemble,
-          availability:
-            blended.unpaired.ensemble.estimated /
-            blended.unpaired.ensemble.tested,
+          ...methods.ensemble,
+          tested: unpaired.tested,
+          availability: unpaired.estimated / unpaired.tested,
         }
       : timeIndex
         ? {
@@ -105,9 +158,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         ...result,
+        assessmentUsed: assessment
+          ? {
+              ...assessment,
+              source: registered.assessment ? "register" : "entered",
+            }
+          : null,
         ...(p.get("sensitivity") === "1"
           ? {
-              scenarios: sensitivity(rows, subject, asOf, timeIndex, adjust),
+              scenarios: sensitivity(subject, asOf, scenario),
             }
           : {}),
         backtest: {
@@ -125,15 +184,15 @@ export async function GET(request: NextRequest) {
             ? {
                 baseline: {
                   medianAbsolutePercentageError:
-                    blended.paired.baseline.medianAbsolutePercentageError,
-                  within10Percent: blended.paired.baseline.within10Percent,
+                    methods.comparables.medianAbsolutePercentageError,
+                  within10Percent: methods.comparables.within10Percent,
                 },
                 // Each of the three estimates shown side by side (D38), on
                 // the same backtest sales.
                 methods: {
-                  ensemble: methodAccuracy(blended.paired.ensemble),
-                  comparables: methodAccuracy(blended.paired.baseline),
-                  forest: methodAccuracy(blended.paired.forest),
+                  ensemble: methodAccuracy(methods.ensemble),
+                  comparables: methodAccuracy(methods.comparables),
+                  forest: methodAccuracy(methods.forest),
                 },
               }
             : {}),

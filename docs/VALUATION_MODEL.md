@@ -1,5 +1,10 @@
 # Valuation model
 
+Since D42 (2026-12-24) the estimate reads the unit's fasteignamat and floor
+and is 90 % forest, 10 % comparables (section "Fasteignamat and floor"
+below; median error 4,43 % against 4,96 % before). Since D43 advertisements
+without a registered unit are valued from their own facts.
+
 Since D36 (2026-12-22) the estimate the site shows is an ensemble: the
 transparent comparable-sales method in `lib/analytics.ts` (`estimate`) and
 trained trees, combined by geometric mean in `lib/valuation/blend.ts`
@@ -210,3 +215,34 @@ switch to the forest if it keeps doing better.
 - /kerfisstjorn/verdmat "Samanburður aðferða" shows the table per quarter
   (all sales, and flats and houses), the last four quarters' tally and a
   button to run the job.
+
+## Fasteignamat and floor (D42)
+
+- Input: the unit's current fasteignamat (register; or typed on /verdmat;
+  or an advertisement's page, D43) with its assessment year, and its floor
+  (FEPILOG digits 3–4, or a flat number such as "0402"). Training sales carry
+  the fasteignamat in effect at their registration and the floor of their
+  FEPILOG. lib/valuation/assessment.ts places a value on the sales' scale:
+  x = log(fasteignamat / m²) − L[type][year].
+- `forest-v2` (lib/valuation/forest.ts): the D37 forest and an assessed
+  forest trained on y − x with x and the floor as extra features (floor
+  hidden in 10 % of training rows). A unit whose assessment can be placed is
+  valued by the assessed forest; otherwise by the first. Bands per property
+  type from each forest's held-out residuals.
+- Comparables: kr./m² × exp(0,75 · (x_subject − x_comparable)).
+- `ensemble-v3` (blend.ts): weighted geometric mean, comparables 10 %.
+- Evidence (scripts/evaluate-ensemble.ts, data/evaluation/ensemble.json, 8
+  quarters, 11 304 paired sales): in use 4,43 % MdAPE, 83,3 % within 10 %,
+  band 80,8 % (flats 80,8 %, houses 80,6 %; median width 18,2 % of the
+  estimate); forest alone 4,40 %; previous 50/50 combination 4,96 %;
+  comparables with the adjustment 5,23 % (5,83 % without); houses 5,76 %
+  (6,93 % before), flats 4,25 % (4,74 %). Better than the previous
+  combination in every quarter. Without a fasteignamat (`ensemble_plain`:
+  the plain forest and comparables at the same weight) 4,76 %, 80,6 %
+  within 10 %; /verdmat shows those numbers in that case.
+- Weekly backtest (`valuation_backtest`) compares the methods in use, so
+  its "forest" and "comparables" rows are the assessed ones from D42.
+- Limits: the test sales' fasteignamat is the one at registration, as the
+  register shows it; a valuation uses the unit's current one, which for a
+  unit renovated or extended since its last assessment may lag. New
+  buildings' page values are not used (often a building stage's).

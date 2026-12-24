@@ -11,8 +11,9 @@ import type { ForestModel } from "./forest";
 import type { GbmModel } from "./gbm";
 
 // The models in use are stored under this name; the boosted trees of D36
-// were "gbm-v1" (rows kept until pruned, never read again).
-export const MODEL_TREES = "forest-v1";
+// were "gbm-v1", the forest without the assessed forest (D37) "forest-v1"
+// (rows kept until pruned, never read again).
+export const MODEL_TREES = "forest-v2";
 export type TreeModel = GbmModel | ForestModel;
 // Retrain when the newest model is this old (the window and the validation
 // period move with the date; new sales arrive daily).
@@ -42,7 +43,7 @@ export async function latestModel(db: Queryable): Promise<StoredModel | null> {
     : null;
 }
 
-// The site's copy, cached for an hour (a forest is about 15 MB of JSON).
+// The site's copy, cached for an hour (two forests, about 30 MB of JSON).
 let cached: { at: number; model: StoredModel | null } | null = null;
 export async function currentModel(): Promise<StoredModel | null> {
   if (!databaseConfigured()) return null;

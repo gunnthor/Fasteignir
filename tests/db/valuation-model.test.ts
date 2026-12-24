@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import type pg from "pg";
 import { shiftMonths } from "../../lib/analytics";
+import { COMPARABLES_WEIGHT } from "../../lib/valuation/blend";
 import { decodeCSV, normalizeSale } from "../../lib/data";
 import { runJob } from "../../lib/etl/runner";
 import type { TrainingSale } from "../../lib/valuation/gbm";
@@ -192,7 +193,8 @@ test("stored valuations blend the comparables with the newest model", async (t) 
       | "trees"
       | "trees_low"
       | "trees_high"
-      | "model_id",
+      | "model_id"
+      | "weight",
       number
     >;
   }>(
@@ -201,10 +203,12 @@ test("stored valuations blend the comparables with the newest model", async (t) 
   assert.equal(rows.rows.length, 1);
   const v = rows.rows[0];
   assert.equal(v.fastnum, "9300001");
-  assert.equal(v.model, "ensemble-v2");
+  assert.equal(v.model, "ensemble-v3");
   const model = await latestModel(db);
   assert.equal(v.inputs.model_id, model!.id);
-  const geo = Math.sqrt(v.inputs.comparables * v.inputs.trees);
+  const w = v.inputs.weight;
+  assert.equal(w, COMPARABLES_WEIGHT);
+  const geo = v.inputs.comparables ** w * v.inputs.trees ** (1 - w);
   assert.ok(Math.abs(Number(v.central) - geo) <= 2, `${v.central} vs ${geo}`);
   // Both parts are stored with their bands (D38).
   const i = v.inputs;

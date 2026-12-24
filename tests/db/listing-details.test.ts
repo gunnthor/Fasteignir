@@ -271,6 +271,25 @@ test("search covers are stored; pages are read, matched and mined for renovation
   const other = await loadAd(db, await id("9000003"));
   assert.equal(other?.photos.length, 1);
   assert.equal(other?.details?.description, null);
+  // Not matched to a unit: the estimate from its own facts (D43).
+  assert.equal(other?.fastnum, null);
+  await db.query(
+    `INSERT INTO analytics.listing_valuations (listing_id, valued_on, model, available, central, low, high, ppm,
+       comparables, inputs)
+     VALUES ($1, '2026-12-20', 'ensemble-v3', true, 60000000, 55000000, 66000000, 700000, 30,
+       '{"built_assumed": true, "assessed": false}')`,
+    [await id("9000003")],
+  );
+  const valued = await loadAd(db, await id("9000003"));
+  assert.deepEqual(valued?.estimate, {
+    central: 60_000_000,
+    low: 55_000_000,
+    high: 66_000_000,
+    on: "2026-12-20",
+    basis: "listing",
+    builtAssumed: true,
+    assessed: false,
+  });
 });
 
 test("nothing is re-read until the price changes or a retry is due", async (t) => {

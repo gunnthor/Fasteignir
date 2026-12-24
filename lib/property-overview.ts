@@ -6,12 +6,7 @@
 //
 // The estimate runs on the file snapshot like /verdmat, so it works without a
 // database; everything else from the database is optional (D13).
-import {
-  estimate,
-  shiftMonths,
-  type Estimate,
-  type TimeIndex,
-} from "./analytics";
+import { shiftMonths, type Estimate, type TimeIndex } from "./analytics";
 import { databaseConfigured, getPool, type Queryable } from "./db/pool";
 import { timeIndexFor } from "./index-series";
 import {
@@ -23,12 +18,9 @@ import type { HistoryEntry } from "./history";
 import type { PropertyRecord } from "./properties";
 import { RENOVATION_GROUPS, type RenovationGroup } from "./renovation-filters";
 import { getSnapshot } from "./server";
-import {
-  blendEstimate,
-  isEnsemble,
-  pointFor,
-  type Blended,
-} from "./valuation/blend";
+import { assessmentFor } from "./valuation/assessment-db";
+import { isEnsemble, type Blended } from "./valuation/blend";
+import { unitFromSales, valueUnit } from "./valuation/estimate";
 import { currentModel } from "./valuation/model-store";
 
 // --- Estimate --------------------------------------------------------------
@@ -76,11 +68,13 @@ export async function estimateForUnit(
   if (problem) return { result: null, reason: problem };
   try {
     const type = unit.type as "apartment" | "house";
-    const [{ rows }, timeIndex, model] = await Promise.all([
+    const [{ rows }, timeIndex, model, assessed] = await Promise.all([
       getSnapshot(),
       timeIndexFor(type),
       currentModel(),
+      assessmentFor(unit.propertyId, asOf),
     ]);
+    const facts = unitFromSales(rows, unit.propertyId);
     const subject = {
       propertyId: unit.propertyId,
       postcode: unit.postcode,
@@ -88,17 +82,15 @@ export async function estimateForUnit(
       area: unit.area,
       rooms: unit.rooms!,
       built: unit.built!,
+      ...assessed,
+      floor: facts.floor,
     };
-    const e = blendEstimate(
-      estimate(rows, subject, asOf, { timeIndex, exclude }),
-      subject,
-      {
-        model,
-        timeIndex,
-        point: model ? pointFor(rows, unit.propertyId) : null,
-        asOf,
-      },
-    );
+    const e = valueUnit(rows, subject, asOf, {
+      model,
+      timeIndex,
+      point: model ? facts.point : null,
+      exclude,
+    });
     return e.available
       ? { result: e, reason: null }
       : { result: null, reason: "Of fáar sambærilegar sölur." };

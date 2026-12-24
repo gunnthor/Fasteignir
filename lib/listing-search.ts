@@ -669,22 +669,32 @@ export function savedSearchMatchSql(
 }
 
 // Listing facts with the unit's latest estimate (analytics.property_valuations,
-// 0013) and current fasteignamat. Both exist only for advertisements matched
-// to a registered unit; an estimate that was not available counts as unknown.
+// 0013) and current fasteignamat; for an advertisement not matched to a
+// registered unit, or whose unit has no estimate, the estimate from its own
+// facts (analytics.listing_valuations, 0025, D43; est_basis 'listing'), and
+// without a unit the fasteignamat on its page. An estimate that was not
+// available counts as unknown.
 // loc_lon/loc_lat: the advertisement's own point, else its matched staðfang's.
-export const SEARCH_FROM = `(SELECT x.*, v.est_central, v.est_low, v.est_high, v.est_on, a.value_isk AS assessment, pu.building_id,
+export const SEARCH_FROM = `(SELECT x.*, coalesce(v.est_central, lv.central) AS est_central,
+    coalesce(v.est_low, lv.low) AS est_low, coalesce(v.est_high, lv.high) AS est_high,
+    coalesce(v.est_on, lv.valued_on) AS est_on,
+    CASE WHEN v.est_central IS NULL AND lv.central IS NOT NULL THEN 'listing' END AS est_basis,
+    coalesce(a.value_isk, CASE WHEN x.fastnum IS NULL THEN ld.fasteignamat END) AS assessment, pu.building_id,
     pu.area_m2 AS registry_area,
     CASE WHEN pu.fepilog ~ '^[0-9]{6}$' THEN substr(pu.fepilog, 3, 2)::int
          WHEN pu.floor_code ~ '^[0-9]{2}$' THEN pu.floor_code::int END AS floor_no,
     coalesce(x.lon, ST_X(ad.geom)) AS loc_lon, coalesce(x.lat, ST_Y(ad.geom)) AS loc_lat,
-    CASE WHEN v.est_central > 0 AND x.current_price > 0
-         THEN 100.0 * (x.current_price - v.est_central) / v.est_central END AS ask_vs_estimate_pct
+    CASE WHEN coalesce(v.est_central, lv.central) > 0 AND x.current_price > 0
+         THEN 100.0 * (x.current_price - coalesce(v.est_central, lv.central))
+              / coalesce(v.est_central, lv.central) END AS ask_vs_estimate_pct
   FROM analytics.listing_facts x
   LEFT JOIN LATERAL (
     SELECT CASE WHEN p.available THEN p.central END AS est_central, CASE WHEN p.available THEN p.low END AS est_low,
       CASE WHEN p.available THEN p.high END AS est_high, p.valued_on AS est_on
     FROM analytics.property_valuations p WHERE p.fastnum = x.fastnum ORDER BY p.valued_on DESC, p.model DESC LIMIT 1
   ) v ON true
+  LEFT JOIN analytics.listing_valuations lv ON lv.listing_id = x.listing_id AND lv.available
+  LEFT JOIN core.listing_details ld ON ld.listing_id = x.listing_id
   LEFT JOIN core.property_assessments a
     ON a.fastnum = x.fastnum AND a.kind = 'fasteignamat' AND a.ended_batch_id IS NULL
   LEFT JOIN core.addresses ad ON ad.heinum = x.heinum
@@ -872,6 +882,8 @@ export type SearchRow = {
   estimateLow: number | null;
   estimateHigh: number | null;
   estimateOn: string | null;
+  // "listing": valued from the advertisement's own facts (D43).
+  estimateBasis: "unit" | "listing";
   askVsEstimatePct: number | null;
   registryArea: number | null; // m², the matched unit in the register
   assessment: number | null;
@@ -1013,6 +1025,7 @@ export async function searchListings(
     estimateLow: num(x.est_low),
     estimateHigh: num(x.est_high),
     estimateOn: x.est_on,
+    estimateBasis: x.est_basis === "listing" ? "listing" : "unit",
     askVsEstimatePct: num(x.ask_vs_estimate_pct),
     registryArea: num(x.registry_area),
     assessment: num(x.assessment),

@@ -2,7 +2,7 @@
 // by geometric mean on /verdmat, /eign and the stored valuation history,
 // with both parts shown beside it (D38) — and the property's price
 // development against the area index on /eign (§19). Needs a server with DATABASE_URL whose database has a trained model
-// (job valuation_model_train) and ensemble-v2 valuations (valuations_refresh);
+// (job valuation_model_train) and ensemble-v3 valuations (valuations_refresh);
 // skipped otherwise. Read-only: creates no users.
 import { expect, test } from "@playwright/test";
 import pg from "pg";
@@ -24,12 +24,12 @@ let target: {
 test.beforeAll(async ({ request }) => {
   db = new pg.Pool({ connectionString: url, max: 2 });
   const m = await db.query<{ model_id: string }>(
-    "SELECT model_id FROM analytics.valuation_models WHERE name = 'forest-v1' ORDER BY trained_on DESC, model_id DESC LIMIT 1",
+    "SELECT model_id FROM analytics.valuation_models WHERE name = 'forest-v2' ORDER BY trained_on DESC, model_id DESC LIMIT 1",
   );
   modelId = m.rows[0] ? Number(m.rows[0].model_id) : null;
   const r = await db.query<{ fastnum: string }>(
     `SELECT DISTINCT ON (fastnum) fastnum FROM analytics.property_valuations
-     WHERE model = 'ensemble-v2' AND available ORDER BY fastnum, valued_on DESC LIMIT 60`,
+     WHERE model = 'ensemble-v3' AND available ORDER BY fastnum, valued_on DESC LIMIT 60`,
   );
   for (const { fastnum } of r.rows) {
     const res = await request.get(`/api/properties?id=${fastnum}`);
@@ -60,9 +60,13 @@ test("the estimate API blends comparables and trees with the newest model", asyn
   });
   const e = await (await request.get(`/api/estimate?${q}`)).json();
   expect(e.available).toBe(true);
-  expect(e.blend.model).toBe("ensemble-v2");
+  expect(e.blend.model).toBe("ensemble-v3");
   expect(e.blend.modelId).toBe(modelId);
-  const geo = Math.sqrt(e.blend.comparables.central * e.blend.trees.central);
+  // Weighted geometric mean (D42: comparables 10 %).
+  const w = e.blend.weight;
+  expect(w).toBe(0.1);
+  const geo =
+    e.blend.comparables.central ** w * e.blend.trees.central ** (1 - w);
   expect(Math.abs(e.central - geo)).toBeLessThan(2);
   expect(e.low).toBeLessThan(e.central);
   expect(e.high).toBeGreaterThan(e.central);
@@ -101,7 +105,7 @@ test("/verdmat shows the blended estimate beside both parts", async ({
   await expect(parts).toContainText("Sambærilegar sölur");
   await expect(parts).toContainText("Verðlíkan (slembiskógur)");
   await expect(parts).toContainText("Skekkja í prófun");
-  await expect(parts).toContainText("4,8%"); // the forest's backtest error
+  await expect(parts).toContainText("4,4%"); // the forest's backtest error
   await expect(page.locator(".backtest")).toContainText(
     "Sambærilegar sölur einar",
   );

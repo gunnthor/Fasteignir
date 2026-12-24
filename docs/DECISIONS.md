@@ -964,3 +964,116 @@ compares the latest day with the newest day at least 30 days earlier, per
 table (15 largest) and in total, and gives the first measurement. Row
 counts are estimates (`reltuples`), not `count(*)`, to keep the job cheap
 on the large raw tables.
+
+## D42 — Fasteignamat and floor as valuation inputs; the forest carries 90 % (2026-12-24, session 11)
+
+Context: the owner asked to rate the recent work and improve what could be
+improved, "Accurate House valuations is my top priority", and to keep going
+until valuation accuracy rated 9 out of 10. Kaupskrá carries every sale's
+FASTEIGNAMAT (the official HMS assessment in effect at registration; checked:
+contracts of late December registered in January carry the new year's
+value), and the register keeps each unit's current one
+(`core.property_assessments`). HMS's own model sees what Kaupskrá does not:
+the position in the building, quality, garage and storage. Within a month,
+log(price / fasteignamat) varies by about 5,5 % (median absolute deviation)
+in the capital area, less than the comparables' error.
+
+Method (scratch experiments, then scripts/evaluate-ensemble.ts with the
+production code; the same 8 rolling-origin quarters and 11 304 paired sales
+as D37):
+
+| Estimate                              | MdAPE  | Within 10 % | Band   |
+| ------------------------------------- | ------ | ----------- | ------ |
+| Comparables (D9)                      | 5,83 % | 72,1 %      | 81,4 % |
+| Comparables moved by fasteignamat     | 5,23 % | 77,5 %      | 78,6 % |
+| Forest without fasteignamat (D37)     | 4,80 % | 80,4 %      | 79,9 % |
+| Forest with fasteignamat and floor    | 4,40 % | 83,2 %      | 79,8 % |
+| 50/50, without fasteignamat (D37–D41) | 4,96 % | 78,1 %      | 83,8 % |
+| In use: 90 % forest, 10 % comparables | 4,43 % | 83,3 %      | 80,8 % |
+
+Better than the 50/50 combination in all 8 quarters; houses 6,93 % → 5,76 %,
+flats 4,74 % → 4,25 %. Tried and dropped: own previous sale and building
+residual features (no net gain), other forest settings (leaf 3 or 8,
+200 trees, a third of the features, a time feature: none better than the
+D37 settings). Comparables' share: 0 % 4,40 %, 10 % 4,43 %, 25 % 4,50 %,
+35 % 4,59 %, 50 % 4,69 %.
+
+Decision (lib/valuation/assessment.ts, forest.ts, blend.ts, estimate.ts):
+
+- Assessment years are on different price levels, so a value is used
+  through its level: x = log(fasteignamat / m²) − L[type][year], L the median
+  of log(fasteignamat / m²) − y over the training sales of that year (y the
+  index-deflated log kr./m²; at least 150 sales, else the nearest year moved
+  by the index between the years' reference months, February of the year
+  before). The register's current value takes the year that recent sales
+  sharing it carry (`registerAssessmentYear`); a value typed on /verdmat the
+  same; just after 31 December, before the new year has a level, the value
+  the register replaced in the last 60 days is used.
+- `forest-v2`: the D37 forest plus a second forest for units whose
+  assessment can be placed. Target y − x, features the seven of D37, x and
+  the floor (FEPILOG digits 3–4; an advertisement's flat number "0402"; 10 %
+  of training rows have it hidden so a missing floor is learned). Both
+  trained together weekly, about 30 MB of JSON.
+- Comparables: each comparable's kr./m² × exp(0,75 · (x_subject −
+  x_comparable)) when both are placed (factor shown per comparable).
+- Bands per property type (houses' errors are wider): before, one band held
+  82,9 % of flats' prices and 70,3 % of houses'; now 80,8 % and 80,6 %, with
+  flats' bands narrower (median width 18,1 % of the estimate).
+- `ensemble-v3`: weighted geometric mean, comparables 10 %
+  (`COMPARABLES_WEIGHT`), for centre, band and leave-one-out. This departs
+  from the owner's 50/50 choice of D38, under that decision's own condition
+  ("eventually if forest gets better then we'll stick to that one") and the
+  new priority on accuracy: the forest has been better in every quarter. A
+  10 % share keeps the comparables shown as the evidence and lets a user's
+  exclusions move the estimate, at a cost of 0,03 points. Reverting is one
+  constant.
+- Without a known fasteignamat (an address /verdmat cannot find in the
+  register and no value typed), the plain forest and unadjusted comparables
+  are used with the same weight, and /verdmat shows that path's backtest
+  numbers (`ensemble_plain`: 4,76 % MdAPE, 80,6 % within 10 %, band 81,5 %;
+  still better than the 50/50 combination).
+- /verdmat gains an optional "Fasteignamat" field (read from the register
+  and disabled when a property is chosen) and says which value was used.
+  Stored valuations record `assessment`, `assessment_year`, `floor`,
+  `assessed` and `weight`. Verðmatssaga starts a new series (`ensemble-v3`);
+  no notifications fire on the switch (D25).
+
+## D43 — Advertisements valued from their own facts (2026-12-24, session 11)
+
+Context: the register is built from Kaupskrá, so units not sold since 2006
+and every new building are missing from it. Locally only about 10 % of
+active advertisements had a matched unit and so an estimate; pages state
+the fastanúmer for nearly all, but only 303 of 798 were in the register.
+
+Decision (migration 0025, lib/valuation/listing-valuations.ts):
+
+- `valuations_refresh` values, after the units, every followed
+  advertisement in the scope that has no matched unit, or whose unit's latest
+  estimate is not available (size only from a bundle contract, rooms or
+  year missing), with the same estimate (`valueUnit`): postcode, type
+  (terraced → Sérbýli), size and rooms from search; construction year from
+  search or the page; the page's fasteignamat (else the register's for a
+  matched unit) with the register's assessment year; the floor from the flat
+  number; the matched staðfang's point, else the advertisement's own if
+  exact. One current row per advertisement in
+  `analytics.listing_valuations`; rows of advertisements no longer followed
+  are deleted.
+- New buildings: an unsold new flat's fasteignamat is often a building
+  stage's (asking price 1,34 × it for 2025 flats, 1,59 × for 2026, against
+  1,13 × for registered ones), so it is not used for buildings of the last
+  five years. A read page without a construction year whose fastanúmer is
+  of the newest series (from the 10th percentile of numbers of registered
+  units built in the last three years; 458 of 465 such pages with a year
+  gave 2022 or later) is valued as built this year, and the page says so.
+  The staðfang's register year is not used: a new building on an old site
+  (Heklureitur, Laugavegur 168) took 1943 and was valued at 0,7 of its
+  asking price.
+- Search (`SEARCH_FROM`), /auglysingar and the advertisement page show it
+  where the unit has none, marked "út frá auglýsingu" / "metið út frá
+  auglýsingunni"; filters on the estimate and the ask-vs-estimate column
+  include it. No history and no notifications from these rows.
+- Locally, of residential advertisements whose page has been read, 94 %
+  (716 of 765) now have an estimate, against 33 % before. The median asking
+  price was 1,025 × the unit-based estimate, 1,02 × the advertisement-based
+  one with a fasteignamat, 1,07 × without one (mostly new buildings, which
+  ask a premium) and 1,05 × for those valued as built this year.

@@ -5,6 +5,7 @@ import test from "node:test";
 import type { Estimate, TimeIndex } from "../lib/analytics";
 import {
   blendEstimate,
+  COMPARABLES_WEIGHT,
   MODEL_ENSEMBLE,
   treesValue,
 } from "../lib/valuation/blend";
@@ -211,14 +212,24 @@ test("blendEstimate uses a stored forest the same way as boosted trees", () => {
   });
   assert.ok(b.available && b.blend);
   assert.equal(b.blend.model, MODEL_ENSEMBLE);
-  assert.equal(MODEL_ENSEMBLE, "ensemble-v2");
+  assert.equal(MODEL_ENSEMBLE, "ensemble-v3");
+  assert.equal(b.blend.weight, COMPARABLES_WEIGHT);
+  assert.equal(b.blend.assessed, false);
+  const { assessed, ...trees } = treesValue(
+    model,
+    subject,
+    null,
+    flat,
+    "2026-01-10",
+  )!;
+  assert.equal(assessed, false);
+  assert.deepEqual(b.blend.trees, trees);
   assert.deepEqual(
-    b.blend.trees,
-    treesValue(model, subject, null, flat, "2026-01-10"),
-  );
-  assert.deepEqual(
-    b.blend.trees,
+    { ...b.blend.trees, assessed },
     forestValue(model, subject, null, flat, "2026-01-10"),
   );
-  assert.ok(Math.abs(b.central - Math.sqrt(70e6 * b.blend.trees.central)) < 1);
+  const w = COMPARABLES_WEIGHT;
+  assert.ok(
+    Math.abs(b.central - 70e6 ** w * b.blend.trees.central ** (1 - w)) < 1,
+  );
 });

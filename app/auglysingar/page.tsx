@@ -552,8 +552,10 @@ function SearchForm({
   );
 }
 
-// The unit's latest comparable-sales estimate (analytics.property_valuations)
-// next to the asking price; never shown as a bargain.
+// The unit's latest estimate (analytics.property_valuations), or for an
+// advertisement not matched to a registered unit the estimate from its own
+// facts (analytics.listing_valuations, D43), next to the asking price; never
+// shown as a bargain.
 function Estimate({ r }: { r: SearchRow }) {
   if (r.estimate === null)
     return (
@@ -561,7 +563,7 @@ function Estimate({ r }: { r: SearchRow }) {
         title={
           r.fastnum
             ? "Of fáar sambærilegar sölur eða upplýsingar vantar í skrá"
-            : "Auglýsingin er ekki tengd íbúð í fasteignaskrá"
+            : "Upplýsingar vantar í auglýsingu (stærð, herbergi eða byggingarár) eða of fáar sambærilegar sölur"
         }
       >
         —
@@ -572,12 +574,13 @@ function Estimate({ r }: { r: SearchRow }) {
       <span
         title={
           r.estimateLow !== null && r.estimateHigh !== null
-            ? `Bil ${num(r.estimateLow)}–${num(r.estimateHigh)} kr.${r.estimateOn ? `, reiknað ${date(r.estimateOn)}` : ""}`
+            ? `Bil ${num(r.estimateLow)}–${num(r.estimateHigh)} kr.${r.estimateOn ? `, reiknað ${date(r.estimateOn)}` : ""}${r.estimateBasis === "listing" ? ". Metið út frá upplýsingum í auglýsingunni." : ""}`
             : undefined
         }
       >
         {num(r.estimate)} kr.
       </span>
+      {r.estimateBasis === "listing" && <small>út frá auglýsingu</small>}
       {r.askVsEstimatePct !== null && (
         <small>ásett verð {percent(r.askVsEstimatePct)} miðað við mat</small>
       )}

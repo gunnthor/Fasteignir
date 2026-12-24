@@ -138,31 +138,46 @@ export default function About() {
         mikill án óháðrar sannprófunar.
       </p>
       <p>
-        Með gagnagrunni er matið samsett: margfeldismeðaltal sambærilegu salanna
-        og verðlíkans með jöfnu vægi, bæði fyrir miðpunkt og bil. Verðlíkanið er
-        slembiskógur (random forest): meðaltal 100 ákvörðunartrjáa sem læra
-        fermetraverð af öllum nothæfum sölum síðustu fimm ára á
-        höfuðborgarsvæðinu, út frá stærð, herbergjum, byggingarári, tegund,
-        staðsetningu og póstnúmeri, eftir að verðin eru færð til sama tíma með
-        vísitölu íbúðaverðs. Trén eru djúp og ná því verðlagi einstakra húsa og
-        gatna. Líkanið er þjálfað aftur vikulega. Í samanburði við aukin
-        ákvörðunartré, LightGBM og CatBoost á sömu gögnum var slembiskógurinn
-        nákvæmastur. Bil líkansins er 10.–90. hundraðshluti skekkju þess á
-        síðustu sex mánuðum fyrir þjálfun. Í afturvirku prófuninni var samsetta
-        matið nær söluverði en sambærilegar sölur einar á öllum átta
-        ársfjórðungunum. Verðlíkanið eitt var þó enn nákvæmara (miðgildi skekkju
-        4,8 % á móti 5,0 %), en bil þess var þrengra og náði raunverði sjaldnar.
-        Því er samsetta matið notað og báðir hlutar þess sýndir við hliðina á
-        því, á verðmatssíðunni og á síðu hverrar eignar. Aðferðirnar þrjár eru
-        bornar saman vikulega á nýjustu ársfjórðungunum; reynist verðlíkanið
-        eitt áfram betra verður skipt yfir í það. Sambærilegu sölurnar eru áfram
-        sýndar sem rökstuðningur matsins. Án gagnagrunns, fyrir póstnúmer sem
-        líkanið þekkir ekki eða við annað tímabil en 24 mánuði er sambærilegum
-        sölum einum beitt.
+        Með gagnagrunni er matið samsett: vegið margfeldismeðaltal verðlíkans
+        (90 %) og sambærilegu salanna (10 %), bæði fyrir miðpunkt og bil.
+        Verðlíkanið er slembiskógur (random forest): meðaltal 100
+        ákvörðunartrjáa sem læra fermetraverð af öllum nothæfum sölum síðustu
+        fimm ára á höfuðborgarsvæðinu, út frá stærð, herbergjum, byggingarári,
+        tegund, staðsetningu og póstnúmeri, eftir að verðin eru færð til sama
+        tíma með vísitölu íbúðaverðs. Trén eru djúp og ná því verðlagi einstakra
+        húsa og gatna. Þegar fasteignamat eignarinnar er þekkt (úr
+        fasteignaskrá, af auglýsingu eða slegið inn) metur annar skógur hana:
+        hann lærir hve langt söluverð liggur frá því sem fasteignamatið segir,
+        með matinu og hæð íbúðarinnar sem viðbótarbreytum. Fasteignamat HMS
+        byggir á ítarlegri skrá en kaupskráin (staðsetningu í húsi, gæðum,
+        bílskúr og geymslum) og er fært til sama verðlags með vísitölu milli
+        ára. Sambærilegu sölurnar eru þá líka færðar til eftir því hvernig
+        fasteignamat þeirra ber sig saman við fasteignamat eignarinnar. Líkanið
+        er þjálfað aftur vikulega. Bil líkansins er 10.–90. hundraðshluti
+        skekkju þess á síðustu sex mánuðum fyrir þjálfun.
       </p>
       <p>
-        Líkanið metur ekki ástand, útsýni, hæð, bílskúr eða endurbætur. Það er
-        ekki formlegt verðmat eða lánshæfismat.
+        Í afturvirkri prófun á átta ársfjórðungum (sölur sem líkönin sáu ekki)
+        var miðgildi skekkju samsetta matsins 4,4 % og 83 % matanna innan 10 %
+        frá söluverði; áður (jöfn blanda án fasteignamats) 5,0 % og 78 %, og
+        sambærilegar sölur einar 5,8 % og 72 %. Fyrir sérbýli fór skekkjan úr
+        6,9 % í 5,8 %. Verðlíkanið eitt var lítið eitt nákvæmara (4,4 %); lítið
+        vægi sambærilegra sala kostar nær ekkert, heldur matinu tengdu
+        raunverulegum sölum í kring og lætur útilokanir notenda hafa áhrif.
+        Aðferðirnar þrjár eru sýndar hlið við hlið og bornar saman vikulega á
+        nýjustu ársfjórðungunum. Án gagnagrunns, fyrir póstnúmer sem líkanið
+        þekkir ekki eða við annað tímabil en 24 mánuði er sambærilegum sölum
+        einum beitt.
+      </p>
+      <p>
+        Auglýstar eignir sem ekki tengjast skráðri eign (nýbyggingar og eignir
+        sem ekki hafa selst frá 2006) eru metnar á sama hátt út frá því sem
+        auglýsingin segir: stærð, herbergjum, byggingarári, fasteignamati og
+        íbúðarnúmeri.
+      </p>
+      <p>
+        Líkanið metur ekki ástand, útsýni eða endurbætur umfram það sem
+        fasteignamatið nær. Það er ekki formlegt verðmat eða lánshæfismat.
       </p>
       <p>
         Við matið sést hvaða sölur réðu niðurstöðunni og hvers vegna: vægi

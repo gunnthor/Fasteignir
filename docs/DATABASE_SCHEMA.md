@@ -163,6 +163,18 @@ ops per day, and the database total as schema `''`, table `''`. Written by
 `ops_statistics`; daily rows kept 120 days, then the first of each month.
 Read by /kerfisstjorn (`fasteign_web` SELECT).
 
+**0025 advertisement valuations** (D43): `analytics.listing_valuations`
+(listing_id primary key, cascading with `core.listings`; valued_on, model,
+available, central/low/high/ppm, comparables, effective, confidence, inputs
+jsonb, reason, run_id). One current row per followed advertisement in the
+scope that is not matched to a registered unit, valued by
+`valuations_refresh` from the advertisement's own facts (size, rooms,
+construction year, the page's fasteignamat and flat number); rows of
+advertisements matched or no longer followed are deleted. No history: the
+unit's Verðmatssaga stays in `analytics.property_valuations`. Read by
+listing search, /auglysingar and the advertisement page (`fasteign_web`
+SELECT).
+
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.
 

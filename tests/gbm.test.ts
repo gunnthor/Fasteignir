@@ -246,11 +246,13 @@ test("blendEstimate blends only with a model, an index and enough comparables", 
     timeAdjusted: true,
     diagnostics: { leaveOneOut: { min: 69e6, max: 71e6 } },
   } as unknown as Estimate;
+  // Equal weights here, as the boosted trees were blended (D36).
   const args = {
     model: stored,
     timeIndex: flat,
     point: null,
     asOf: "2026-01-10",
+    weight: 0.5,
   };
   const b = blendEstimate(comparables, subject, args);
   assert.ok(b.available && b.blend);

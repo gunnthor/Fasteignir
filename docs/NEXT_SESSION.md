@@ -1,7 +1,7 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D41). Sessions 1–3 are committed and pushed (177a074,
+docs/DECISIONS.md (D1–D43). Sessions 1–3 are committed and pushed (177a074,
 af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
 2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
@@ -23,6 +23,36 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## Session 11 (2026-12-24) — fasteignamat in the estimate, advertisements valued from their facts (D42, D43)
+
+Not committed, pushed or deployed: each needs the owner's approval. Deploy
+order when approved (as session 10): commit; `deploy/worker/push-worker.sh
+root@2.29.204.202`; installer applies 0025; `sync-jobs`; `run
+valuation_model_train --param force=true` (trains `forest-v2`, two forests,
+≈ 20 s locally, fits the 1 024 MB heap); `run valuations_refresh` (units as
+`ensemble-v3`, then advertisements); `run valuation_backtest --param
+quarters=8` (the stored comparison then uses the new methods); then
+`deploy/push.sh root@2.29.204.202`. Until the model is retrained the site
+keeps working: a `forest-v1` row is never read, so estimates fall back to
+the comparables alone until `forest-v2` exists — train before pushing the
+site.
+
+- D42: lib/valuation/assessment.ts (levels, placement, floor, adjustment),
+  assessment-db.ts (register year, current and previous values),
+  estimate.ts (`valueUnit`, the one path every page and job uses),
+  forest.ts (`forest-v2`, per-type bands), blend.ts (`ensemble-v3`,
+  `COMPARABLES_WEIGHT` 0,1). The owner chose 50/50 in D38 with "if forest
+  gets better then we'll stick to that one"; 0,1 follows that and the new
+  priority. Reverting is the constant.
+- D43: migration 0025, lib/valuation/listing-valuations.ts, run inside
+  `valuations_refresh` after the units; `SEARCH_FROM`, lib/listing-ad.ts and
+  the two /auglysingar pages show it with "út frá auglýsingu".
+- Evidence: data/evaluation/ensemble.json (rerun with the production code;
+  `ensemble_plain` = without a fasteignamat), admin page tables updated.
+- Ideas not done: floor from the description text ("3. hæð"); a register of
+  new units from HMS (would match new buildings instead of valuing them from
+  the advertisement); comparables' β per type.
 
 ## Session 10 (2026-12-23) — notification preferences, own valuation inputs, database growth (D39–D41)
 

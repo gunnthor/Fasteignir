@@ -92,6 +92,13 @@ LISTINGS_FIXTURES=1 EIGNAVAKT_DEV_DIR=.eignavakt-test` (otherwise they fail or
 - til-solu-db: 2; start the server with `EIGNAVAKT_DEV=0 LISTINGS_VISIR=0`
   (otherwise it skips). The feed may report "stale" when the local
   listings_sync is older than 3 h; the test accepts that.
+- Session 11 (D42–D43, 2026-12-24): npm test 337, test:db 93, browser
+  83 pass + 6 skipped, same setup. New unit file tests/assessment.test.ts
+  (assessment years and levels, floors, the register's year, the
+  comparables' adjustment, the assessed forest against the plain one,
+  per-type bands, advertisement subjects); tests/db/valuations.test.ts
+  values advertisements (0025) and reads them through `SEARCH_FROM`;
+  listing-details.test.ts reads one on the advertisement page.
 - Session 10 (D39–D41, 2026-12-23): npm test 329, test:db 92, browser
   83 pass + 6 skipped, same setup. New unit file tests/valuation-inputs.test.ts (3).
 - Session 9, third part (D38, 2026-12-23): npm test 326, test:db 80,
