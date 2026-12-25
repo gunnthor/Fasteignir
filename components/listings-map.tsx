@@ -35,10 +35,10 @@ export type ListingPoint = GeoJSON.Feature<
 
 // Points coloured by asking kr/m² against the area's registered median.
 export const comparisonColors = {
-  below: "#2e8a6a",
-  near: "#7b8f86",
+  below: "#2457d6",
+  near: "#7d8592",
   above: "#d0743c",
-  unknown: "#9aa6a1",
+  unknown: "#b7bcc4",
 };
 
 export default function ListingsMap({
@@ -139,13 +139,13 @@ export default function ListingsMap({
           id: "search-area-fill",
           type: "fill",
           source: "search-area",
-          paint: { "fill-color": "#2e715c", "fill-opacity": 0.08 },
+          paint: { "fill-color": "#2457d6", "fill-opacity": 0.08 },
         });
         m.addLayer({
           id: "search-area-line",
           type: "line",
           source: "search-area",
-          paint: { "line-color": "#2e715c", "line-width": 2 },
+          paint: { "line-color": "#2457d6", "line-width": 2 },
         });
         m.addSource("draft-area", { type: "geojson", data: empty });
         m.addLayer({
@@ -184,7 +184,7 @@ export default function ListingsMap({
           source: "listings",
           filter: ["has", "point_count"],
           paint: {
-            "circle-color": "#235c4e",
+            "circle-color": "#2457d6",
             "circle-radius": [
               "step",
               ["get", "point_count"],
@@ -228,7 +228,7 @@ export default function ListingsMap({
             "circle-color": "transparent",
             "circle-radius": 12,
             "circle-stroke-width": 3,
-            "circle-stroke-color": "#173f36",
+            "circle-stroke-color": "#16191f",
           },
         });
         for (const layer of ["clusters", "listing-points"]) {

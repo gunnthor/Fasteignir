@@ -184,8 +184,8 @@ export function BudgetCurveChart({
           {grid}
           <defs>
             <linearGradient id="gradient-budget" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#388e7d" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="#388e7d" stopOpacity={0} />
+              <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.25} />
+              <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
             </linearGradient>
           </defs>
           <XAxis
@@ -230,7 +230,7 @@ export function BudgetCurveChart({
           <Area
             type="monotone"
             dataKey="share"
-            stroke="#388e7d"
+            stroke="var(--accent)"
             fill="url(#gradient-budget)"
             strokeWidth={2}
             isAnimationActive={false}

@@ -194,7 +194,7 @@ export default function TilSoluMap(props: Props) {
     });
     const color =
       live.current.areas.find((a) => a.id === live.current.activeArea)?.color ??
-      "#2e715c";
+      "#2457d6";
     m.setPaintProperty("ls-handles", "circle-stroke-color", color);
     // Live radius readout for the active circle.
     if (g?.kind === "circle") {
@@ -485,7 +485,7 @@ export default function TilSoluMap(props: Props) {
         source: "ls-listings",
         filter: ["has", "point_count"],
         paint: {
-          "circle-color": "#235c4e",
+          "circle-color": "#2457d6",
           "circle-radius": [
             "step",
             ["get", "point_count"],
@@ -508,8 +508,8 @@ export default function TilSoluMap(props: Props) {
           "circle-color": [
             "case",
             ["==", ["get", "reserved"], 1],
-            "#7d8a84",
-            "#235c4e",
+            "#8a919c",
+            "#2457d6",
           ],
           "circle-radius": 5,
           "circle-stroke-width": 2,
@@ -523,7 +523,7 @@ export default function TilSoluMap(props: Props) {
         type: "fill",
         source: "ls-draft",
         filter: ["==", ["geometry-type"], "Polygon"],
-        paint: { "fill-color": "#2e715c", "fill-opacity": 0.12 },
+        paint: { "fill-color": "#2457d6", "fill-opacity": 0.12 },
       });
       m.addLayer({
         id: "ls-draft-line",
@@ -531,7 +531,7 @@ export default function TilSoluMap(props: Props) {
         source: "ls-draft",
         filter: ["!=", ["geometry-type"], "Point"],
         paint: {
-          "line-color": "#2e715c",
+          "line-color": "#2457d6",
           "line-width": 2.5,
           "line-dasharray": [2, 1],
         },
@@ -549,7 +549,7 @@ export default function TilSoluMap(props: Props) {
             coarse ? 8 : 6,
           ],
           "circle-color": "#fff",
-          "circle-stroke-color": "#2e715c",
+          "circle-stroke-color": "#2457d6",
           "circle-stroke-width": 3,
         },
       });
@@ -568,7 +568,7 @@ export default function TilSoluMap(props: Props) {
           ],
           "circle-color": "#fff",
           "circle-opacity": ["case", ["==", ["get", "role"], "mid"], 0.85, 1],
-          "circle-stroke-color": "#2e715c",
+          "circle-stroke-color": "#2457d6",
           "circle-stroke-width": 3,
         },
       });

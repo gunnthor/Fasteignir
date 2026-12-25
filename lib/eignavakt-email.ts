@@ -19,15 +19,15 @@ const n0 = (n: number | null, unit: string) =>
 
 const layout = (title: string, body: string, footer: string) => `<!doctype html>
 <html lang="is"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${h(title)}</title></head>
-<body style="margin:0;background:#f3f5f1;font-family:Arial,Helvetica,sans-serif;color:#223a33">
+<body style="margin:0;background:#f6f7f9;font-family:Arial,Helvetica,sans-serif;color:#16191f">
 <div style="max-width:560px;margin:0 auto;padding:24px 16px">
 <p style="font-weight:bold;font-size:18px;margin:0 0 16px">Fasteign · Eignavakt</p>
-<div style="background:#fff;border:1px solid #e5eae5;border-radius:12px;padding:20px">${body}</div>
-<p style="font-size:12px;line-height:1.6;color:#53665d;margin-top:16px">${footer}</p>
+<div style="background:#fff;border:1px solid #e4e7ec;border-radius:12px;padding:20px">${body}</div>
+<p style="font-size:12px;line-height:1.6;color:#5c6370;margin-top:16px">${footer}</p>
 </div></body></html>`;
 
 const button = (href: string, label: string) =>
-  `<p style="margin:18px 0"><a href="${h(href)}" style="display:inline-block;background:#2e715c;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:bold">${h(label)}</a></p>`;
+  `<p style="margin:18px 0"><a href="${h(href)}" style="display:inline-block;background:#2457d6;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px;font-weight:bold">${h(label)}</a></p>`;
 
 export function verificationEmail(link: string, areas: WatchArea[]) {
   const names = areas.map((a) => a.name).join(", ");
@@ -45,7 +45,7 @@ Fasteign · fasteign.gunnthor.is`;
     `<h1 style="font-size:20px;margin:0 0 10px">Staðfestu eignavaktina þína</h1>
 <p>Staðfestu netfangið til að virkja vöktun á: <strong>${h(names)}</strong>.</p>
 ${button(link, "Staðfesta og virkja vöktun")}
-<p style="font-size:13px;color:#53665d">Hlekkurinn gildir í 48 klukkustundir.</p>`,
+<p style="font-size:13px;color:#5c6370">Hlekkurinn gildir í 48 klukkustundir.</p>`,
     "Ef þú baðst ekki um þetta máttu hunsa póstinn; engin vöktun hefst án staðfestingar.",
   );
   return { subject: "Staðfestu eignavaktina þína", text, html };
@@ -134,25 +134,25 @@ Afskrá: ${links.unsubscribe}`;
   const html = layout(
     subject,
     `<h1 style="font-size:20px;margin:0 0 6px">${h(heading)}</h1>
-<p style="margin:0 0 12px;color:#53665d">Eignir sem birtust í auglýsingum innan vaktarsvæða þinna og passa við síurnar.</p>
+<p style="margin:0 0 12px;color:#5c6370">Eignir sem birtust í auglýsingum innan vaktarsvæða þinna og passa við síurnar.</p>
 ${rows
   .map(
     ({
       l,
       detail,
       facts,
-    }) => `<div style="border-top:1px solid #e5eae5;padding:14px 0">
+    }) => `<div style="border-top:1px solid #e4e7ec;padding:14px 0">
 <table role="presentation" style="border-collapse:collapse;font-size:14px;line-height:1.6">${facts
       .map(
         ([k, v]) =>
-          `<tr><td style="color:#53665d;padding-right:12px;vertical-align:top">${h(k)}</td><td>${k === "Ásett verð" ? `<strong>${h(v)}</strong>` : h(v)}</td></tr>`,
+          `<tr><td style="color:#5c6370;padding-right:12px;vertical-align:top">${h(k)}</td><td>${k === "Ásett verð" ? `<strong>${h(v)}</strong>` : h(v)}</td></tr>`,
       )
       .join("")}</table>
-<p style="margin:10px 0 0"><a href="${h(l.url)}" style="color:#2e715c;font-weight:bold">Skoða auglýsingu</a> · <a href="${h(detail)}" style="color:#2e715c">Á korti Fasteignar</a></p></div>`,
+<p style="margin:10px 0 0"><a href="${h(l.url)}" style="color:#2457d6;font-weight:bold">Skoða auglýsingu</a> · <a href="${h(detail)}" style="color:#2457d6">Á korti Fasteignar</a></p></div>`,
   )
   .join("")}
-<p style="font-size:12px;color:#53665d;margin-top:14px">Ásett verð er verð seljanda í auglýsingu, ekki kaupverð. Staða eignar getur hafa breyst síðan hún sást fyrst.</p>`,
-    `<a href="${h(links.manage)}" style="color:#2e715c">Stjórna eignavaktinni</a> · <a href="${h(links.unsubscribe)}" style="color:#2e715c">Afskrá</a>`,
+<p style="font-size:12px;color:#5c6370;margin-top:14px">Ásett verð er verð seljanda í auglýsingu, ekki kaupverð. Staða eignar getur hafa breyst síðan hún sást fyrst.</p>`,
+    `<a href="${h(links.manage)}" style="color:#2457d6">Stjórna eignavaktinni</a> · <a href="${h(links.unsubscribe)}" style="color:#2457d6">Afskrá</a>`,
   );
   return { subject, text, html };
 }

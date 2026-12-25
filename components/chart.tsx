@@ -97,14 +97,18 @@ export function TrendChart({
                 x2="0"
                 y2="1"
               >
-                <stop offset="0%" stopColor="#388e7d" stopOpacity={0.25} />
-                <stop offset="100%" stopColor="#388e7d" stopOpacity={0} />
+                <stop
+                  offset="0%"
+                  stopColor="var(--accent)"
+                  stopOpacity={0.25}
+                />
+                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <Area
               type="monotone"
               dataKey={kind}
-              stroke="#388e7d"
+              stroke="var(--accent)"
               fill={`url(#gradient-${kind})`}
               strokeWidth={2.5}
               connectNulls={false}

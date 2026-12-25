@@ -2,7 +2,18 @@
 
 Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
-Last updated: 2026-12-24 (session 11 of the MASTER_PROMPT programme).
+Last updated: 2026-12-25 (colour palette after session 11).
+
+**Colour palette (2026-12-25; committed, not deployed):** at the owner's
+request ("i dont like the greenish vibe of it. make it clean") the site
+moved from green-tinted tokens to neutral greys with one blue accent
+(app/globals.css: light `#2457d6`, dark `#82a9ff` on a neutral charcoal).
+The map choropleth, points and clusters, charts, sign-in button, share
+card, embed, chart exports and emails follow. Unchanged on purpose:
+semantic colours (better/worse, maintenance condition, status badges,
+errors) and orange for advertisements. Stored watch-area colours stay
+valid; new areas default to blue. Contrast: accent 6,2:1 and muted text
+6,0:1 on white, dark accent 7,5:1.
 
 **Session 11 (2026-12-24; 8250f6a pushed and deployed with the owner's
 approval ~15:55 UTC: worker with migration 0025, `sync-jobs` (14 jobs),

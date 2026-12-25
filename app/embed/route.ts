@@ -12,8 +12,8 @@ const esc = (s: string) =>
         c
       ]!,
   );
-const light = `--bg:#fff;--text:#223a33;--muted:#53665d;--line:#e5eae5;--accent:#2e715c;--soft:#edf3ee;color-scheme:light`,
-  dark = `--bg:#1c2b25;--text:#e7eee9;--muted:#a0b1a7;--line:#35483f;--accent:#8bccae;--soft:#293e33;color-scheme:dark`;
+const light = `--bg:#fff;--text:#16191f;--muted:#5c6370;--line:#e4e7ec;--accent:#2457d6;--soft:#f0f2f5;color-scheme:light`,
+  dark = `--bg:#181b21;--text:#e8eaee;--muted:#9ba3af;--line:#2c313a;--accent:#82a9ff;--soft:#22262e;color-scheme:dark`;
 
 // A lightweight, script-free statistic card for <iframe> embedding.
 export async function GET(request: NextRequest) {

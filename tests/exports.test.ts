@@ -209,7 +209,7 @@ test("chart SVG is standalone, escaped and labelled with source, period, n and w
   const path = /<path d="([^"]+)"/.exec(svg)![1];
   assert.equal(path.match(/M/g)!.length, 2);
   assert.ok(svg.includes('fill="#ffffff"'));
-  assert.ok(trendSvg(rows, "ppm", ctx, "dark").includes('fill="#1c2b25"'));
+  assert.ok(trendSvg(rows, "ppm", ctx, "dark").includes('fill="#181b21"'));
   const bars = trendSvg(rows, "volume", ctx);
   assert.equal(bars.match(/<rect x="[\d.]+" y=/g)!.length, 4);
 });

@@ -5,10 +5,10 @@ import { parseView } from "@/lib/share";
 import { num } from "@/lib/format";
 export const runtime = "nodejs";
 
-const ink = "#223a33",
-  muted = "#53665d",
-  accent = "#2e715c",
-  line = "#dfe6e0";
+const ink = "#16191f",
+  muted = "#5c6370",
+  accent = "#2457d6",
+  line = "#e1e4e9";
 
 export async function GET(request: NextRequest) {
   const source = request.nextUrl.searchParams,
@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
         height: "100%",
         display: "flex",
         flexDirection: "column",
-        background: "#f3f5f1",
+        background: "#f6f7f9",
         padding: "48px 60px 40px",
         color: ink,
       }}

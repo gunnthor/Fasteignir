@@ -15,7 +15,7 @@ export type MapPlace = {
   href: string | null;
 };
 
-const COLOR = { self: "#173f36", sale: "#2e8a6a", listing: "#d0743c" };
+const COLOR = { self: "#16191f", sale: "#2457d6", listing: "#d0743c" };
 
 function popup(p: MapPlace) {
   const box = document.createElement("div");

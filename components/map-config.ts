@@ -10,7 +10,7 @@ export const metricLabels: Record<Metric, string> = {
   // §17 map layer "construction year": median of the sold homes.
   built: "Byggingarár seldra íbúða",
 };
-export const palette = ["#c7ded5", "#9dc7b4", "#6baa92", "#3d8875", "#1b6355"];
+export const palette = ["#cfdcf7", "#a3bdf0", "#6f97e3", "#3f6fd1", "#1f4aa8"];
 export function metricValue(a: AreaStats, m: Metric) {
   return a[m];
 }

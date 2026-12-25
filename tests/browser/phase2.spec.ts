@@ -233,7 +233,7 @@ test("chart and table exports carry metadata, escape CSV and render images", asy
     page.waitForEvent("download"),
     chart.getByRole("button", { name: "Mynd (SVG)" }).click(),
   ]);
-  expect(readFileSync(await dark.path(), "utf8")).toContain('fill="#1c2b25"');
+  expect(readFileSync(await dark.path(), "utf8")).toContain('fill="#181b21"');
   // Area tables export CSV only.
   const table = page.locator(".market-tables article").first();
   await table.locator(".export-menu summary").click();

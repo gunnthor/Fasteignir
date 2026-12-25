@@ -230,7 +230,7 @@ export default function SalesMap({
             id: "district-fill",
             type: "fill",
             source: "districts",
-            paint: { "fill-color": "#b1c9c0", "fill-opacity": 0.53 },
+            paint: { "fill-color": "#c2cad6", "fill-opacity": 0.53 },
           });
           m.addLayer({
             id: "district-border",
@@ -243,14 +243,14 @@ export default function SalesMap({
             type: "line",
             source: "districts",
             filter: ["==", ["get", "id"], ""],
-            paint: { "line-color": "#447d67", "line-width": 2 },
+            paint: { "line-color": "#2457d6", "line-width": 2 },
           });
           m.addLayer({
             id: "district-selected",
             type: "line",
             source: "districts",
             filter: ["==", ["get", "id"], ""],
-            paint: { "line-color": "#173f36", "line-width": 3 },
+            paint: { "line-color": "#16191f", "line-width": 3 },
           });
           m.addSource("sales", {
             type: "geojson",
@@ -265,7 +265,7 @@ export default function SalesMap({
             source: "sales",
             filter: ["has", "point_count"],
             paint: {
-              "circle-color": "#235c4e",
+              "circle-color": "#2457d6",
               "circle-radius": [
                 "step",
                 ["get", "point_count"],
@@ -288,7 +288,7 @@ export default function SalesMap({
             filter: ["!", ["has", "point_count"]],
             minzoom: 12,
             paint: {
-              "circle-color": "#235c4e",
+              "circle-color": "#2457d6",
               "circle-radius": ["case", [">", ["get", "stack"], 1], 9, 6],
               "circle-stroke-width": ["case", [">", ["get", "stack"], 1], 3, 2],
               "circle-stroke-color": [
@@ -441,7 +441,7 @@ export default function SalesMap({
     const color: ExpressionSpecification = [
       "case",
       ["==", ["get", "value"], null],
-      "#bec7c4",
+      "#c7cbd2",
       ["<=", ["get", "value"], thresholds[0]],
       palette[0],
       ["<=", ["get", "value"], thresholds[1]],

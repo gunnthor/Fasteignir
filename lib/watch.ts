@@ -12,10 +12,11 @@ import type { Listing } from "./listing-types";
 export const MAX_AREAS = 10;
 export const AREA_NAME_MAX = 60;
 // Restrained, distinguishable outlines that keep 3:1 contrast on the map base.
+// The first is the default for a new area; stored areas keep their colour.
 export const AREA_COLORS = [
-  "#2e715c",
-  "#b45a24",
   "#3f62b0",
+  "#b45a24",
+  "#2e715c",
   "#8c4592",
   "#8a6d0f",
   "#24808f",

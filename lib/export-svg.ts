@@ -8,17 +8,17 @@ export type Theme = "light" | "dark";
 const THEMES = {
   light: {
     bg: "#ffffff",
-    text: "#223a33",
-    muted: "#53665d",
-    grid: "#e5eae5",
-    series: ["#2e715c", "#c9560c"],
+    text: "#16191f",
+    muted: "#5c6370",
+    grid: "#e4e7ec",
+    series: ["#2457d6", "#c9560c"],
   },
   dark: {
-    bg: "#1c2b25",
-    text: "#e7eee9",
-    muted: "#a0b1a7",
-    grid: "#35483f",
-    series: ["#8bccae", "#e08a4f"],
+    bg: "#181b21",
+    text: "#e8eaee",
+    muted: "#9ba3af",
+    grid: "#2c313a",
+    series: ["#82a9ff", "#e08a4f"],
   },
 } as const;
 const FONT = "DM Sans, Arial, Helvetica, sans-serif";
