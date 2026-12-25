@@ -2,10 +2,18 @@
 
 Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
-Last updated: 2026-12-25 (session 12, committed locally, not deployed).
+Last updated: 2026-12-25 (session 12, deployed 11:14 UTC).
 
-**Session 12 (2026-12-25; committed locally, not pushed or deployed —
-awaiting the owner's approval; deploy order in NEXT_SESSION.md):** valuation
+**Session 12 (2026-12-25; 46df71d deployed with the owner's approval at
+11:10–11:14 UTC: worker, 0026, sync-jobs (15 jobs), `lukr_units_import`
+(2 min 19 s; 65 267 register units, 18 790 register homes added, 4 892
+buildings created, both reconciliation checks passed, fasteignamat agrees
+with Kaupskrá for 99,7 % of 42 651 shared units), `listings_rematch`
+(7 031 matched, 1 203 review, 150 unmatched), `valuations_refresh` (2 739
+of 3 380 units available; 773 register homes valued, 52 with an assumed
+year), then the site (.next-a). Smoke on fasteign.gunnthor.is passed:
+/api/properties?id=2000333 gives `source: "register"`, /eign/2000333
+shows "Engin skráð sala" and 187,3 M, /api/estimate available):** valuation
 coverage, under the owner's priority on accurate valuations. D44 (migration
 0026): weekly job `lukr_units_import` loads Reykjavík's open property
 register (LUKR unit layer, 91 416 spaces, 65 267 fastanúmer) into

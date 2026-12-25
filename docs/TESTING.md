@@ -47,7 +47,10 @@ dry run).
 
 Start a production build, then run with `TEST_BASE_URL=http://localhost:<port>`.
 Use `localhost`, not `127.0.0.1`. Accounts tests need `DATABASE_URL` in the
-test process too (`set -a; . ./.env.local; set +a`).
+test process too (`set -a; . ./.env.local; set +a`). On `127.0.0.1` (the
+config's default) the production session cookie is `Secure`, so
+`page.request` downloads answer 401 (session4's document test);
+`FASTEIGN_INSECURE_COOKIES=1` on the server also avoids it.
 
 - app, features, ux, maintenance, phase2, listings: 35 pass with `.env.local`.
 - eignavakt: start the server with `LISTINGS_VISIR=0 EIGNAVAKT_DEV=1

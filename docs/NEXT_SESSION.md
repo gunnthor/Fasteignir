@@ -26,8 +26,10 @@ reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 
 ## Session 12 (2026-12-25) — Reykjavík homes never sold since 2006, from the city register (D44)
 
-Committed locally, **not pushed or deployed** (needs the owner's approval).
-Deploy order: push the commit; `deploy/worker/push-worker.sh
+**Deployed** 2026-12-25 11:10–11:14 UTC with the owner's approval (46df71d;
+numbers in PROGRESS.md). A follow-up commit after it fixes one source line
+on /eign for register homes ("Fasteignamat og brunabótamat" named HMS);
+it is not deployed yet. The order that was used: push the commit; `deploy/worker/push-worker.sh
 root@2.29.204.202`; the installer applies 0026; `sync-jobs` (15 jobs); `run
 lukr_units_import` (46 requests to lukrgatt.reykjavik.is at 1,5 s, ≈ 13 s
 to load locally; check the summary: `homes.candidates` ≈ 18 800,

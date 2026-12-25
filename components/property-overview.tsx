@@ -516,7 +516,9 @@ export function Overview({
           </li>
           {record && (
             <li>
-              Fasteignamat og brunabótamat: HMS, eins og það var síðast sótt.
+              {record.assessmentSource === "register"
+                ? "Fasteignamat og brunabótamat: fasteignaskrá Reykjavíkurborgar, sótt um leið og stærðin."
+                : "Fasteignamat og brunabótamat: HMS, eins og það var síðast sótt."}
             </li>
           )}
           {point && (

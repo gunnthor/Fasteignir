@@ -120,6 +120,9 @@ test("/eign shows a home without sales: no contracts, the register's values and 
   await expect(page.getByTestId("overview-sources")).toContainText(
     "Landupplýsingakerfi Reykjavíkur",
   );
+  await expect(page.getByTestId("overview-sources")).toContainText(
+    "Fasteignamat og brunabótamat: fasteignaskrá Reykjavíkurborgar",
+  );
   // Every section link has a target.
   for (const href of await page
     .getByTestId("section-nav")
