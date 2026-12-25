@@ -4,7 +4,10 @@ Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
 Last updated: 2026-12-25 (colour palette after session 11).
 
-**Colour palette (2026-12-25; committed, not deployed):** at the owner's
+**Colour palette (2026-12-25; b7d35b0 pushed and the site deployed with the
+owner's approval ~00:20 UTC with push.sh, on .next-a; the worker was not
+updated, since only its email colours changed and email sending is off
+there):** at the owner's
 request ("i dont like the greenish vibe of it. make it clean") the site
 moved from green-tinted tokens to neutral greys with one blue accent
 (app/globals.css: light `#2457d6`, dark `#82a9ff` on a neutral charcoal).
