@@ -20,7 +20,7 @@ import { RENOVATION_GROUPS, type RenovationGroup } from "./renovation-filters";
 import { getSnapshot } from "./server";
 import { assessmentFor } from "./valuation/assessment-db";
 import { isEnsemble, type Blended } from "./valuation/blend";
-import { unitFromSales, valueUnit } from "./valuation/estimate";
+import { unitFacts, valueUnit } from "./valuation/estimate";
 import { currentModel } from "./valuation/model-store";
 
 // --- Estimate --------------------------------------------------------------
@@ -74,7 +74,7 @@ export async function estimateForUnit(
       currentModel(),
       assessmentFor(unit.propertyId, asOf),
     ]);
-    const facts = unitFromSales(rows, unit.propertyId);
+    const facts = unitFacts(rows, unit.propertyId, unit);
     const subject = {
       propertyId: unit.propertyId,
       postcode: unit.postcode,

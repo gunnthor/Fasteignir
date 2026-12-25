@@ -276,7 +276,12 @@ export function AssessmentSection({ record }: { record: PropertyRecord }) {
   return (
     <>
       <h2 className="history-heading" id="fasteignamat">
-        Fasteignamat og brunabótamat <small>frá HMS</small>
+        Fasteignamat og brunabótamat{" "}
+        <small>
+          {record.assessmentSource === "register"
+            ? `frá HMS, eins og fasteignaskrá Reykjavíkurborgar birtir það${record.register?.assessmentYear ? ` (fasteignamat ${record.register.assessmentYear})` : ""}`
+            : "frá HMS"}
+        </small>
       </h2>
       <ul className="micro">
         {Object.keys(ASSESSMENT).map((kind) => {

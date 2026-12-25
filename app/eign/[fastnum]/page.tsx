@@ -20,6 +20,7 @@ import { SalesHistory } from "@/components/sales-history";
 import { nearby } from "@/lib/app/nearby";
 import { currentUser } from "@/lib/auth/session";
 import { databaseConfigured, getPool } from "@/lib/db/pool";
+import { registerHistory } from "@/lib/history";
 import { lookupHistory } from "@/lib/history-lookup";
 import { timeIndexFor } from "@/lib/index-series";
 import { getProperties, getSnapshot } from "@/lib/server";
@@ -35,8 +36,16 @@ import {
 import { siblingsOf } from "@/lib/units";
 
 type Props = { params: Promise<{ fastnum: string }> };
+// The property's sales history; for a home from the Reykjavík register that
+// has never sold since 2006 (D44), an empty one.
+async function historyOf(id: string, unit: Awaited<ReturnType<typeof units>>) {
+  const h = await lookupHistory(id);
+  return h ?? (unit?.source === "register" ? registerHistory(unit) : null);
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const h = await lookupHistory((await params).fastnum).catch(() => null);
+  const id = (await params).fastnum;
+  const h = await historyOf(id, await units(id)).catch(() => null);
   return h
     ? {
         title: `${h.address}, ${h.postcode}`,
@@ -72,14 +81,15 @@ export default async function PropertyPage({ params }: Props) {
   const id = (await params).fastnum,
     asOf = new Date().toISOString().slice(0, 10),
     db = databaseConfigured();
-  const [history, unit, record, user, rep] = await Promise.all([
-    lookupHistory(id),
+  const [unit, record, user, rep] = await Promise.all([
     units(id),
     propertyRecord(id),
     currentUser(),
     report(),
   ]);
+  const history = await historyOf(id, unit);
   if (!history) notFound();
+  const latest = history.latest;
   const viewer: Viewer = user ? { userId: user.userId } : null;
   const [valuation, data, around, indexChange] = await Promise.all([
     unit ? estimateForUnit(unit, asOf) : null,
@@ -87,19 +97,15 @@ export default async function PropertyPage({ params }: Props) {
     db
       ? nearby(getPool(), history.propertyId).catch(() => null)
       : Promise.resolve(null),
-    history.latest.price > 0
-      ? areaIndexChange(
-          unit?.type ?? history.latest.type,
-          history.latest.date,
-          asOf,
-        )
+    latest && latest.price > 0
+      ? areaIndexChange(unit?.type ?? latest.type, latest.date, asOf)
       : null,
   ]);
   const headline = headlineEstimate(record?.valuations ?? [], valuation, asOf);
   // The property's sales against the area index (§19 "Price development").
-  const indexType = unit?.type ?? history.latest.type;
+  const indexType = unit?.type ?? latest?.type;
   const development =
-    indexType === "apartment" || indexType === "house"
+    latest && (indexType === "apartment" || indexType === "house")
       ? priceDevelopment(history.sales, await timeIndexFor(indexType), asOf)
       : null;
   // Advertisement data is for signed-in users only (D33), also in the

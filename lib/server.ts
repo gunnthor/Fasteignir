@@ -33,7 +33,7 @@ export function getSnapshot(): Promise<Snapshot> {
 }
 
 let properties: Promise<import("./properties").PropertyRecord[]> | undefined;
-export function getProperties() {
+function fileProperties() {
   return (properties ??= readFile(
     path.join(process.cwd(), "data/processed/properties.json.gz"),
   )
@@ -47,6 +47,34 @@ export function getProperties() {
       properties = undefined;
       throw error;
     }));
+}
+
+// The property index: the snapshot's units (Kaupskrá) and, with a database,
+// the Reykjavík register's homes Kaupskrá lacks (D44), re-read hourly. Without
+// the database, or if it fails, the snapshot's alone.
+const REGISTER_TTL_MS = 3_600_000;
+// `at`: when the entry expires.
+let merged:
+  | { at: number; rows: Promise<import("./properties").PropertyRecord[]> }
+  | undefined;
+export function getProperties() {
+  if (!process.env.DATABASE_URL) return fileProperties();
+  if (!merged || Date.now() > merged.at) {
+    const entry = { at: Date.now() + REGISTER_TTL_MS } as NonNullable<
+      typeof merged
+    >;
+    entry.rows = (async () => {
+      const file = await fileProperties();
+      const { registerHomes, mergeIndex } = await import("./register-homes");
+      const register = await registerHomes().catch(() => null);
+      // A failed read is tried again after five minutes, not per request.
+      if (!register) entry.at = Date.now() + 300_000;
+      return mergeIndex(file, register ?? []);
+    })();
+    entry.rows.catch(() => (merged = undefined));
+    merged = entry;
+  }
+  return merged.rows;
 }
 
 // Per-property sales histories kept as unparsed JSON lines (about a third of

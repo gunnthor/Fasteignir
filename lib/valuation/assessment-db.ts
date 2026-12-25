@@ -6,6 +6,7 @@ import { databaseConfigured, getPool, type Queryable } from "../db/pool";
 import {
   assessmentYear,
   currentAssessmentYear,
+  NEW_BUILDING_YEARS,
   type Assessment,
 } from "./assessment";
 
@@ -46,7 +47,12 @@ export type UnitAssessments = {
   previousAssessment: Assessment | null;
 };
 
-// Current assessments of the given units.
+// Current assessments of the given units. A home known only from the
+// Reykjavík register (D44, attributes_source 'register') has its value in
+// core.register_units with the year stamped when it was loaded: the current
+// assessment when that is the register's year, the previous one when the
+// city's layer still had last year's values; none for a building of the last
+// NEW_BUILDING_YEARS (an unsold new unit's value is often a stage's).
 export async function currentAssessments(
   db: Queryable,
   fastnums: string[],
@@ -67,15 +73,37 @@ export async function currentAssessments(
      ORDER BY a.fastnum, a.ended_batch_id IS NULL, a.ended_batch_id DESC`,
     [fastnums],
   );
+  const register = await db.query<{
+    fastnum: string;
+    value: string;
+    year: number;
+  }>(
+    `SELECT r.fastnum, r.fasteignamat_isk::text AS value, r.assessment_year AS year
+     FROM core.register_units r
+     JOIN core.property_units p ON p.fastnum = r.fastnum AND p.attributes_source = 'register'
+     WHERE r.fastnum = ANY($1::text[]) AND r.removed_batch_id IS NULL AND r.fasteignamat_isk > 0
+       AND r.assessment_year IN ($2, $2 - 1)
+       AND (p.built_year IS NULL OR p.built_year <= $2 - $3)`,
+    [fastnums, year, NEW_BUILDING_YEARS],
+  );
   const out = new Map<string, UnitAssessments>();
-  for (const x of r.rows) {
-    const u = out.get(x.fastnum) ?? {
+  const entry = (fastnum: string) => {
+    const u = out.get(fastnum) ?? {
       assessment: null,
       previousAssessment: null,
     };
+    out.set(fastnum, u);
+    return u;
+  };
+  for (const x of r.rows) {
+    const u = entry(x.fastnum);
     if (x.current) u.assessment = { value: Number(x.value), year };
     else u.previousAssessment = { value: Number(x.value), year: year - 1 };
-    out.set(x.fastnum, u);
+  }
+  for (const x of register.rows) {
+    const u = entry(x.fastnum);
+    if (x.year === year) u.assessment = { value: Number(x.value), year };
+    else u.previousAssessment = { value: Number(x.value), year: year - 1 };
   }
   return out;
 }

@@ -18,6 +18,11 @@ export type PropertyRecord = Pick<
   // The latest contract covered several units (one FAERSLUNUMER, several
   // rows): its EINFLM is the whole contract's area, not this unit's (D20).
   bundle?: boolean;
+  // A home Kaupskrá does not have, from the Reykjavík register (D44): its
+  // facts are the register's (recordedAt is the load date) and it has no
+  // sales; its staðfang's point, since no sale carries one.
+  source?: "register";
+  point?: [number, number];
 };
 export function buildPropertyIndex(
   rows: Sale[],

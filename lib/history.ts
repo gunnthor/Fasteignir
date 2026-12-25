@@ -247,7 +247,9 @@ export type Step = {
   noComparison: "not_comparable" | "no_comparable_earlier" | null;
 };
 
-export type HistoryStatus = "confirmed" | "uncertain" | "single";
+// "none": a home from the Reykjavík register with no contract in Kaupskrá
+// (D44, registerHistory).
+export type HistoryStatus = "confirmed" | "uncertain" | "single" | "none";
 
 export function describeHistory(h: PropertyHistory) {
   const steps: Step[] = [];
@@ -304,12 +306,35 @@ export function describeHistory(h: PropertyHistory) {
       consistent = false;
   }
   const status: HistoryStatus =
-    h.sales.length < 2 ? "single" : consistent ? "confirmed" : "uncertain";
+    h.sales.length === 0
+      ? "none"
+      : h.sales.length < 2
+        ? "single"
+        : consistent
+          ? "confirmed"
+          : "uncertain";
   return {
     ...h,
     status,
     steps: steps.reverse(), // newest first for display
-    latest: h.sales.at(-1)!,
+    latest: (h.sales.at(-1) ?? null) as HistoryEntry | null,
   };
 }
 export type DescribedHistory = ReturnType<typeof describeHistory>;
+
+// The page history of a home with no contract in Kaupskrá, from its
+// Reykjavík register record (D44).
+export function registerHistory(p: {
+  propertyId: string;
+  address: string;
+  postcode: string;
+  municipalityName: string;
+}): DescribedHistory {
+  return describeHistory({
+    propertyId: p.propertyId,
+    address: p.address,
+    postcode: p.postcode,
+    municipalityName: p.municipalityName,
+    sales: [],
+  });
+}

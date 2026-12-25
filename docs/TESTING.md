@@ -92,6 +92,19 @@ LISTINGS_FIXTURES=1 EIGNAVAKT_DEV_DIR=.eignavakt-test` (otherwise they fail or
 - til-solu-db: 2; start the server with `EIGNAVAKT_DEV=0 LISTINGS_VISIR=0`
   (otherwise it skips). The feed may report "stale" when the local
   listings_sync is older than 3 h; the test accepts that.
+- Session 12 (D44, 2026-12-25): npm test 347, test:db 96, browser 89
+  passed + 2 skipped (til-solu-db) serial against a build without
+  `DATABASE_URL` run with `.env.local` and the Eignavakt switches; phase2's
+  unit test failed once (the register adds an 8th unit at Langahlíð 19, so
+  the list folds), was updated and passed. New: tests/lukr-units.test.ts
+  (10: parsing, raw keys, homes, rooms mapping, aggregation, index merge,
+  empty history, record facts, new-series year),
+  tests/db/register-units.test.ts (3: one unit per fastanúmer, staðfang
+  methods, only unsold homes added, blocks and shops left out, unchanged
+  layer skipped, the 90 % guard, removal unless referenced),
+  tests/browser/session12.spec.ts (3: lookup and estimate with the
+  register's fasteignamat, /verdmat prefill, /eign without sales). Needs a
+  database with `lukr_units_import` and `valuations_refresh` run.
 - Session 11 (D42–D43, 2026-12-24): npm test 337, test:db 93, browser
   83 pass + 6 skipped, same setup. New unit file tests/assessment.test.ts
   (assessment years and levels, floors, the register's year, the

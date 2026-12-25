@@ -1,7 +1,7 @@
 # Next session
 
 Read MASTER_PROMPT.md, then docs/PROGRESS.md (authoritative status) and
-docs/DECISIONS.md (D1–D43). Sessions 1–3 are committed and pushed (177a074,
+docs/DECISIONS.md (D1–D44). Sessions 1–3 are committed and pushed (177a074,
 af90a2a, 98d6a30). Session 4 (00404b8) was pushed and deployed with the owner's approval on
 2026-12-21 07:45 UTC. Session 3 was deployed with approval on 2026-12-21
 00:20 UTC: worker pushed, installer applied 0012–0014, `sync-jobs`
@@ -23,6 +23,49 @@ on the server since 2026-12-20 17:25 UTC (worker pushed, 0008 applied,
 Staðfangaskrá reloaded: 49 702 rows in scope, 90 438 ended out_of_scope,
 reconciliation passed). Kaupskrá narrows at the first daily run (04:41 UTC
 2026-12-21): check it.
+
+## Session 12 (2026-12-25) — Reykjavík homes never sold since 2006, from the city register (D44)
+
+Committed locally, **not pushed or deployed** (needs the owner's approval).
+Deploy order: push the commit; `deploy/worker/push-worker.sh
+root@2.29.204.202`; the installer applies 0026; `sync-jobs` (15 jobs); `run
+lukr_units_import` (46 requests to lukrgatt.reykjavik.is at 1,5 s, ≈ 13 s
+to load locally; check the summary: `homes.candidates` ≈ 18 800,
+reconciliation passed); `run listings_rematch`; `run valuations_refresh`;
+then `deploy/push.sh root@2.29.204.202`. The site works before the
+migration (the index falls back to the snapshot; `propertyRecord` tolerates
+the missing table), but deploy the worker first. Smoke: `/api/properties?id=2000333`
+gives `source: "register"`, `/eign/2000333` shows "Engin skráð sala" with
+fasteignamat and an estimate, `/api/estimate` for it has
+`assessmentUsed.source = "register"`. **The owner must send the LUKR notice**
+(docs/LUKR_NOTIFICATION.md, now listing this layer) to lukr@reykjavik.is.
+
+- Loader: lib/etl/sources/lukr-units.ts (download, versioned raw, register,
+  staðfang, assessment year, homes, reconciliation), lukr-units-parse.ts
+  (pure; `kaupskraRooms`, `aggregateUnits`). Migration 0026 (applied only
+  locally so far): `raw.lukr_units`, `core.register_units`,
+  `core.property_units.attributes_source`.
+- Valuation: assessment-db.ts reads the register's fasteignamat for
+  register homes; jobs.ts `unitRows` falls back to register size, rooms,
+  year and point, and values a new-series home without a year as built this
+  year (`built_assumed` in inputs; lib/listing-ad.ts reads it for both
+  bases).
+- Site: lib/register-homes.ts + `getProperties()` (hourly merge with a
+  database), `unitFacts` (point and floor from the record), /eign for a
+  home without sales (`registerHistory`, status `none`), register
+  fasteignamat on the record (`assessmentSource`), lookup and /verdmat
+  labels, /um-gognin credit.
+- Evidence: 2 074 Reykjavík sales since March 2026 valued with each
+  register's facts: median error 3,04 % (register) vs 2,94 % (Kaupskrá);
+  script data/evaluation/ml/check-register-facts.mts (ignored folder).
+- Tests: npm test 347 (new tests/lukr-units.test.ts), test:db 96 (new
+  tests/db/register-units.test.ts), browser: new session12.spec.ts (3);
+  phase2's unit test now allows the 8th unit the register adds at
+  Langahlíð 19.
+- Ideas not done: an open per-unit register for the other municipalities
+  (DATA_SOURCES lists none; not searched this session); LUKR's
+  `Byggingar_upplysingar` could give building facts (lift, floors); floor
+  from the description text; comparables' β per type.
 
 ## Session 11 (2026-12-24) — fasteignamat in the estimate, advertisements valued from their facts (D42, D43)
 

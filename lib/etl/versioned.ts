@@ -17,6 +17,7 @@ export type VersionStats = {
 const TABLES = {
   "raw.hms_kaupskra": "row_key",
   "raw.hms_stadfangaskra": "hnitnum",
+  "raw.lukr_units": "row_key",
 } as const;
 export type VersionedTable = keyof typeof TABLES;
 

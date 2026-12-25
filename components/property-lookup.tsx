@@ -82,6 +82,9 @@ export function PropertyLookup({
               {p.addressUnits && p.addressUnits > 1
                 ? ` · ${p.addressUnits} eignir á staðfanginu`
                 : ""}
+              {p.source === "register"
+                ? " · ekki seld frá 2006, úr fasteignaskrá Reykjavíkur"
+                : ""}
             </small>
             {p.unitStatus === "shared_code" && (
               <small className="unit-warning">
@@ -93,8 +96,10 @@ export function PropertyLookup({
         ))}
       </div>
       <p className="micro">
-        Leit í sögulegum kaupsamningum HMS, ekki tæmandi eignaskrá. Athugaðu
-        fastanúmer og einingu áður en þú velur.
+        {items.some((p) => p.source === "register")
+          ? "Leit í kaupsamningum HMS frá 2006 og, í Reykjavík, fasteignaskrá borgarinnar; ekki tæmandi eignaskrá."
+          : "Leit í sögulegum kaupsamningum HMS, ekki tæmandi eignaskrá."}{" "}
+        Athugaðu fastanúmer og einingu áður en þú velur.
       </p>
     </section>
   );

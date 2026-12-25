@@ -23,6 +23,11 @@ import { median } from "../data";
 import { indexAt } from "./gbm";
 
 export type Assessment = { value: number; year: number };
+
+// An unsold unit's fasteignamat in a building of the last five years is
+// often still a building stage's (D43), so it is not an input for units
+// known only from an advertisement or from the Reykjavík register (D44).
+export const NEW_BUILDING_YEARS = 5;
 export type AssessmentLevels = {
   apartment: Record<string, number>;
   house: Record<string, number>;

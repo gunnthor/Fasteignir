@@ -8,6 +8,7 @@ npm run db:migrate            # apply migrations, register jobs and quality chec
 npm run worker -- status      # migrations, jobs, last runs, watermarks
 npm run worker -- run hms_stadfangaskra_import --file data/raw/stadfangaskra.csv
 npm run worker -- run hms_kaupskra_import            # downloads (conditional GET)
+npm run worker -- run lukr_units_import              # Reykjavík register (D44); --file <saved .json[.gz]>
 npm run worker -- run listings_sync --dry-run        # counts only, rolled back
 npm run worker -- run-scheduled daily
 npm run worker -- retry-failed

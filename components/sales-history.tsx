@@ -64,7 +64,9 @@ const UNIT_STATUS: Record<UnitStatus, string> = {
 type Unit = PropertyResult & { siblings: PropertyRecord[] };
 function UnitPanel({ unit, latest }: { unit: Unit; latest: string }) {
   const u = decodeUnitCode(unit.unitCode),
-    others = unit.siblings.filter((s) => s.propertyId !== unit.propertyId);
+    others = unit.siblings.filter((s) => s.propertyId !== unit.propertyId),
+    // Reykjavík homes never sold since 2006 (D44) are listed too.
+    register = unit.siblings.some((s) => s.source === "register");
   return (
     <section className="panel unit-panel" aria-labelledby="unit-title">
       <h2 id="unit-title">Eining og staðfang</h2>
@@ -93,7 +95,7 @@ function UnitPanel({ unit, latest }: { unit: Unit; latest: string }) {
             {others.length === 1
               ? "Ein önnur eign"
               : `${others.length} aðrar eignir`}{" "}
-            á sama staðfangi í kaupskrá
+            á sama staðfangi{register ? "" : " í kaupskrá"}
           </summary>
           <ul>
             {unit.siblings.map((s) => (
@@ -116,9 +118,11 @@ function UnitPanel({ unit, latest }: { unit: Unit; latest: string }) {
             ))}
           </ul>
           <p className="micro">
-            Aðeins eignir sem hafa verið seldar frá 2006 eru í kaupskrá. Hæð og
-            rými eru skráningarnúmer HMS, ekki endilega hæð eins og hún er nefnd
-            í húsinu.
+            {register
+              ? "Eignir sem hafa verið seldar frá 2006 eru úr kaupskrá HMS; aðrar íbúðir úr fasteignaskrá Reykjavíkurborgar."
+              : "Aðeins eignir sem hafa verið seldar frá 2006 eru í kaupskrá."}{" "}
+            Hæð og rými eru skráningarnúmer HMS, ekki endilega hæð eins og hún
+            er nefnd í húsinu.
           </p>
         </details>
       )}
@@ -144,6 +148,12 @@ const STATUS = {
     title: "Engin fyrri sala skráð",
     text: () =>
       "Aðeins einn kaupsamningur um þetta fastanúmer er í kaupskrá HMS (frá 2006). Ekki er hægt að sýna verðbreytingu.",
+  },
+  none: {
+    icon: Info,
+    title: "Engin skráð sala",
+    text: () =>
+      "Enginn kaupsamningur um þetta fastanúmer er í kaupskrá HMS (frá 2006). Stærð, herbergi, byggingarár og fasteignamat koma úr fasteignaskrá Reykjavíkurborgar (Landupplýsingakerfi Reykjavíkur).",
   },
 } as const;
 
@@ -284,7 +294,7 @@ export function SalesHistory({
       <h1>{history.address}</h1>
       <p className="intro">
         {history.postcode} {history.municipalityName} · Fastanúmer{" "}
-        {history.propertyId} · {unitLabel(latest.unitCode)}
+        {history.propertyId} · {unitLabel(latest?.unitCode ?? unit?.unitCode)}
       </p>
       {!overview && statusBox}
       {sections && sections.length > 1 && (
@@ -301,7 +311,9 @@ export function SalesHistory({
         </nav>
       )}
       {overview}
-      {unit && <UnitPanel unit={unit} latest={latest.unitCode} />}
+      {unit && (
+        <UnitPanel unit={unit} latest={latest?.unitCode ?? unit.unitCode} />
+      )}
       <div className="history-actions">
         <Link
           className="primary-button"
@@ -325,30 +337,34 @@ export function SalesHistory({
           Leita að annarri eign
         </Link>
       </div>
-      <p className="notice availability" role="note">
-        <Info size={16} />
-        <span>
-          Fyrra söluverð er ekki endilega fyrra verðmæti sömu eignar.
-          Endurbætur, viðbyggingar, breytt skipting eininga, ástand og óvenjuleg
-          kjör geta skýrt muninn. Breytingar eru í nafnverði, ekki leiðréttar
-          fyrir verðbólgu, og eru hvorki ávöxtun, verðþróun markaðarins né
-          opinber verðvísitala.
-        </span>
-      </p>
+      {history.sales.length > 0 && (
+        <p className="notice availability" role="note">
+          <Info size={16} />
+          <span>
+            Fyrra söluverð er ekki endilega fyrra verðmæti sömu eignar.
+            Endurbætur, viðbyggingar, breytt skipting eininga, ástand og
+            óvenjuleg kjör geta skýrt muninn. Breytingar eru í nafnverði, ekki
+            leiðréttar fyrir verðbólgu, og eru hvorki ávöxtun, verðþróun
+            markaðarins né opinber verðvísitala.
+          </span>
+        </p>
+      )}
       <h2 className="history-heading" id="kaupsaga">
         Skráðir kaupsamningar <small>nýjast fyrst</small>
       </h2>
       {overview && statusBox}
-      <ol className="history-list">
-        {history.steps.map((step) => (
-          <StepCard
-            key={step.sale.id}
-            step={step}
-            postcode={history.postcode}
-            prior={history.sales.find((s) => s.id === step.previous?.id)}
-          />
-        ))}
-      </ol>
+      {history.steps.length > 0 && (
+        <ol className="history-list">
+          {history.steps.map((step) => (
+            <StepCard
+              key={step.sale.id}
+              step={step}
+              postcode={history.postcode}
+              prior={history.sales.find((s) => s.id === step.previous?.id)}
+            />
+          ))}
+        </ol>
+      )}
       {children}
       <details className="explainer">
         <summary>

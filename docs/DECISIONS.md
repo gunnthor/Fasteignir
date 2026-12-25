@@ -1077,3 +1077,70 @@ Decision (migration 0025, lib/valuation/listing-valuations.ts):
   price was 1,025 × the unit-based estimate, 1,02 × the advertisement-based
   one with a fasteignamat, 1,07 × without one (mostly new buildings, which
   ask a premium) and 1,05 × for those valued as built this year.
+
+## D44 — Reykjavík homes never sold since 2006, from the city's register (2026-12-25, session 12)
+
+Context: the unit register is built from Kaupskrá, so a home not sold since
+2006 is unknown to the site: no /eign page, no lookup on /verdmat, no
+estimate for its advertisement except from the page's own facts (D43).
+Locally Reykjavík had 40 329 residential units from Kaupskrá against about
+58 700 in the city's register. HMS's own unit register is paid (DATA_SOURCES
+§1.2). Reykjavík publishes its part of the national property register as
+open data in LUKR (DATA_SOURCES §1.3), free with a notice to the city.
+
+Decision (migration 0026, lib/etl/sources/lukr-units.ts,
+lukr-units-parse.ts, lib/register-homes.ts):
+
+- Weekly job `lukr_units_import` (runOrder 15, after Staðfangaskrá) reads
+  the ArcGIS layer OpinGognTolfraedi/Mannvirkjaupplysingar_herbergi
+  (91 416 spaces, 65 267 fastanúmer; returnCountOnly, then pages of 2 000
+  by OBJECTID that must add up to the count), archives it, keeps every
+  space versioned in `raw.lukr_units` and one unit per fastanúmer in
+  `core.register_units`. Same safeguards as the other loads: sha256 dedupe,
+  a refusal when the layer has under 90 % of the current rows, rejected rows
+  with reasons, two reconciliation checks, dry run.
+- Checked against Kaupskrá for the 42 655 units both have: area is the sum
+  of a fasteign's spaces (89 %), fasteignamat is house + land value (99,7 %,
+  the 2026 values), FEPILOG is matshluti + floor + unit (99,2 %), the year
+  agrees (99,6 %), GERD 1–2/3 gives the type (98,6 %). LUKR counts more
+  rooms: Kaupskrá's count is one less up to four rooms in a flat (five in a
+  house) and two less above (86 % of flats and 63 % of houses agree; 84 %
+  and 34 % for one less throughout).
+- Staðfang: exact landnr + street + number (57 101), else the Kaupskrá
+  staðfang of other units in the same building (6 865), the only staðfang on
+  the street (350) or parcel (57), else the nearest staðfang of the same
+  street within about 130 m (858); 36 none.
+- A residential unit with one or two home spaces that Kaupskrá does not
+  have is added to `core.property_units` with `attributes_source =
+'register'` (18 799 locally: 14 650 flats, 4 149 houses). A fastanúmer with
+  more home spaces is a block let as one fasteign (178, e.g. a student
+  building of 323 spaces) and is not a home. Kaupskrá facts always win:
+  Kaupskrá's load marks a unit `kaupskra` again when it sells. A register
+  home that leaves the layer is removed unless an advertisement, a user's
+  property, watch, comparison or plan, a valuation or a renovation refers to
+  it.
+- Valuation: the register's fasteignamat is used when its year is the
+  current assessment year (or the previous one), told by comparing the
+  register with Kaupskrá's current values (99,7 % equal locally); never for
+  buildings of the last five years (D43). A register home without a year
+  whose fastanúmer is of the newest series is valued as built this year
+  (D43's rule; 93 % of such homes with a year were built 2022 or later) and
+  the inputs say so. The new-series threshold reads Kaupskrá units only.
+- Site: with a database the property index (`getProperties`) adds the
+  register homes, re-read hourly; without one, or if the read fails, the
+  snapshot's units alone. The lookup marks them ("ekki seld frá 2006");
+  /verdmat says the facts are the city register's; /eign shows them with "Engin
+  skráð sala", the register's fasteignamat and brunabótamat with their
+  source, the estimate and every other section. Point and floor come from
+  the record when no sale carries them.
+- Check on 2 074 Reykjavík sales from March 2026 whose unit both registers
+  have (data/evaluation/ml, not committed): estimates from the register's
+  facts have a median error of 3,04 % against 2,94 % from Kaupskrá's (the
+  forest may have seen these sales, so only the difference counts). LUKR's own point
+  was worse than the staðfang's (3,21 %), so the staðfang's point is used.
+- Locally, active advertisements matched to a unit with an estimate rose
+  from 318 to 794 in Reykjavík; of the 481 matched to register homes, the
+  unit-based estimate and the advertisement-based one (D43) differ by a
+  median 3,2 % where both exist.
+- The licence asks for a notice to lukr@reykjavik.is; the draft
+  (docs/LUKR_NOTIFICATION.md) now lists this layer. The owner sends it.

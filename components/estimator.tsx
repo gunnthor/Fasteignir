@@ -261,9 +261,9 @@ export function Estimator() {
                 {unitLabel(property.unitCode)}
               </p>
               <p>
-                Upplýsingar úr samningi {date(property.recordedAt)}. Yfirfarðu
-                stærð, herbergi og byggingarár. Fyrri sölur þessarar eignar eru
-                undanskildar matinu.
+                {property.source === "register"
+                  ? "Upplýsingar úr fasteignaskrá Reykjavíkurborgar; eignin hefur ekki verið seld frá 2006. Yfirfarðu stærð, herbergi og byggingarár."
+                  : `Upplýsingar úr samningi ${date(property.recordedAt)}. Yfirfarðu stærð, herbergi og byggingarár. Fyrri sölur þessarar eignar eru undanskildar matinu.`}
               </p>
               {property.bundle && (
                 <p data-testid="bundle-note">
@@ -277,7 +277,9 @@ export function Estimator() {
                   className="text-link"
                   href={`/eign/${property.propertyId}`}
                 >
-                  Skoða sölusögu eignarinnar →
+                  {property.source === "register"
+                    ? "Skoða eignina →"
+                    : "Skoða sölusögu eignarinnar →"}
                 </Link>
               </p>
               <button

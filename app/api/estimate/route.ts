@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSnapshot } from "@/lib/server";
 import {
   parseExclude,
   sensitivity,
@@ -17,7 +16,9 @@ import {
   assessmentFor,
   enteredAssessmentYear,
 } from "@/lib/valuation/assessment-db";
-import { unitFromSales, valueUnit } from "@/lib/valuation/estimate";
+import { unitFacts, valueUnit } from "@/lib/valuation/estimate";
+import { findProperty } from "@/lib/properties";
+import { getProperties, getSnapshot } from "@/lib/server";
 import { currentModel } from "@/lib/valuation/model-store";
 const methodAccuracy = (a: {
   medianAbsolutePercentageError: number;
@@ -76,7 +77,15 @@ export async function GET(request: NextRequest) {
   try {
     const { rows } = await getSnapshot(),
       asOf = new Date().toISOString().slice(0, 10),
-      unit = unitFromSales(rows, propertyId),
+      // A home without sales (the Reykjavík register, D44) takes its point
+      // and floor from the property index.
+      unit = unitFacts(
+        rows,
+        propertyId,
+        propertyId
+          ? findProperty(await getProperties().catch(() => []), propertyId)
+          : null,
+      ),
       registered = await assessmentFor(propertyId, asOf),
       // The register's current value wins over a typed one for a known unit.
       assessment: Assessment | null =

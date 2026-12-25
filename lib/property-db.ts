@@ -70,6 +70,20 @@ export type PropertyRecord = {
     // The two parts of a combined estimate (D36, shown since D38).
     parts: { comparables: number; trees: number } | null;
   }[];
+  // The unit in the Reykjavík register (D44), null outside Reykjavík or
+  // before the register is loaded. Where Kaupskrá has no fasteignamat for
+  // the unit (a home never sold since 2006), `assessments` holds the
+  // register's and `assessmentSource` says so.
+  register: {
+    areaM2: number | null;
+    rooms: number | null;
+    registerRooms: number | null;
+    builtYear: number | null;
+    uses: string[];
+    assessmentYear: number | null;
+    loadedAt: string;
+  } | null;
+  assessmentSource: "kaupskra" | "register";
 };
 
 export async function propertyRecord(
@@ -86,6 +100,7 @@ export async function propertyRecord(
       assessments,
       collected,
       valuations,
+      register,
     ] = await Promise.all([
       db.query(
         `SELECT l.listing_id, s.name AS source, l.url, l.status, l.first_seen_at, l.last_seen_at, l.removed_at, l.sold_price,
@@ -137,7 +152,39 @@ export async function propertyRecord(
            FROM analytics.property_valuations WHERE fastnum = $1 ORDER BY valued_on, model LIMIT 500`,
         [fastnum],
       ),
+      // Before migration 0026 the table is missing: no register facts.
+      db
+        .query(
+          `SELECT r.area_m2::float8 AS area_m2, r.rooms, r.register_rooms, r.built_year, r.uses, r.assessment_year,
+           r.fasteignamat_isk::float8 AS fasteignamat, r.brunabotamat_isk::float8 AS brunabotamat, b.retrieved_at AS loaded_at
+         FROM core.register_units r JOIN ops.import_batches b ON b.batch_id = r.updated_batch_id
+         WHERE r.fastnum = $1 AND r.removed_batch_id IS NULL`,
+          [fastnum],
+        )
+        .catch(() => ({ rows: [] as Record<string, never>[] })),
     ]);
+    const reg = register.rows[0] ?? null;
+    const own = assessments.rows.map((a) => ({
+      kind: a.kind,
+      value: a.value_isk,
+      from: a.from_at,
+      to: a.to_at,
+    }));
+    // A home Kaupskrá does not know (D44): the register's values.
+    const fromRegister =
+      !own.length && reg
+        ? [
+            ["fasteignamat", reg.fasteignamat],
+            ["brunabotamat", reg.brunabotamat],
+          ]
+            .filter(([, v]) => Number(v) > 0)
+            .map(([kind, value]) => ({
+              kind: kind as string,
+              value: Number(value),
+              from: reg.loaded_at,
+              to: null,
+            }))
+        : [];
     return {
       listingsCollected: Boolean(collected.rows[0]?.any),
       listings: listings.rows.map((l) => {
@@ -181,13 +228,20 @@ export async function propertyRecord(
         sourceLabel: r.source_label,
         reviewNote: r.review_note,
       })),
-      assessments: assessments.rows.map((a) => ({
-        kind: a.kind,
-        value: a.value_isk,
-        from: a.from_at,
-        to: a.to_at,
-      })),
+      assessments: fromRegister.length ? fromRegister : own,
+      assessmentSource: fromRegister.length ? "register" : "kaupskra",
       valuations: valuations.rows,
+      register: reg
+        ? {
+            areaM2: reg.area_m2,
+            rooms: reg.rooms,
+            registerRooms: reg.register_rooms,
+            builtYear: reg.built_year,
+            uses: reg.uses ?? [],
+            assessmentYear: reg.assessment_year,
+            loadedAt: reg.loaded_at,
+          }
+        : null,
     };
   } catch {
     return null;

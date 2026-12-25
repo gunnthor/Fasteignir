@@ -15,6 +15,7 @@ to `max_attempts`).
 | `notifications_generate`   | every 3 h              | internal                     | listing events (also for saved searches, D21) + newly registered sales → `app.notifications`; instant emails and daily/weekly digests → outbox, except website-only watches and users who turned email off (D39) |
 | `notifications_send`       | every 3 h              | internal                     | delivers the outbox (development: file `.notifications-dev/outbox.json`; live only with `NOTIFY_EMAIL_LIVE=1`, Resend key and the admin setting)                                                                 |
 | `hms_stadfangaskra_import` | weekly                 | HMS Staðfangaskrá CSV        | parcels, addresses, points, aliases, buildings                                                                                                                                                                   |
+| `lukr_units_import`        | weekly                 | Reykjavík LUKR unit layer    | spaces → `raw.lukr_units`, one unit per fastanúmer → `core.register_units` (staðfang, assessment year), homes Kaupskrá lacks → `core.property_units` as `register` (D44)                                         |
 | `hms_kaupskra_import`      | daily                  | HMS Kaupskrá CSV             | raw versions → staging → transactions, units, assessments, buildings                                                                                                                                             |
 | `listings_confirm_sales`   | daily                  | core                         | `sold_confirmed` from a single registered sale in the window                                                                                                                                                     |
 | `valuation_model_train`    | daily (trains weekly)  | raw Kaupskrá + core          | random forest on five years of sales → `analytics.valuation_models` when the newest is ≥ 7 days old (`force` param retrains; keeps 3; D36, D37)                                                                  |
@@ -49,6 +50,16 @@ file (and ignores ETag once) instead of skipping it.
 6. Reconciliation (file vs raw current, raw vs staging, staging valid vs core); any failure rolls back.
 7. Watermarks (content hash, ETag, Last-Modified, max registration date, headers) and batch `loaded`.
 8. A gzip copy of each distinct file goes to `data/archive/<source>/` (14 newest + first per month).
+
+Reykjavík register (`lukr_units_import`, D44): an ArcGIS layer, not a file,
+so steps 1–3 are a count request and pages of 2 000 rows by OBJECTID that must
+add up to the count; the response is archived as `json.gz` and `--file
+<path>` loads a saved one. The rest follows the same steps: same SHA-256
+→ skipped, the 90 % guard (`--allow-mass-removal`), one transaction,
+rejections (`invalid_fastanumer`), reconciliation `units_vs_core` (fastanúmer
+in the layer = present register units) and `homes_vs_units` (homes to add ≤
+register units in `core.property_units`). Advertisements stating a newly
+added fastanúmer are matched again in the same transaction.
 
 Kaupskrá specifics: amounts are thousands of ISK (×1000); KAUPVERD repeats on
 every unit row of a bundle; the three assessment columns are versioned per

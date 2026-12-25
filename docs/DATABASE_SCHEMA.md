@@ -33,7 +33,7 @@ and migrations use the owner role.
 - `raw.hms_kaupskra` (row_key FAERSLUNUMER|FASTNUM, version, row_hash, payload, first/ended batch, end_reason), `raw.hms_register_values` (assessment columns per FASTNUM), `raw.hms_stadfangaskra` (key HNITNUM); view `raw.hms_kaupskra_current`
 - `staging.hms_transactions` (typed, valid, reasons[], warnings[]), `staging.match_candidates`
 - `core.land_parcels` (landnr) → `core.addresses` (heinum, geom, normalized_key, location_status) → `core.address_points` (hnitnum); `core.address_aliases` (official, dative, range, manual)
-- `core.buildings` (landnr + matshluti), `core.property_units` (fastnum, heinum, building_id, fepilog, type, area, rooms, built_year)
+- `core.buildings` (landnr + matshluti), `core.property_units` (fastnum, heinum, building_id, fepilog, type, area, rooms, built_year; since 0026 also Reykjavík homes from the city register, `attributes_source = 'register'`)
 - `core.property_assessments` (fasteignamat, fyrirhugað, brunabótamat; versioned by batch)
 - `core.transactions` (faerslunumer; price, property_count, suitable_for_valuation, exclusion_reasons, probable_duplicate_of) and `core.transaction_properties`
 
@@ -174,6 +174,21 @@ advertisements matched or no longer followed are deleted. No history: the
 unit's Verðmatssaga stays in `analytics.property_valuations`. Read by
 listing search, /auglysingar and the advertisement page (`fasteign_web`
 SELECT).
+
+**0026 Reykjavík register** (D44): source `lukr_units`. `raw.lukr_units`
+(versioned like the other raw tables: row_key `fastnum|FNUM|MHLNR|HAED|EIN`,
+`#n` for identical identifiers, the space's attributes and point as payload,
+OBJECTID left out). `core.register_units` (fastnum primary key; landnr,
+matshluti, floor_code, unit_code, fepilog, street, house_number, use_text,
+uses, type_code, residential, home_spaces, property_type, area_m2,
+register_rooms (LUKR's count) and rooms (Kaupskrá's), built_year,
+fasteignamat/lodamat/brunabotamat in krónur, assessment_year (the year
+the values belong to, told by comparison with Kaupskrá; −1 or null when
+unknown), heinum with heinum_method exact/building/street/parcel/nearest,
+geom, row_count, batch ids; removed_batch_id when it leaves the layer).
+`core.property_units.attributes_source` `kaupskra` (default) or
+`register`: a home from the register that Kaupskrá does not have. Read by
+the site (`fasteign_web` SELECT).
 
 **0014 Mínar eignir details**: `app.user_properties.ownership_pct` (0–100]
 next to purchase price, date and notes.

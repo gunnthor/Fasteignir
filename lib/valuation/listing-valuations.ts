@@ -20,7 +20,7 @@ import type { Estimate } from "../analytics";
 import type { JobContext } from "../etl/runner";
 import { postcodeScope } from "../etl/scope";
 import type { Sale } from "../types";
-import { floorFromDesignation } from "./assessment";
+import { floorFromDesignation, NEW_BUILDING_YEARS } from "./assessment";
 import { MODEL_ENSEMBLE } from "./blend";
 import { valueUnit, type ValuationSubject } from "./estimate";
 import type { StoredModel } from "./model-store";
@@ -41,7 +41,7 @@ export type ListingRow = {
   new_series?: boolean | null;
 };
 
-export const NEW_BUILDING_YEARS = 5;
+export { NEW_BUILDING_YEARS };
 
 // Advertisement type → estimate type: terraced and semi-detached houses are
 // "Sérbýli" in Kaupskrá; "other" (land, commercial, summer houses) is not
@@ -116,7 +116,10 @@ export async function listingTargets(db: pg.Pool, thisYear: number) {
   const r = await db.query<ListingRow>(
     `WITH recent AS (
        SELECT percentile_disc(0.1) WITHIN GROUP (ORDER BY fastnum) AS first_fastnum
-       FROM core.property_units WHERE built_year >= $1 AND fastnum ~ '^[0-9]{7}$')
+       FROM core.property_units
+       -- Kaupskrá's units, as when the rule was measured (D43), not the
+       -- Reykjavík register's (D44), which hold unsold new units too.
+       WHERE built_year >= $1 AND fastnum ~ '^[0-9]{7}$' AND attributes_source = 'kaupskra')
      SELECT l.listing_id, l.postcode, l.property_type, l.area_m2, l.rooms,
        coalesce(l.built_year, d.built_year) AS built_year, l.unit_designation,
        CASE WHEN m.matched THEN l.fastnum ELSE l.source_fastnum END AS source_fastnum,

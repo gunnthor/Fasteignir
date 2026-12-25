@@ -38,6 +38,15 @@ export default function About() {
         </a>
         .
       </p>
+      <p>
+        Íbúðir í Reykjavík sem ekki hafa verið seldar frá 2006, og eru því ekki
+        í kaupskránni, koma úr fasteignaskrá Reykjavíkurborgar (
+        <a href="https://reykjavik.is/landupplysingar">
+          Landupplýsingakerfi Reykjavíkur, LUKR
+        </a>
+        ): stærð, herbergi, byggingarár, fasteignamat og brunabótamat. Sölutölur
+        vefsins byggja ekki á þeim, en verðmat slíkra íbúða gerir það.
+      </p>
       <h2>Hvaða sölur teljast með?</h2>
       <ul>
         <li>

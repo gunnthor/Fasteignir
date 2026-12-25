@@ -2,7 +2,30 @@
 
 Specification: MASTER_PROMPT.md. Statuses: NOT STARTED, IN PROGRESS,
 IMPLEMENTED, VERIFIED (tested as described), BLOCKED, DEFERRED.
-Last updated: 2026-12-25 (colour palette after session 11).
+Last updated: 2026-12-25 (session 12, committed locally, not deployed).
+
+**Session 12 (2026-12-25; committed locally, not pushed or deployed —
+awaiting the owner's approval; deploy order in NEXT_SESSION.md):** valuation
+coverage, under the owner's priority on accurate valuations. D44 (migration
+0026): weekly job `lukr_units_import` loads Reykjavík's open property
+register (LUKR unit layer, 91 416 spaces, 65 267 fastanúmer) into
+`raw.lukr_units` and `core.register_units`, ties each unit to its staðfang
+(99,9 %), tells the year of its fasteignamat by comparison with Kaupskrá,
+and adds the residential units Kaupskrá lacks (never sold since 2006) to
+`core.property_units` as `register` homes: 18 799 locally (14 650 flats,
+4 149 houses), next to 40 329 Reykjavík homes from Kaupskrá. They are valued
+like any unit (the register's fasteignamat when its year is known; new
+units without a year as built this year), found by the address lookup, and
+shown on /eign with "Engin skráð sala". Room counts mapped by size and type
+(86 % of flats agree with Kaupskrá). On 2 074 Reykjavík sales since March
+2026 the register's facts give a median error of 3,04 % against 2,94 % from
+Kaupskrá's. Locally, active Reykjavík advertisements matched to a unit rose
+from 318 to 794. Tests: npm test 347, test:db 96, browser 89 passed + 2
+skipped in the full serial run; the one failure (phase2's unit list at
+Langahlíð 19, which now has an 8th unit from the register and folds) was
+fixed in the test and passed on rerun; new session12 spec 3 passed. The
+LUKR notice (docs/LUKR_NOTIFICATION.md) lists the new layer; the owner must
+send it.
 
 **Colour palette (2026-12-25; b7d35b0 pushed and the site deployed with the
 owner's approval ~00:20 UTC with push.sh, on .next-a; the worker was not

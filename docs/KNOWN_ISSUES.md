@@ -15,6 +15,20 @@ Updated 2026-12-22 (session 8).
   often differ from HMS FEPILOG numbering.
 - **New buildings.** Flats in new buildings have no Kaupskrá sale yet, so they
   have no FASTNUM in our register; listings there match the address only.
+  In Reykjavík the city register fills this since D44 once the flat is in
+  LUKR; elsewhere, and before that, advertisements are valued from their own
+  facts (D43).
+- **Homes from the Reykjavík register (D44).** Only Reykjavík publishes its
+  part of the property register openly; never-sold homes in the other
+  municipalities are still missing. The layer gives no unit's sale history,
+  so /eign shows none for them. Rooms are mapped from LUKR's count (86 % of
+  flats and 63 % of houses agree with Kaupskrá); a fastanúmer with more than
+  two home spaces (178, student and rental blocks) is not treated as a home;
+  36 units have no staðfang and 858 got the nearest one on the same street.
+  The register's fasteignamat is used only when its year can be told (by
+  comparison with Kaupskrá); after a new assessment year LUKR may lag HMS,
+  and such homes are then valued without it until the layer catches up. The
+  property index adds register homes only with a database (hourly).
 - **Load dates vs source dates.** `ops.import_batches.retrieved_at` is when we
   loaded a file, not when HMS published it; the property page therefore shows
   assessment values without dates.

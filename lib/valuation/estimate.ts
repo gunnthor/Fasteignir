@@ -48,6 +48,23 @@ export function valueUnit(
   );
 }
 
+// The point and floor of a property: from its own sales in the file, else
+// from its index record (a home from the Reykjavík register has no sales,
+// D44: its staðfang's point and its unit code's floor).
+export function unitFacts(
+  rows: Sale[],
+  propertyId: string | null | undefined,
+  record?: { point?: [number, number]; unitCode?: string } | null,
+): { point: Point; floor: number | null } {
+  const facts = unitFromSales(rows, propertyId);
+  return {
+    point:
+      facts.point ??
+      (record?.point ? { lon: record.point[0], lat: record.point[1] } : null),
+    floor: facts.floor ?? floorFromUnitCode(record?.unitCode),
+  };
+}
+
 // The staðfang point and floor of a property from the sales file (its own
 // sales carry them); nulls when it never sold. The newest sale wins.
 export function unitFromSales(

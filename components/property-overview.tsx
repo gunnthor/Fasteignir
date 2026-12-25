@@ -71,6 +71,7 @@ const HISTORY_STATUS = {
   confirmed: "samfelld sölusaga",
   uncertain: "óviss samsvörun milli samninga",
   single: "ein skráð sala",
+  none: "engin skráð sala; upplýsingar úr fasteignaskrá Reykjavíkurborgar",
 };
 export const LEVEL = {
   litil: "Lítil",
@@ -143,7 +144,7 @@ export function Overview({
         )
         .slice(0, 3)
     : [];
-  const type = unit?.type ?? latest.type;
+  const type = unit?.type ?? latest?.type;
   const point = nearby?.point ?? data?.point ?? null;
   const places: MapPlace[] = nearby
     ? [
@@ -308,12 +309,21 @@ export function Overview({
           <div data-testid="overview-last-sale">
             <dt>Síðasta skráða sala</dt>
             <dd>
-              <strong>{latest.price > 0 ? kr(latest.price) : "—"}</strong>
-              <small>
-                {date(latest.date)}
-                {lastStep?.ppm ? ` · ${num(lastStep.ppm)} kr./m²` : ""}
-                {latest.bundle > 0 && " · samningur um fleiri eignir"}
-              </small>
+              {latest ? (
+                <>
+                  <strong>{latest.price > 0 ? kr(latest.price) : "—"}</strong>
+                  <small>
+                    {date(latest.date)}
+                    {lastStep?.ppm ? ` · ${num(lastStep.ppm)} kr./m²` : ""}
+                    {latest.bundle > 0 && " · samningur um fleiri eignir"}
+                  </small>
+                </>
+              ) : (
+                <>
+                  <strong>Engin</strong>
+                  <small>Ekki seld frá 2006 (kaupskrá HMS)</small>
+                </>
+              )}
               {lastStep?.previous && (
                 <small>
                   {percent(lastStep.previous.percent)} frá sölunni{" "}
@@ -345,8 +355,15 @@ export function Overview({
                   {planned !== null && planned !== assessment && (
                     <small>Fyrirhugað {kr(planned)}</small>
                   )}
+                  {record?.assessmentSource === "register" &&
+                    record.register?.assessmentYear && (
+                      <small>
+                        Fasteignamat {record.register.assessmentYear}, úr
+                        fasteignaskrá Reykjavíkurborgar
+                      </small>
+                    )}
                 </>
-              ) : latest.valuation ? (
+              ) : latest?.valuation ? (
                 <>
                   <strong>{kr(latest.valuation)}</strong>
                   <small>við söluna {date(latest.date)}</small>
@@ -361,7 +378,8 @@ export function Overview({
             <dt>Eignin</dt>
             <dd>
               <strong>
-                {TYPE[type] ?? "Tegund óþekkt"} · {sqm(unit?.area ?? null)}
+                {(type && TYPE[type]) ?? "Tegund óþekkt"} ·{" "}
+                {sqm(unit?.area ?? null)}
               </strong>
               <small>
                 {[
@@ -466,8 +484,21 @@ export function Overview({
         </summary>
         <ul>
           <li>
-            Kaupsamningar, stærð, herbergi og byggingarár: kaupskrá HMS (nýjasti
-            samningur um eignina {date(latest.date)}).
+            {latest ? (
+              <>
+                Kaupsamningar, stærð, herbergi og byggingarár: kaupskrá HMS
+                (nýjasti samningur um eignina {date(latest.date)}).
+              </>
+            ) : (
+              <>
+                Stærð, herbergi, byggingarár og fasteignamat: fasteignaskrá
+                Reykjavíkurborgar (Landupplýsingakerfi Reykjavíkur
+                {record?.register
+                  ? `, sótt ${dateTime(record.register.loadedAt)}`
+                  : ""}
+                ); enginn kaupsamningur um eignina er í kaupskrá HMS (frá 2006).
+              </>
+            )}
             {report && (
               <>
                 {" "}

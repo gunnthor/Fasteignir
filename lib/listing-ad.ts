@@ -112,7 +112,8 @@ export async function loadAd(
   // The unit's estimate, else the one from the advertisement's own facts
   // (D43: unmatched, or the unit has none).
   const estimate = await db.query(
-    `(SELECT central, low, high, valued_on::text AS on, 'unit' AS basis, false AS built_assumed,
+    `(SELECT central, low, high, valued_on::text AS on, 'unit' AS basis,
+        coalesce((inputs->>'built_assumed')::boolean, false) AS built_assumed,
         coalesce((inputs->>'assessed')::boolean, false) AS assessed, 1 AS pref
       FROM analytics.property_valuations
       WHERE $2::text IS NOT NULL AND fastnum = $2 AND available ORDER BY valued_on DESC, model DESC LIMIT 1)

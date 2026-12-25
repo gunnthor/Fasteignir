@@ -40,6 +40,8 @@ export type Subject = {
   // D42: the current fasteignamat (with its year) and the floor, when known.
   assessment?: Assessment | null;
   floor?: number | null;
+  // No construction year in the register, valued as built this year (D44).
+  builtAssumed?: boolean;
 };
 
 export type UnitRow = {
@@ -58,6 +60,9 @@ export type UnitRow = {
   // Current fasteignamat (kr.) and FEPILOG, for the forest (D42).
   assessment_isk?: string | number | null;
   fepilog?: string | null;
+  // A home from the Reykjavík register without a construction year whose
+  // fastanúmer is of the newest series (D44, as an advertisement's, D43).
+  new_series?: boolean | null;
 };
 
 // Register characteristics to an estimate subject, or the reason there is none.
@@ -78,7 +83,11 @@ export function subjectFor(
     return { reason: "Stærð vantar eða er óvenjuleg í skrá" };
   if (!u.rooms || u.rooms < 1 || u.rooms > 20)
     return { reason: "Herbergjafjölda vantar í skrá" };
-  if (!u.built_year || u.built_year < 1000 || u.built_year > thisYear)
+  // A building finished next year is valued as built this year (as an
+  // advertisement is, D43), and so is a new unit without a year (D44).
+  const builtAssumed = !u.built_year && Boolean(u.new_series);
+  const built = builtAssumed ? thisYear : u.built_year;
+  if (!built || built < 1000 || built > thisYear + 1)
     return { reason: "Byggingarár vantar í skrá" };
   const fm = u.assessment_isk == null ? null : Number(u.assessment_isk);
   return {
@@ -88,12 +97,13 @@ export function subjectFor(
       type: u.property_type,
       area,
       rooms: u.rooms,
-      built: u.built_year,
+      built: Math.min(built, thisYear),
       assessment:
         fm && fm > 0 && assessmentYear
           ? { value: fm, year: assessmentYear }
           : null,
       floor: floorFromUnitCode(u.fepilog),
+      ...(builtAssumed ? { builtAssumed } : {}),
     },
   };
 }
@@ -159,14 +169,26 @@ export async function timeIndexes(db: Queryable) {
 // (only it has a complete sales register, D14).
 export async function unitRows(db: Queryable, fastnums: string[]) {
   const r = await db.query<UnitRow>(
-    `SELECT u.fastnum, coalesce(a.postcode, u.postcode) AS postcode, u.property_type,
-       CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.area_m2 ELSE single.area_m2 END AS area_m2,
-       CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.rooms ELSE single.rooms END AS rooms,
-       coalesce(u.built_year, b.built_year) AS built_year,
-       (src.property_count > 1 AND single.area_m2 IS NULL) AS bundle_only,
-       ST_X(a.geom) AS lon, ST_Y(a.geom) AS lat, u.fepilog, pa.value_isk AS assessment_isk
+    `WITH recent AS (
+       -- The newest series of fastanúmer (listing-valuations.ts, D43).
+       SELECT percentile_disc(0.1) WITHIN GROUP (ORDER BY fastnum) AS first_fastnum
+       FROM core.property_units
+       WHERE built_year >= extract(year FROM current_date)::int - 2 AND fastnum ~ '^[0-9]{7}$'
+         AND attributes_source = 'kaupskra')
+     SELECT u.fastnum, coalesce(a.postcode, u.postcode) AS postcode, u.property_type,
+       CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.area_m2 ELSE coalesce(single.area_m2, r.area_m2) END AS area_m2,
+       CASE WHEN coalesce(src.property_count, 1) = 1 THEN u.rooms ELSE coalesce(single.rooms, r.rooms) END AS rooms,
+       coalesce(u.built_year, r.built_year, b.built_year) AS built_year,
+       (u.attributes_source = 'register' AND u.fastnum >= recent.first_fastnum) AS new_series,
+       (src.property_count > 1 AND single.area_m2 IS NULL AND r.area_m2 IS NULL) AS bundle_only,
+       coalesce(ST_X(a.geom), ST_X(r.geom)) AS lon, coalesce(ST_Y(a.geom), ST_Y(r.geom)) AS lat,
+       coalesce(u.fepilog, r.fepilog) AS fepilog, pa.value_isk AS assessment_isk
      FROM core.property_units u
+     CROSS JOIN recent
      LEFT JOIN core.addresses a ON a.heinum = u.heinum
+     -- The Reykjavík register (D44): the unit's own size and rooms where
+     -- Kaupskrá has only a contract for several units.
+     LEFT JOIN core.register_units r ON r.fastnum = u.fastnum AND r.removed_batch_id IS NULL
      LEFT JOIN core.property_assessments pa
        ON pa.fastnum = u.fastnum AND pa.kind = 'fasteignamat' AND pa.ended_batch_id IS NULL
      LEFT JOIN core.buildings b ON b.building_id = u.building_id
@@ -317,7 +339,16 @@ export async function refreshValuations(
         };
       } else {
         const timeIndex = index[s.subject.type];
-        const { fastnum, assessment, floor, ...subject } = s.subject;
+        const {
+          fastnum,
+          floor,
+          assessment: fromRow,
+          builtAssumed,
+          ...subject
+        } = s.subject;
+        // The value as currentAssessments reads it (a home from the
+        // Reykjavík register carries its own year, D44).
+        const assessment = assessed.get(fastnum)?.assessment ?? fromRow ?? null;
         const e = valueUnit(
           sales,
           {
@@ -341,6 +372,7 @@ export async function refreshValuations(
         inputs = e.blend
           ? {
               ...subject,
+              ...(builtAssumed ? { built_assumed: true } : {}),
               assessment: assessment?.value ?? null,
               assessment_year: assessment?.year ?? null,
               floor: floor ?? null,
@@ -356,7 +388,7 @@ export async function refreshValuations(
               trees_low: Math.round(e.blend.trees.low),
               trees_high: Math.round(e.blend.trees.high),
             }
-          : subject;
+          : { ...subject, ...(builtAssumed ? { built_assumed: true } : {}) };
         if (e.blend) counts.blended++;
         if (e.blend?.assessed) counts.assessed++;
         result = stored(e);

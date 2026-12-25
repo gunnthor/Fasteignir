@@ -551,7 +551,7 @@ async function applyCore(client: pg.PoolClient, batchId: number) {
        area_m2 = excluded.area_m2, rooms = excluded.rooms, built_year = excluded.built_year,
        address_text = excluded.address_text, postcode = excluded.postcode, municipality_code = excluded.municipality_code,
        attributes_row_key = excluded.attributes_row_key, attributes_date = excluded.attributes_date,
-       updated_batch_id = $1, updated_at = now()
+       attributes_source = 'kaupskra', updated_batch_id = $1, updated_at = now()
      WHERE (u.heinum, u.fepilog, u.property_type, u.area_m2, u.rooms, u.built_year, u.address_text, u.postcode,
             u.attributes_row_key) IS DISTINCT FROM (excluded.heinum, excluded.fepilog, excluded.property_type,
             excluded.area_m2, excluded.rooms, excluded.built_year, excluded.address_text, excluded.postcode,

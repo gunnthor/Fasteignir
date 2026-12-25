@@ -360,15 +360,25 @@ test("unit identification on sales history and lookup", async ({ page }) => {
   await expect(unit.locator("summary")).toContainText(
     "aðrar eignir á sama staðfangi",
   );
+  // Kaupskrá has seven units here; with a database the Reykjavík register
+  // adds the one never sold since 2006 (D44), and more than six others
+  // start folded.
+  const units = (
+    await (
+      await page.request.get("/api/properties?q=Langahl%C3%AD%C3%B0%2019")
+    ).json()
+  ).total;
+  expect([7, 8]).toContain(units);
+  if (units > 7) await unit.locator("summary").click();
   await expect(unit.locator("li[aria-current]")).toContainText("þessi eign");
   await unit.getByRole("link", { name: /01.0301/ }).click();
   await expect(page).toHaveURL(/\/eign\/2013482$/);
   await page.goto("/eign");
   await page.getByLabel("Heimilisfang eða fastanúmer").fill("Langahlíð 19");
   const choices = page.locator(".property-choice");
-  await expect(choices).toHaveCount(7);
+  await expect(choices).toHaveCount(units);
   await expect(choices.first()).toContainText("Merking 01-0101");
-  await expect(choices.first()).toContainText("7 eignir á staðfanginu");
+  await expect(choices.first()).toContainText(`${units} eignir á staðfanginu`);
 });
 
 test("map points at a shared address list every sale there without moving the point", async ({
